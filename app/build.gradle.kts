@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.marufallammahim.thoughtsdrafts"
-    compileSdk = 37
+    compileSdk = 36
     compileSdkMinor = 1
 
     defaultConfig {
