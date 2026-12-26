@@ -24,7 +24,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Briefcase
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lock
@@ -315,7 +315,7 @@ private fun BottomNavigation(selected: Destination, onSelect: (Destination) -> U
                         val icon = when (destination) {
                             Destination.HOME -> Icons.Default.Home
                             Destination.TODO -> Icons.Default.CheckBox
-                            Destination.PROJECT -> Icons.Default.Briefcase
+                            Destination.PROJECT -> Icons.Default.Folder
                             Destination.SETTINGS -> Icons.Default.Settings
                             Destination.CREATE -> Icons.Default.NoteAdd
                         }
