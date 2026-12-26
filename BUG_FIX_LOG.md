@@ -16,3 +16,4 @@ Format: ID | Date | Branch | File/Component | Error/Mismatch | Root Cause | Exac
 - Earlier CI run 52012698871 failed before compilation because Android SDK package platforms;android-37 was unavailable on the runner. Workflow was adjusted to install platforms;android-36 and build-tools 36.0.0. This setup step passed in run 52013799058.
 - Do not claim the whole build is fixed: compilation now reaches Kotlin and fails on OBS-001.
 - Run: https://github.com/withheldmaheem/ThoughtsDrafts/actions/runs/52013799058
+| OBS-006 | 2026-12-27 | feat/production-local-first-compose-app | GitHub Actions run 52016442763 | Biometric 1.1.0 verification run was cancelled | A later push superseded the run before it completed; cancellation provides no dependency/build evidence | No source change justified; schedule a fresh CI run against the current branch head after the next coherent code commit | Cancelled; biometric 1.1.0 resolution, AAR metadata and compilation remain unverified. |
