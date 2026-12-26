@@ -112,3 +112,9 @@ Format: Date | Branch Name | Base | Purpose | Status | Key Files Touched
 - Voice memos are app-private local .m4a files. RECORD_AUDIO permission is requested at recording time; amplitude uses MediaRecorder.maxAmplitude and playback uses MediaPlayer, not generated waveform data.
 - BiometricPrompt is hosted by FragmentActivity. ProcessLifecycleOwner onStop locks the Vault session. VaultRepository requires an unlocked session, encrypts bytes before persistence, and decrypts only after unlock; temporary plaintext byte arrays are zeroed after use.
 - Keep biometric pinned to 1.1.0 for compileSdk 36 compatibility. Batch 3 CI and device validation are pending.
+
+
+## Batch 3 CI correction decision (2026-12-27)
+- Run 52023930779 reached app assembly and Android instrumentation-source compilation successfully, but the JVM test task failed during JUnit initialization of VaultRepositoryTest.
+- The two test functions must return Unit/void. Convert them to block-bodied functions rather than weakening assertions or suppressing the failing test.
+- Do not begin Batch 4 until the correction commit receives a green CI run. Batch 4 remains limited to bounded ZIP decompression, StateFlow.update, Gradle Wrapper, README/release/lint QA and honest device-validation notes.

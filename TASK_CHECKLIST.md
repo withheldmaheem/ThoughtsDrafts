@@ -187,3 +187,13 @@ Never remove items. Add new items and use [~] only with an explanation.
 144. [/] Replace androidTest assets srcDir with directories API; add required lifecycle-process and JSON test dependencies.
 145. [ ] Verify Batch 3 Gradle build, JVM tests, androidTest compilation and Room schema artifact in its single CI run.
 146. [ ] Exercise SAF flows, microphone permission/record/playback, biometric success/failure and background auto-lock on emulator/device.
+
+
+## Batch 3 CI correction (2026-12-27)
+147. [/] Fix VaultRepositoryTest JUnit initialization: convert both expression-bodied @Test methods to block-bodied Unit methods; verify with a fresh CI run.
+148. [ ] Confirm Batch 3 correction CI is green before beginning final polish.
+149. [ ] Batch 4: enforce a bounded uncompressed ZIP entry size before reading backup payloads; add oversized ZIP tests.
+150. [ ] Batch 4: use MutableStateFlow.update for race-safe voice memo state transitions and add concurrency/state regression tests.
+151. [ ] Batch 4: add official Gradle Wrapper scripts, wrapper JAR and pinned distribution configuration; verify wrapper-based build.
+152. [ ] Batch 4: sync README with implemented behavior and run clean release/lint checks where supported.
+153. [ ] Batch 4: document device-only validation for NotesDatabaseMigrationTest, BiometricPrompt, FLAG_SECURE, SAF and microphone recording/playback.

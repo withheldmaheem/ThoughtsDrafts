@@ -92,3 +92,11 @@ Root cause: icon symbol unavailable through the declared Material icons artifact
 - Added BiometricPrompt authentication on FragmentActivity, process-lifecycle auto-lock observer, VaultSession and a VaultRepository that encrypts before Room persistence and only decrypts after unlock. Vault entity remains ciphertext-only and is never in FTS.
 - Added To-Do task creation with priority, editor Pin/Archive toggles, Project category navigation, and search-to-Home navigation. Replaced androidTest assets srcDir with directories.add and added lifecycle-process + JVM JSON test dependency.
 - Batch 3 source verification and CI are pending until the atomic push. No local Gradle build or physical-device recording/biometric/SAF execution is available in this environment.
+
+
+## Batch 3 CI diagnosis and correction (2026-12-27)
+- Batch 3 commit 89eb8e7dbc016ffe49dbef4aa6bb48ddf5cf38a2 was built by Actions run 52023930779. Android debug assembly and Android instrumentation-source compilation passed; the JVM task ran 25 tests and reported one initialization failure in VaultRepositoryTest.
+- Root cause: the two expression-bodied Kotlin @Test functions inferred a non-Unit return type from runBlocking/assertThrows. JUnit 4 requires public test methods returning void; this is a test declaration issue, not a VaultRepository production failure.
+- Corrected both tests to block-bodied functions with no returned value. Correction is committed separately and awaits a fresh CI run.
+- The run uploaded room-schemas-52023930779 (artifact id 17941449502). No emulator/device tests were executed; migration instrumentation, biometric, FLAG_SECURE, SAF and audio hardware behavior remain device-validation items.
+- Batch 4 remains gated on a green correction CI run. Gradle Wrapper and ZIP resource limits are not yet implemented.
