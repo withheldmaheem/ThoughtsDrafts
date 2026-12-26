@@ -9,7 +9,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberSaveable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.setValue
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -45,7 +48,7 @@ class MainActivity : FragmentActivity() {
             val vaultUnlocked by vaultSession.unlocked.collectAsStateWithLifecycle()
             val vaultMessage by vaultSession.message.collectAsStateWithLifecycle()
             var backupMessage by remember { mutableStateOf<String?>(null) }
-            var importFormat by remember { mutableStateOf(BackupFormat.JSON) }
+            var importFormat by rememberSaveable { mutableStateOf(BackupFormat.JSON) }
             val createMarkdown = androidx.activity.compose.rememberLauncherForActivityResult(
                 ActivityResultContracts.CreateDocument("text/markdown")
             ) { uri ->
@@ -99,6 +102,13 @@ class MainActivity : FragmentActivity() {
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
             }
             val theme = runCatching { PaperTheme.valueOf(preferences.theme.uppercase()) }.getOrDefault(PaperTheme.PAPER)
+            val useDarkSystemBarIcons = theme != PaperTheme.AMOLED
+            SideEffect {
+                WindowInsetsControllerCompat(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = useDarkSystemBarIcons
+                    isAppearanceLightNavigationBars = useDarkSystemBarIcons
+                }
+            }
             ThoughtsDraftsTheme(theme = theme) {
                 ThoughtsDraftsApp(
                     viewModel = notesViewModel,

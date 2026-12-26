@@ -120,3 +120,10 @@ Root cause: icon symbol unavailable through the declared Material icons artifact
 - Brought existing Zine modifiers/tokens into use: subtle dot-grid canvas in Light/Paper only, masking tape on pinned cards outside AMOLED, category/project accents from mustard/teal/coral/vault tokens, and multi-accent live waveform bars.
 - Voice memos remain app-private files and are not yet linked to a note row. Attaching memos to specific notes is intentionally deferred to a future Room schema v3 migration.
 - Expanded UI and repository tests are committed; final CI is the verification gate. Device QA remains outstanding for migration instrumentation, BiometricPrompt, FLAG_SECURE, SAF, microphone/audio and actual lock/background UI behavior.
+
+## UI smoothness pass (2026-12-27)
+- MainActivity sets status-bar and navigation-bar icon appearance through WindowInsetsControllerCompat: dark icons for Light/Paper and light icons for AMOLED.
+- Import format uses rememberSaveable so the selected Markdown/JSON/ZIP restore format survives activity recreation while the SAF picker is open. Destination, search query and category filter are saveable as well.
+- The content viewport applies imePadding; the editor scrolls vertically with a bounded body-field height so Save note and VoiceMemoPanel remain reachable on compact screens. The To-Do input stays at the top of its reduced viewport.
+- Note and Vault-note deletion require an AlertDialog confirmation. Device behavior and visual fit still require emulator/physical-device QA.
+- Added the explicit Compose animation artifact for the 150 ms Crossfade. This batch awaits its single CI run; no local Gradle/device test is claimed.

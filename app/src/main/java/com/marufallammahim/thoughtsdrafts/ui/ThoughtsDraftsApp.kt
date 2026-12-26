@@ -12,7 +12,11 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -28,6 +32,9 @@ import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
@@ -45,6 +52,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -91,9 +99,9 @@ fun ThoughtsDraftsApp(
     val notes by viewModel.notes.collectAsStateWithLifecycle()
     val tasks by viewModel.tasks.collectAsStateWithLifecycle()
     val vaultNotes by viewModel.vaultNotes.collectAsStateWithLifecycle()
-    var destination by remember { mutableStateOf(Destination.HOME) }
-    var query by remember { mutableStateOf("") }
-    var filter by remember { mutableStateOf("All") }
+    var destination by rememberSaveable { mutableStateOf(Destination.HOME) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var filter by rememberSaveable { mutableStateOf("All") }
     var editingNote by remember { mutableStateOf<NoteEntity?>(null) }
     LaunchedEffect(query) { viewModel.setSearchQuery(query) }
 
@@ -107,7 +115,7 @@ fun ThoughtsDraftsApp(
     }
     Surface(color = colors.canvas, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().then(if (colors.isAmoled) Modifier else Modifier.dotGridBackground(color = colors.mutedInk.copy(alpha = 0.055f), spacing = 12.dp, radius = 0.5.dp))) {
-            Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+            Column(Modifier.weight(1f).padding(horizontal = 14.dp).imePadding()) {
                 BrandHeader()
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
@@ -125,30 +133,36 @@ fun ThoughtsDraftsApp(
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                when (destination) {
-                    Destination.HOME -> HomeContent(
-                        notes = notes.filter { filter == "All" || (filter == "Pinned" && it.pinned) || it.category == filter },
-                        cardTilt = preferences.cardTilt,
-                        denseGrid = preferences.denseGrid,
-                        onOpen = { editingNote = it; filter = it.category; destination = Destination.CREATE }
-                    )
-                    Destination.TODO -> TodoContent(
-                        tasks.filter { filter == "All" || (filter == "Open" && !it.completed) || (filter == "Done" && it.completed) },
-                        onToggle = { task, checked -> viewModel.setTaskCompleted(task.id, checked) },
-                        onAdd = { title, priority -> viewModel.saveTask(TaskEntity(UUID.randomUUID().toString(), title, priority = priority)) }
-                    )
-                    Destination.CREATE -> EditorContent(
-                        note = editingNote,
-                        category = filter.takeIf { it != "All" } ?: editingNote?.category ?: "Note",
-                        onSave = { viewModel.saveNote(it); editingNote = it; destination = Destination.HOME; filter = "All" },
-                        onDelete = { note -> viewModel.deleteNote(note.id); editingNote = null; destination = Destination.HOME; filter = "All" },
-                        onFlagsChange = { pinned, archived -> editingNote?.let { viewModel.updateNoteFlags(it.id, pinned, archived) } }
-                    )
-                    Destination.PROJECT -> ProjectContent(
-                        notes.filter { filter == "All" || it.category == filter },
-                        onSelectCategory = { category -> filter = category; destination = Destination.HOME }
-                    )
-                    Destination.SETTINGS -> SettingsContent(preferences, filter, onPreferencesChange, vaultUnlocked, vaultMessage, onVaultUnlock, backupMessage, onBackupExport, onBackupImport, vaultNotes, viewModel::saveVaultNote, viewModel::deleteVaultNote, viewModel::lockVault)
+                Crossfade(
+                    targetState = destination,
+                    animationSpec = tween(durationMillis = 150),
+                    label = "tab-content"
+                ) { activeDestination ->
+                    when (activeDestination) {
+                        Destination.HOME -> HomeContent(
+                            notes = notes.filter { filter == "All" || (filter == "Pinned" && it.pinned) || it.category == filter },
+                            cardTilt = preferences.cardTilt,
+                            denseGrid = preferences.denseGrid,
+                            onOpen = { editingNote = it; filter = it.category; destination = Destination.CREATE }
+                        )
+                        Destination.TODO -> TodoContent(
+                            tasks.filter { filter == "All" || (filter == "Open" && !it.completed) || (filter == "Done" && it.completed) },
+                            onToggle = { task, checked -> viewModel.setTaskCompleted(task.id, checked) },
+                            onAdd = { title, priority -> viewModel.saveTask(TaskEntity(UUID.randomUUID().toString(), title, priority = priority)) }
+                        )
+                        Destination.CREATE -> EditorContent(
+                            note = editingNote,
+                            category = filter.takeIf { it != "All" } ?: editingNote?.category ?: "Note",
+                            onSave = { viewModel.saveNote(it); editingNote = it; destination = Destination.HOME; filter = "All" },
+                            onDelete = { note -> viewModel.deleteNote(note.id); editingNote = null; destination = Destination.HOME; filter = "All" },
+                            onFlagsChange = { pinned, archived -> editingNote?.let { viewModel.updateNoteFlags(it.id, pinned, archived) } }
+                        )
+                        Destination.PROJECT -> ProjectContent(
+                            notes.filter { filter == "All" || it.category == filter },
+                            onSelectCategory = { category -> filter = category; destination = Destination.HOME }
+                        )
+                        Destination.SETTINGS -> SettingsContent(preferences, filter, onPreferencesChange, vaultUnlocked, vaultMessage, onVaultUnlock, backupMessage, onBackupExport, onBackupImport, vaultNotes, viewModel::saveVaultNote, viewModel::deleteVaultNote, viewModel::lockVault)
+                    }
                 }
             }
             BottomNavigation(destination) {
@@ -257,9 +271,13 @@ private fun EditorContent(
     var body by remember(note?.id) { mutableStateOf(note?.body.orEmpty()) }
     var pinned by remember(note?.id) { mutableStateOf(note?.pinned ?: false) }
     var archived by remember(note?.id) { mutableStateOf(note?.archived ?: false) }
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+    var showDeleteConfirmation by remember { mutableStateOf(false) }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
         Column(
-            Modifier.fillMaxWidth().weight(1f).background(colors.surface, RoundedCornerShape(5.dp))
+            Modifier.fillMaxWidth().background(colors.surface, RoundedCornerShape(5.dp))
                 .border(1.dp, colors.border, RoundedCornerShape(5.dp)).softExtruded().padding(12.dp)
         ) {
             Text(category, color = colors.coral, fontWeight = FontWeight.SemiBold)
@@ -269,7 +287,14 @@ private fun EditorContent(
             }
             OutlinedTextField(value = title, onValueChange = { title = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Title") })
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(value = body, onValueChange = { body = it }, modifier = Modifier.fillMaxWidth().weight(1f), label = { Text("Write your thought...") })
+            OutlinedTextField(
+                value = body,
+                onValueChange = { body = it },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 140.dp, max = 320.dp),
+                minLines = 4,
+                maxLines = 10,
+                label = { Text("Write your thought...") }
+            )
         }
         VoiceMemoPanel()
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -291,8 +316,24 @@ private fun EditorContent(
                 modifier = Modifier.weight(1f),
                 enabled = title.isNotBlank() || body.isNotBlank()
             ) { Text("Save note") }
-            if (note != null) TextButton(onClick = { onDelete(note) }) { Text("Delete") }
+            if (note != null) TextButton(onClick = { showDeleteConfirmation = true }) { Text("Delete") }
         }
+    }
+    if (showDeleteConfirmation && note != null) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirmation = false },
+            title = { Text("Delete this note?") },
+            text = { Text("This note will be permanently removed from your device.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDeleteConfirmation = false
+                    onDelete(note)
+                }) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirmation = false }) { Text("Cancel") }
+            }
+        )
     }
 }
 
@@ -390,6 +431,7 @@ private fun VaultNotesPanel(
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var draft by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
+    var pendingVaultDelete by remember { mutableStateOf<VaultNoteContent?>(null) }
 
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
         OutlinedTextField(
@@ -431,20 +473,36 @@ private fun VaultNotesPanel(
                 ) {
                     Text(note.content ?: (note.error ?: "Encrypted note unavailable"), color = colors.ink)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        TextButton(onClick = {
-                            scope.launch {
-                                try {
-                                    onDelete(note.id)
-                                    message = "Vault note deleted."
-                                } catch (error: Exception) {
-                                    message = error.message ?: "Vault note could not be deleted."
-                                }
-                            }
-                        }) { Text("Delete", color = colors.coral) }
+                        TextButton(onClick = { pendingVaultDelete = note }) {
+                            Text("Delete", color = colors.coral)
+                        }
                     }
                 }
             }
         }
+    }
+    pendingVaultDelete?.let { note ->
+        AlertDialog(
+            onDismissRequest = { pendingVaultDelete = null },
+            title = { Text("Delete this Vault note?") },
+            text = { Text("The encrypted note will be permanently removed from this device.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingVaultDelete = null
+                    scope.launch {
+                        try {
+                            onDelete(note.id)
+                            message = "Vault note deleted."
+                        } catch (error: Exception) {
+                            message = error.message ?: "Vault note could not be deleted."
+                        }
+                    }
+                }) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingVaultDelete = null }) { Text("Cancel") }
+            }
+        )
     }
 }
 

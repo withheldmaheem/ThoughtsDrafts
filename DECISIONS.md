@@ -135,3 +135,12 @@ Format: Date | Branch Name | Base | Purpose | Status | Key Files Touched
 - Vault note plaintext remains transient UI state; the Room row continues to store ciphertext only. Ordinary backup remains intentionally unaware of Vault rows.
 - Reuse the existing Zine tokens/modifiers rather than introducing a second design system: dot grid only in Light/Paper, tape on pinned cards only outside AMOLED, semantic accent mapping for category/project cards, and mustard/teal/coral waveform bars.
 - `.m4a` memo files are currently local and independent of note entities. A note-to-memo relation requires a deliberate Room schema v3 migration and is deferred; no implicit attachment mapping is added.
+
+
+## UI smoothness pass decisions (2026-12-27)
+- System-bar icon appearance is theme-driven: isAppearanceLightStatusBars and isAppearanceLightNavigationBars are true for Light/Paper (dark icons) and false for AMOLED (light icons).
+- Keep SAF restore format, selected tab, search query and category filter in rememberSaveable state so configuration changes do not reset an in-progress picker flow or navigation context.
+- Use a short 150 ms Crossfade for the five destination content surfaces; do not animate the persistent header/search/chip/bottom-navigation shell.
+- Apply IME padding to the content viewport and vertical scrolling to the editor. Keep editor body height bounded so Save note and VoiceMemoPanel can scroll into view on compact devices; the To-Do input remains at the top.
+- Deletion of ordinary notes and Vault notes is destructive and requires explicit AlertDialog confirmation. Confirmation does not change repository/DAO deletion contracts.
+- Add androidx.compose.animation:animation explicitly for Crossfade. Device validation remains required for rotation/SAF, keyboard insets, theme-specific system bars and dialog UX.

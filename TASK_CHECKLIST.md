@@ -207,3 +207,12 @@ Never remove items. Add new items and use [~] only with an explanation.
 - [/] Apply dot-grid canvas (not AMOLED), masking tape on pinned cards, semantic category/project accents and Zine waveform accents (CI pending).
 - [x] Document note-linked `.m4a` attachments as a future Room schema v3 follow-up.
 - [ ] Execute real-device/emulator acceptance: NotesDatabaseMigrationTest, BiometricPrompt, FLAG_SECURE, SAF, microphone recording/playback and Vault auto-lock UI behavior.
+
+
+## UI smoothness pass (2026-12-27)
+- [/] Set system-bar icon contrast dynamically: dark icons in Light/Paper, light icons in AMOLED.
+- [/] Preserve SAF import format and navigation/search/filter state with rememberSaveable.
+- [/] Add a 150 ms Crossfade between all five tab contents.
+- [/] Apply IME insets and editor scrolling so Save note and VoiceMemoPanel remain reachable; keep To-Do input visible on compact screens.
+- [/] Require confirmation before deleting ordinary notes or encrypted Vault notes.
+- [ ] Verify this pass with one CI run, then exercise SAF rotation, keyboard/scroll behavior, all three themes and both delete dialogs on a physical device.
