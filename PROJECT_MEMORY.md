@@ -109,3 +109,6 @@ Root cause: icon symbol unavailable through the declared Material icons artifact
 - Added official Gradle 9.6.0 wrapper scripts and wrapper JAR from the Gradle v9.6.0 source tag. Official published SHA-256 values: distribution gradle-9.6.0-bin.zip bbaeb2fef8710818cf0e261201dab964c572f92b942812df0c3620d62a529a01; wrapper JAR 497c8c2a7e5031f6aa847f88104aa80a93532ec32ee17bdb8d1d2f67a194a9c7. Wrapper configuration pins the distribution checksum; setup-gradle v4+ validates wrapper-JAR integrity in CI.
 - CI now runs wrapper-based debug assembly, JVM tests, androidTest source compilation, lintDebug and unsigned assembleRelease. Device-only tests remain outstanding: NotesDatabaseMigrationTest, BiometricPrompt, FLAG_SECURE, SAF providers, microphone/MediaRecorder/MediaPlayer, and visual/accessibility QA.
 - No local Gradle execution or physical-device/emulator execution was available during this edit. The single Batch 4 CI run is the verification gate; release assembly is unsigned, not store-ready.
+
+## Batch 4 source-review correction
+- Post-push review caught a Kotlin local-variable shadowing conflict after aligning VaultCrypto.decrypt's parameter name with VaultCipher. Renamed the local AES-GCM payload slice to encryptedBytes; the public parameter remains ciphertext. This corrective commit is part of the same final-polish verification gate.

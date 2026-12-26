@@ -33,10 +33,10 @@ class VaultCrypto : VaultCipher {
         val payload = Base64.decode(ciphertext, Base64.NO_WRAP)
         require(payload.size > 12 + 16) { "Invalid encrypted vault payload" }
         val iv = payload.copyOfRange(0, 12)
-        val ciphertext = payload.copyOfRange(12, payload.size)
+        val encryptedBytes = payload.copyOfRange(12, payload.size)
         val cipher = Cipher.getInstance(transformation)
         cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(tagLengthBits, iv))
-        return cipher.doFinal(ciphertext)
+        return cipher.doFinal(encryptedBytes)
     }
 
     private fun getOrCreateKey(): SecretKey {

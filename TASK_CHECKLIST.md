@@ -192,8 +192,10 @@ Never remove items. Add new items and use [~] only with an explanation.
 ## Batch 3 CI correction (2026-12-27)
 147. [x] Fix VaultRepositoryTest JUnit initialization; Batch 3 correction run 52024797630 reported green by owner.
 148. [x] Confirm Batch 3 correction CI green before Batch 4 (run 52024797630).
-149. [x] Batch 4: enforce 16 MiB per-entry / 24 MiB total streamed ZIP decompression caps; add oversized ZIP and unsupported-entry tests.
-150. [x] Batch 4: use MutableStateFlow.update for all VoiceMemoController state transitions; ignore late meter samples after stop.
-151. [x] Batch 4: add official Gradle 9.6.0 wrapper scripts/JAR and published distribution checksum; CI validates the wrapper JAR.
-152. [x] Batch 4: sync README and add CI lintDebug + unsigned assembleRelease checks (pending Batch 4 CI result).
+149. [/] Batch 4: enforce 16 MiB per-entry / 24 MiB total streamed ZIP decompression caps; add oversized ZIP and unsupported-entry tests.
+150. [/] Batch 4: use MutableStateFlow.update for all VoiceMemoController state transitions; ignore late meter samples after stop.
+151. [/] Batch 4: add official Gradle 9.6.0 wrapper scripts/JAR and published distribution checksum; CI validates the wrapper JAR.
+152. [/] Batch 4: sync README and add CI lintDebug + unsigned assembleRelease checks (pending Batch 4 CI result).
 153. [x] Batch 4: document device-only migration, BiometricPrompt, FLAG_SECURE, SAF, microphone/audio and visual/accessibility validation (execution still pending).
+
+154. [/] Batch 4 source-review correction: rename the local VaultCrypto payload slice to encryptedBytes to avoid shadowing the ciphertext parameter; await the final CI run.

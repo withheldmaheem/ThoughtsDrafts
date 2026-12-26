@@ -125,3 +125,6 @@ Format: Date | Branch Name | Base | Purpose | Status | Key Files Touched
 - Gradle 9.6.0 is the wrapper version because that is the established CI toolchain. Wrapper distribution URL is the official services.gradle.org binary distribution and distributionSha256Sum is the published Gradle checksum. Official wrapper JAR is sourced from the gradle/gradle v9.6.0 tag; setup-gradle v4+ validates wrapper JAR integrity in CI.
 - CI tasks: :app:assembleDebug, :app:testDebugUnitTest, :app:compileDebugAndroidTestKotlin, :app:lintDebug and :app:assembleRelease. Release assembly is unsigned; signing/store readiness is not claimed.
 - CI compilation of androidTest sources does not execute instrumentation. NotesDatabaseMigrationTest, BiometricPrompt, FLAG_SECURE, SAF, microphone/MediaRecorder/MediaPlayer and screenshot/accessibility checks remain emulator/physical-device acceptance items.
+
+## Batch 4 source-review correction
+- Keep VaultCipher.decrypt's parameter name ciphertext. The Android adapter's local byte slice is named encryptedBytes to avoid a same-scope redeclaration; no crypto behavior changes.
