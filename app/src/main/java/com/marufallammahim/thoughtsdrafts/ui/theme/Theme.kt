@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 
 @Composable
 fun ThoughtsDraftsTheme(
@@ -11,13 +12,15 @@ fun ThoughtsDraftsTheme(
     content: @Composable () -> Unit
 ) {
     val colors = paletteFor(theme)
+    val accentInk = PaperPalette.Ink
     val scheme = if (colors.isAmoled) {
         darkColorScheme(
             primary = colors.coral,
-            onPrimary = colors.ink,
+            onPrimary = accentInk,
             secondary = colors.teal,
-            onSecondary = colors.ink,
+            onSecondary = accentInk,
             tertiary = colors.mustard,
+            onTertiary = accentInk,
             background = colors.canvas,
             onBackground = colors.ink,
             surface = colors.surface,
@@ -29,10 +32,11 @@ fun ThoughtsDraftsTheme(
     } else {
         lightColorScheme(
             primary = colors.coral,
-            onPrimary = colors.ink,
+            onPrimary = accentInk,
             secondary = colors.teal,
-            onSecondary = colors.ink,
+            onSecondary = accentInk,
             tertiary = colors.mustard,
+            onTertiary = accentInk,
             background = colors.canvas,
             onBackground = colors.ink,
             surface = colors.surface,
@@ -43,10 +47,12 @@ fun ThoughtsDraftsTheme(
         )
     }
 
-    MaterialTheme(
-        colorScheme = scheme,
-        typography = ThoughtsDraftsTypography,
-        shapes = ThoughtsDraftsMaterialShapes,
-        content = content
-    )
+    CompositionLocalProvider(LocalThoughtsDraftsColors provides colors) {
+        MaterialTheme(
+            colorScheme = scheme,
+            typography = ThoughtsDraftsTypography,
+            shapes = ThoughtsDraftsMaterialShapes,
+            content = content
+        )
+    }
 }
