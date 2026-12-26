@@ -83,3 +83,12 @@ Root cause: icon symbol unavailable through the declared Material icons artifact
 - NotesViewModel opts into ExperimentalCoroutinesApi for flatMapLatest. FTS search excludes archived notes in SQL; migration instrumentation test now covers archived exclusion and FTS insert/update/delete triggers.
 - Downloaded CI artifact room-schemas-52020302151 and inspected exact Room 2.8.5 2.json. Migration FTS createSql and all four contentSyncTriggers were aligned exactly with generated SQL. The exact generated 2.json is included at app/schemas/com.marufallammahim.thoughtsdrafts.data.NotesDatabase/2.json.
 - Batch 2 and schema/migration alignment CI verification pending. No local Gradle execution; no emulator instrumentation execution claimed.
+
+
+## Batch 2 final verification and Batch 3 implementation (2026-12-27)
+- Batch 2 commit 4746f57e82d0407f750d2bab421b2b9b7196f8c8 passed GitHub Actions run 52022135345 (completed/success). Run artifact room-schemas-52022135345 is available (artifact id 17940943249). This supersedes earlier Batch 2 pending statements above.
+- Batch 3 source work is being assembled on the same feature branch for one atomic push. Added versioned JSON backup codec, reversible Markdown export metadata, ZIP bundle, SAF ContentResolver adapter, validated restore snapshot, and Room transaction for merging notes/tasks. Vault records are deliberately excluded from ordinary backups; ciphertext is not exported as plaintext.
+- Added Android MediaRecorder AAC/MPEG-4 .m4a adapter, runtime RECORD_AUDIO permission UI, actual maxAmplitude sampling state, MediaPlayer playback and controller tests.
+- Added BiometricPrompt authentication on FragmentActivity, process-lifecycle auto-lock observer, VaultSession and a VaultRepository that encrypts before Room persistence and only decrypts after unlock. Vault entity remains ciphertext-only and is never in FTS.
+- Added To-Do task creation with priority, editor Pin/Archive toggles, Project category navigation, and search-to-Home navigation. Replaced androidTest assets srcDir with directories.add and added lifecycle-process + JVM JSON test dependency.
+- Batch 3 source verification and CI are pending until the atomic push. No local Gradle build or physical-device recording/biometric/SAF execution is available in this environment.

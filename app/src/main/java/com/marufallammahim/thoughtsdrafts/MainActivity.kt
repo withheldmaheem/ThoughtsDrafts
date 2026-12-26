@@ -1,39 +1,140 @@
 package com.marufallammahim.thoughtsdrafts
+
 import android.os.Bundle
 import android.view.WindowManager
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.marufallammahim.thoughtsdrafts.data.AppPreferences
+import com.marufallammahim.thoughtsdrafts.data.BackupFormat
+import com.marufallammahim.thoughtsdrafts.data.BackupService
+import com.marufallammahim.thoughtsdrafts.data.SafDocumentStorage
 import com.marufallammahim.thoughtsdrafts.data.UserPreferences
+import com.marufallammahim.thoughtsdrafts.security.BiometricVaultAuthenticator
+import com.marufallammahim.thoughtsdrafts.security.VaultAutoLockObserver
+import com.marufallammahim.thoughtsdrafts.security.VaultSession
 import com.marufallammahim.thoughtsdrafts.ui.NotesViewModel
 import com.marufallammahim.thoughtsdrafts.ui.ThoughtsDraftsApp
 import com.marufallammahim.thoughtsdrafts.ui.theme.PaperTheme
 import com.marufallammahim.thoughtsdrafts.ui.theme.ThoughtsDraftsTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     private val notesViewModel: NotesViewModel by viewModels()
     private lateinit var userPreferences: UserPreferences
+    private val vaultSession = VaultSession.appSession
+    private val vaultAutoLock = VaultAutoLockObserver(vaultSession)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         userPreferences = UserPreferences(applicationContext)
+        ProcessLifecycleOwner.get().lifecycle.addObserver(vaultAutoLock)
         setContent {
             val preferences by userPreferences.preferences.collectAsStateWithLifecycle(initialValue = AppPreferences())
-            LaunchedEffect(preferences.hidePreviews) {
-                if (preferences.hidePreviews) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            val vaultUnlocked by vaultSession.unlocked.collectAsStateWithLifecycle()
+            val vaultMessage by vaultSession.message.collectAsStateWithLifecycle()
+            var backupMessage by remember { mutableStateOf<String?>(null) }
+            var importFormat by remember { mutableStateOf(BackupFormat.JSON) }
+            val createMarkdown = androidx.activity.compose.rememberLauncherForActivityResult(
+                ActivityResultContracts.CreateDocument("text/markdown")
+            ) { uri ->
+                if (uri != null) lifecycleScope.launch {
+                    runCatching {
+                        val snapshot = notesViewModel.exportSnapshot()
+                        withContext(Dispatchers.IO) { BackupService(SafDocumentStorage(contentResolver)).export(uri.toString(), snapshot, BackupFormat.MARKDOWN) }
+                    }.onSuccess { backupMessage = "Markdown backup saved." }
+                        .onFailure { backupMessage = it.message ?: "Backup export failed." }
+                }
+            }
+            val createJson = androidx.activity.compose.rememberLauncherForActivityResult(
+                ActivityResultContracts.CreateDocument("application/json")
+            ) { uri ->
+                if (uri != null) lifecycleScope.launch {
+                    runCatching {
+                        val snapshot = notesViewModel.exportSnapshot()
+                        withContext(Dispatchers.IO) { BackupService(SafDocumentStorage(contentResolver)).export(uri.toString(), snapshot, BackupFormat.JSON) }
+                    }.onSuccess { backupMessage = "JSON backup saved." }
+                        .onFailure { backupMessage = it.message ?: "Backup export failed." }
+                }
+            }
+            val createZip = androidx.activity.compose.rememberLauncherForActivityResult(
+                ActivityResultContracts.CreateDocument("application/zip")
+            ) { uri ->
+                if (uri != null) lifecycleScope.launch {
+                    runCatching {
+                        val snapshot = notesViewModel.exportSnapshot()
+                        withContext(Dispatchers.IO) { BackupService(SafDocumentStorage(contentResolver)).export(uri.toString(), snapshot, BackupFormat.ZIP) }
+                    }.onSuccess { backupMessage = "ZIP backup saved." }
+                        .onFailure { backupMessage = it.message ?: "Backup export failed." }
+                }
+            }
+            val openBackup = androidx.activity.compose.rememberLauncherForActivityResult(
+                ActivityResultContracts.OpenDocument()
+            ) { uri ->
+                if (uri != null) lifecycleScope.launch {
+                    try {
+                        val snapshot = withContext(Dispatchers.IO) {
+                            BackupService(SafDocumentStorage(contentResolver)).import(uri.toString(), importFormat)
+                        }
+                        notesViewModel.restoreSnapshot(snapshot)
+                        backupMessage = "Restored ${snapshot.notes.size} notes and ${snapshot.tasks.size} tasks."
+                    } catch (error: Exception) {
+                        backupMessage = error.message ?: "Backup restore failed."
+                    }
+                }
+            }
+            LaunchedEffect(preferences.hidePreviews, vaultUnlocked) {
+                if (preferences.hidePreviews || vaultUnlocked) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
             }
             val theme = runCatching { PaperTheme.valueOf(preferences.theme.uppercase()) }.getOrDefault(PaperTheme.PAPER)
             ThoughtsDraftsTheme(theme = theme) {
-                ThoughtsDraftsApp(notesViewModel, preferences) { next ->
-                    lifecycleScope.launch { userPreferences.update { next } }
-                }
+                ThoughtsDraftsApp(
+                    viewModel = notesViewModel,
+                    preferences = preferences,
+                    onPreferencesChange = { next -> lifecycleScope.launch { userPreferences.update { next } } },
+                    vaultUnlocked = vaultUnlocked,
+                    vaultMessage = vaultMessage,
+                    onVaultUnlock = {
+                        BiometricVaultAuthenticator(this).authenticate { success, message ->
+                            if (success) vaultSession.unlock() else vaultSession.report(message)
+                        }
+                    },
+                    backupMessage = backupMessage,
+                    onBackupExport = { format ->
+                        when (format) {
+                            BackupFormat.MARKDOWN -> createMarkdown.launch("ThoughtsDrafts-backup.md")
+                            BackupFormat.JSON -> createJson.launch("ThoughtsDrafts-backup.json")
+                            BackupFormat.ZIP -> createZip.launch("ThoughtsDrafts-backup.zip")
+                        }
+                    },
+                    onBackupImport = { format ->
+                        importFormat = format
+                        val mime = when (format) {
+                            BackupFormat.MARKDOWN -> arrayOf("text/markdown", "text/plain")
+                            BackupFormat.JSON -> arrayOf("application/json")
+                            BackupFormat.ZIP -> arrayOf("application/zip", "application/x-zip-compressed")
+                        }
+                        openBackup.launch(mime)
+                    }
+                )
             }
         }
+    }
+
+    override fun onDestroy() {
+        ProcessLifecycleOwner.get().lifecycle.removeObserver(vaultAutoLock)
+        super.onDestroy()
     }
 }

@@ -103,3 +103,12 @@ Format: Date | Branch Name | Base | Purpose | Status | Key Files Touched
 - Do not expose inert settings toggles: biometric lock and haptics controls are omitted until their real platform implementations exist. Persisted preferences fields remain for later integration.
 - Notes/tasks shown in Compose are database-backed. Project/category grouping derives from actual note categories; no invented counts or sample rows.
 - Batch 2 is an atomic branch commit; CI and device-level visual/security verification remain pending.
+
+
+## Batch 3 decisions (2026-12-27)
+- Ordinary backups contain only non-Vault notes and tasks. Vault ciphertext is excluded rather than silently exported; no plaintext is ever included in backup files.
+- JSON backup has an explicit format identifier and schema version. Markdown exports embed a base64-encoded structured metadata payload in a marker so restore is lossless while the remainder stays human-readable. ZIP includes JSON and Markdown members; restore validates the structured JSON member before any database write.
+- Restore merges by stable IDs with Room REPLACE inside a DAO transaction; malformed/unsupported/duplicate records fail validation before persistence.
+- Voice memos are app-private local .m4a files. RECORD_AUDIO permission is requested at recording time; amplitude uses MediaRecorder.maxAmplitude and playback uses MediaPlayer, not generated waveform data.
+- BiometricPrompt is hosted by FragmentActivity. ProcessLifecycleOwner onStop locks the Vault session. VaultRepository requires an unlocked session, encrypts bytes before persistence, and decrypts only after unlock; temporary plaintext byte arrays are zeroed after use.
+- Keep biometric pinned to 1.1.0 for compileSdk 36 compatibility. Batch 3 CI and device validation are pending.

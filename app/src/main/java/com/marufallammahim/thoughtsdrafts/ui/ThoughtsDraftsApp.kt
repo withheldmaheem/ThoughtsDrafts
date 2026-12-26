@@ -54,8 +54,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.marufallammahim.thoughtsdrafts.data.AppPreferences
+import com.marufallammahim.thoughtsdrafts.data.BackupFormat
 import com.marufallammahim.thoughtsdrafts.data.NoteEntity
 import com.marufallammahim.thoughtsdrafts.data.TaskEntity
+import com.marufallammahim.thoughtsdrafts.media.VoiceMemoPanel
 import com.marufallammahim.thoughtsdrafts.ui.components.softExtruded
 import com.marufallammahim.thoughtsdrafts.ui.components.softRecessed
 import com.marufallammahim.thoughtsdrafts.ui.components.tornPaperHeader
@@ -71,7 +73,13 @@ private enum class Destination(val label: String) {
 fun ThoughtsDraftsApp(
     viewModel: NotesViewModel,
     preferences: AppPreferences,
-    onPreferencesChange: (AppPreferences) -> Unit
+    onPreferencesChange: (AppPreferences) -> Unit,
+    vaultUnlocked: Boolean,
+    vaultMessage: String?,
+    onVaultUnlock: () -> Unit,
+    backupMessage: String?,
+    onBackupExport: (BackupFormat) -> Unit,
+    onBackupImport: (BackupFormat) -> Unit
 ) {
     val colors = LocalThoughtsDraftsColors.current
     val notes by viewModel.notes.collectAsStateWithLifecycle()
@@ -97,7 +105,7 @@ fun ThoughtsDraftsApp(
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = query,
-                    onValueChange = { query = it },
+                    onValueChange = { query = it; if (destination != Destination.HOME) { destination = Destination.HOME; filter = "All" } },
                     modifier = Modifier.fillMaxWidth().height(56.dp).softRecessed(),
                     singleLine = true,
                     placeholder = { Text("Search notes...", color = colors.mutedInk) },
@@ -119,16 +127,21 @@ fun ThoughtsDraftsApp(
                     )
                     Destination.TODO -> TodoContent(
                         tasks.filter { filter == "All" || (filter == "Open" && !it.completed) || (filter == "Done" && it.completed) },
-                        onToggle = { task, checked -> viewModel.setTaskCompleted(task.id, checked) }
+                        onToggle = { task, checked -> viewModel.setTaskCompleted(task.id, checked) },
+                        onAdd = { title, priority -> viewModel.saveTask(TaskEntity(UUID.randomUUID().toString(), title, priority = priority)) }
                     )
                     Destination.CREATE -> EditorContent(
                         note = editingNote,
                         category = filter.takeIf { it != "All" } ?: editingNote?.category ?: "Note",
                         onSave = { viewModel.saveNote(it); editingNote = it; destination = Destination.HOME; filter = "All" },
-                        onDelete = { note -> viewModel.deleteNote(note.id); editingNote = null; destination = Destination.HOME; filter = "All" }
+                        onDelete = { note -> viewModel.deleteNote(note.id); editingNote = null; destination = Destination.HOME; filter = "All" },
+                        onFlagsChange = { pinned, archived -> editingNote?.let { viewModel.updateNoteFlags(it.id, pinned, archived) } }
                     )
-                    Destination.PROJECT -> ProjectContent(notes.filter { filter == "All" || it.category == filter })
-                    Destination.SETTINGS -> SettingsContent(preferences, filter, onPreferencesChange)
+                    Destination.PROJECT -> ProjectContent(
+                        notes.filter { filter == "All" || it.category == filter },
+                        onSelectCategory = { category -> filter = category; destination = Destination.HOME }
+                    )
+                    Destination.SETTINGS -> SettingsContent(preferences, filter, onPreferencesChange, vaultUnlocked, vaultMessage, onVaultUnlock, backupMessage, onBackupExport, onBackupImport)
                 }
             }
             BottomNavigation(destination) {
@@ -194,22 +207,30 @@ private fun HomeContent(notes: List<NoteEntity>, cardTilt: Boolean, denseGrid: B
 }
 
 @Composable
-private fun TodoContent(tasks: List<TaskEntity>, onToggle: (TaskEntity, Boolean) -> Unit) {
+private fun TodoContent(tasks: List<TaskEntity>, onToggle: (TaskEntity, Boolean) -> Unit, onAdd: (String, Int) -> Unit) {
     val colors = LocalThoughtsDraftsColors.current
-    if (tasks.isEmpty()) {
-        EmptyState("No tasks", "Tasks you add will appear here.")
-        return
-    }
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        items(tasks, key = { it.id }) { task ->
-            Row(
-                Modifier.fillMaxWidth().height(52.dp).background(colors.surface, RoundedCornerShape(5.dp))
-                    .softExtruded().padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Checkbox(checked = task.completed, onCheckedChange = { onToggle(task, it) })
-                Text(task.title, Modifier.weight(1f), color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("P" + task.priority, color = colors.mutedInk, style = MaterialTheme.typography.labelSmall)
+    var title by remember { mutableStateOf("") }
+    var priority by remember { mutableStateOf(1) }
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(value = title, onValueChange = { title = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text("New task") })
+            Button(onClick = { onAdd(title.trim(), priority); title = "" }, enabled = title.isNotBlank()) { Text("Add") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Priority", color = colors.mutedInk)
+            (0..3).forEach { value -> FilterChip(selected = priority == value, onClick = { priority = value }, label = { Text("P$value") }) }
+        }
+        if (tasks.isEmpty()) {
+            EmptyState("No tasks", "Add a task above to keep track of what needs doing.")
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                items(tasks, key = { it.id }) { task ->
+                    Row(Modifier.fillMaxWidth().height(52.dp).background(colors.surface, RoundedCornerShape(5.dp)).softExtruded().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = task.completed, onCheckedChange = { onToggle(task, it) })
+                        Text(task.title, Modifier.weight(1f), color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("P" + task.priority, color = colors.mutedInk, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
             }
         }
     }
@@ -220,21 +241,29 @@ private fun EditorContent(
     note: NoteEntity?,
     category: String,
     onSave: (NoteEntity) -> Unit,
-    onDelete: (NoteEntity) -> Unit
+    onDelete: (NoteEntity) -> Unit,
+    onFlagsChange: (Boolean, Boolean) -> Unit
 ) {
     val colors = LocalThoughtsDraftsColors.current
     var title by remember(note?.id) { mutableStateOf(note?.title.orEmpty()) }
     var body by remember(note?.id) { mutableStateOf(note?.body.orEmpty()) }
+    var pinned by remember(note?.id) { mutableStateOf(note?.pinned ?: false) }
+    var archived by remember(note?.id) { mutableStateOf(note?.archived ?: false) }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Column(
             Modifier.fillMaxWidth().weight(1f).background(colors.surface, RoundedCornerShape(5.dp))
                 .border(1.dp, colors.border, RoundedCornerShape(5.dp)).softExtruded().padding(12.dp)
         ) {
             Text(category, color = colors.coral, fontWeight = FontWeight.SemiBold)
+            if (note != null) {
+                PreferenceToggle("Pinned", pinned) { pinned = it; onFlagsChange(pinned, archived) }
+                PreferenceToggle("Archived", archived) { archived = it; onFlagsChange(pinned, archived) }
+            }
             OutlinedTextField(value = title, onValueChange = { title = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Title") })
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(value = body, onValueChange = { body = it }, modifier = Modifier.fillMaxSize(), label = { Text("Write your thought...") })
+            OutlinedTextField(value = body, onValueChange = { body = it }, modifier = Modifier.fillMaxWidth().weight(1f), label = { Text("Write your thought...") })
         }
+        VoiceMemoPanel()
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = {
@@ -245,8 +274,8 @@ private fun EditorContent(
                         body = body,
                         category = category,
                         projectId = note?.projectId,
-                        pinned = note?.pinned ?: false,
-                        archived = note?.archived ?: false,
+                        pinned = pinned,
+                        archived = archived,
                         createdAt = note?.createdAt ?: now,
                         updatedAt = now
                     ))
@@ -260,7 +289,7 @@ private fun EditorContent(
 }
 
 @Composable
-private fun ProjectContent(notes: List<NoteEntity>) {
+private fun ProjectContent(notes: List<NoteEntity>, onSelectCategory: (String) -> Unit) {
     val colors = LocalThoughtsDraftsColors.current
     val groups = notes.groupBy { it.category }.toSortedMap().entries.toList()
     if (groups.isEmpty()) {
@@ -276,7 +305,8 @@ private fun ProjectContent(notes: List<NoteEntity>) {
         gridItems(groups, key = { it.key }) { group ->
             Column(
                 Modifier.fillMaxWidth().height(92.dp).background(colors.paper, RoundedCornerShape(5.dp))
-                    .border(1.dp, colors.border, RoundedCornerShape(5.dp)).softExtruded().padding(10.dp),
+                     .border(1.dp, colors.border, RoundedCornerShape(5.dp)).softExtruded()
+                    .clickable { onSelectCategory(group.key) }.padding(10.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(group.key, color = colors.ink, fontWeight = FontWeight.Bold)
@@ -287,7 +317,11 @@ private fun ProjectContent(notes: List<NoteEntity>) {
 }
 
 @Composable
-private fun SettingsContent(preferences: AppPreferences, section: String, onChange: (AppPreferences) -> Unit) {
+private fun SettingsContent(
+    preferences: AppPreferences, section: String, onChange: (AppPreferences) -> Unit,
+    vaultUnlocked: Boolean, vaultMessage: String?, onVaultUnlock: () -> Unit,
+    backupMessage: String?, onBackupExport: (BackupFormat) -> Unit, onBackupImport: (BackupFormat) -> Unit
+) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (section == "All" || section == "Appearance") item {
             SettingsPanel("Appearance") {
@@ -304,12 +338,27 @@ private fun SettingsContent(preferences: AppPreferences, section: String, onChan
         if (section == "All" || section == "Privacy") item {
             SettingsPanel("Privacy & Vault") {
                 PreferenceToggle("Hide previews (secure screen)", preferences.hidePreviews) { onChange(preferences.copy(hidePreviews = it)) }
-                Text("Vault biometric authentication is not enabled in this build.")
+                Text(if (vaultUnlocked) "Vault session unlocked. It locks automatically when the app is backgrounded." else "Vault is locked.")
+                Button(onClick = onVaultUnlock) { Text(if (vaultUnlocked) "Authenticate again" else "Unlock Vault") }
+                vaultMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         }
         if (section == "All" || section == "Storage") item {
             SettingsPanel("Search & storage") {
-                Text("Room FTS4 search is active. Notes are stored locally on this device.")
+                Text("Room FTS4 search is active. Notes and tasks are stored locally on this device.")
+                Text("Export backup")
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    TextButton(onClick = { onBackupExport(BackupFormat.MARKDOWN) }) { Text("Markdown") }
+                    TextButton(onClick = { onBackupExport(BackupFormat.JSON) }) { Text("JSON") }
+                    TextButton(onClick = { onBackupExport(BackupFormat.ZIP) }) { Text("ZIP") }
+                }
+                Text("Restore backup")
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    TextButton(onClick = { onBackupImport(BackupFormat.MARKDOWN) }) { Text("Markdown") }
+                    TextButton(onClick = { onBackupImport(BackupFormat.JSON) }) { Text("JSON") }
+                    TextButton(onClick = { onBackupImport(BackupFormat.ZIP) }) { Text("ZIP") }
+                }
+                backupMessage?.let { Text(it, color = if (it.contains("failed", true)) MaterialTheme.colorScheme.error else LocalThoughtsDraftsColors.current.mutedInk) }
             }
         }
     }

@@ -19,6 +19,9 @@ class NotesRepository(
 
     suspend fun saveNote(note: NoteEntity) = withContext(dispatchers.io) { dao.upsertNote(note) }
     suspend fun deleteNote(id: String) = withContext(dispatchers.io) { dao.deleteNote(id) }
+    suspend fun updateNoteFlags(id: String, pinned: Boolean, archived: Boolean) = withContext(dispatchers.io) { dao.updateNoteFlags(id, pinned, archived, System.currentTimeMillis()) }
+    suspend fun exportSnapshot() = withContext(dispatchers.io) { BackupSnapshot(dao.exportNotes(), dao.exportTasks()) }
+    suspend fun restoreSnapshot(snapshot: BackupSnapshot) = withContext(dispatchers.io) { dao.restoreSnapshot(snapshot.notes, snapshot.tasks) }
     suspend fun saveTask(task: TaskEntity) = withContext(dispatchers.io) { dao.upsertTask(task) }
     suspend fun setTaskCompleted(id: String, completed: Boolean) =
         withContext(dispatchers.io) {

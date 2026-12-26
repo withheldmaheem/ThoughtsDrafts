@@ -16,12 +16,12 @@ import javax.crypto.spec.GCMParameterSpec
  * The IV is stored with the ciphertext; AES-GCM authenticates both integrity
  * and confidentiality. Never log plaintext, IVs, or ciphertext.
  */
-class VaultCrypto {
+class VaultCrypto : VaultCipher {
     private val alias = "thoughtsdrafts.vault.aes256gcm"
     private val transformation = "AES/GCM/NoPadding"
     private val tagLengthBits = 128
 
-    fun encrypt(plainText: ByteArray): String {
+    override fun encrypt(plainText: ByteArray): String {
         val cipher = Cipher.getInstance(transformation)
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
         val encrypted = cipher.doFinal(plainText)
@@ -29,7 +29,7 @@ class VaultCrypto {
         return Base64.encodeToString(payload, Base64.NO_WRAP)
     }
 
-    fun decrypt(encodedPayload: String): ByteArray {
+    override fun decrypt(encodedPayload: String): ByteArray {
         val payload = Base64.decode(encodedPayload, Base64.NO_WRAP)
         require(payload.size > 12 + 16) { "Invalid encrypted vault payload" }
         val iv = payload.copyOfRange(0, 12)

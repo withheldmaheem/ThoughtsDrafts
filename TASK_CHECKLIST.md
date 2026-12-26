@@ -162,17 +162,28 @@ Never remove items. Add new items and use [~] only with an explanation.
 127. [x] Inject repository dispatcher and add kotlinx-coroutines-test based JVM repository tests; Slice 1 CI passed.
 
 128. [x] Capture generated Room v1 schema as a CI artifact before authoring MIGRATION_1_2; artifact room-schemas-52018911267 inspected.
-129. [/] Slice 1 database implementation committed; CI and v2 schema artifact verification pending.
+129. [x] Slice 1 database implementation committed; CI and v2 schema artifact verified green.
 
-130. [/] Confirm kotlinx-coroutines-test resolves and sanitizer/repository JVM tests pass in current CI.
+130. [x] Confirm kotlinx-coroutines-test resolves and sanitizer/repository JVM tests pass in Slice 1 CI.
 131. [x] Capture and inspect generated Room v1 schema artifact; artifact room-schemas-52018911267.
 
 
 132. [x] Verify Slice 1 CI: app build, JVM unit tests and Android instrumentation source compilation passed in runs 52020302151 and 52020296588.
 133. [x] Confirm generated v2 schema appears in room-schemas-52020302151 and review Room identity, FTS createSql and all four sync triggers; exact 2.json added to repository.
 134. [ ] Execute Android migration tests on emulator/device; CI currently compiles instrumentation sources only.
-135. [/] Implement approved Batch 2: themes/UserPreferences/FLAG_SECURE/branding, remove sample content/empty click handlers and use AutoMirrored NoteAdd; source committed, CI pending.
+135. [x] Implement Batch 2: themes/UserPreferences/FLAG_SECURE/branding, remove sample content/empty click handlers and use AutoMirrored NoteAdd.
 
-136. [/] Verify Batch 2 CI: compileDebugKotlin, testDebugUnitTest, compileDebugAndroidTestKotlin and generated schema artifact.
+136. [x] Verify Batch 2 CI run 52022135345: build, JVM unit tests, androidTest compilation and generated Room schema artifact.
 137. [ ] Execute Room migration/FTS instrumentation tests on emulator/device.
 138. [ ] Perform UI screenshot/accessibility regression across Light, Paper and AMOLED; verify FLAG_SECURE behavior on a physical device.
+
+
+## Batch 2 / Batch 3 execution record (2026-12-27)
+139. [x] Batch 2 CI completed green: run 52022135345; Room schema artifact room-schemas-52022135345 uploaded.
+140. [/] Implement SAF backup/restore for Markdown, versioned JSON and ZIP; validate payloads and restore notes/tasks transactionally; add JVM round-trip/validation tests.
+141. [/] Implement .m4a MediaRecorder, runtime microphone permission, real amplitude/playback state and controller JVM tests.
+142. [/] Implement BiometricPrompt Vault unlock, ProcessLifecycleOwner auto-lock, ciphertext-only repository boundary and no plaintext logging.
+143. [/] Close To-Do create/priority, editor Pin/Archive, Project category navigation and search-to-Home UX gaps.
+144. [/] Replace androidTest assets srcDir with directories API; add required lifecycle-process and JSON test dependencies.
+145. [ ] Verify Batch 3 Gradle build, JVM tests, androidTest compilation and Room schema artifact in its single CI run.
+146. [ ] Exercise SAF flows, microphone permission/record/playback, biometric success/failure and background auto-lock on emulator/device.

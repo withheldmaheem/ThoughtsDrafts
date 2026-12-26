@@ -7,6 +7,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.Transaction
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
@@ -26,12 +27,27 @@ interface NotesDao {
     fun searchNotes(matchQuery: String): Flow<List<NoteEntity>>
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertNote(note: NoteEntity)
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertNotes(notes: List<NoteEntity>)
+    @Query("SELECT * FROM notes ORDER BY updatedAt DESC")
+    suspend fun exportNotes(): List<NoteEntity>
     @Query("DELETE FROM notes WHERE id = :id")
     suspend fun deleteNote(id: String)
     @Query("SELECT * FROM tasks ORDER BY completed ASC, updatedAt DESC")
     fun observeTasks(): Flow<List<TaskEntity>>
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertTask(task: TaskEntity)
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertTasks(tasks: List<TaskEntity>)
+    @Query("SELECT * FROM tasks ORDER BY updatedAt DESC")
+    suspend fun exportTasks(): List<TaskEntity>
+    @Transaction
+    suspend fun restoreSnapshot(notes: List<NoteEntity>, tasks: List<TaskEntity>) {
+        upsertNotes(notes)
+        upsertTasks(tasks)
+    }
+    @Query("UPDATE notes SET pinned = :pinned, archived = :archived, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun updateNoteFlags(id: String, pinned: Boolean, archived: Boolean, updatedAt: Long)
     @Query("UPDATE tasks SET completed = :completed, updatedAt = :updatedAt WHERE id = :id")
     suspend fun updateTaskCompletion(id: String, completed: Boolean, updatedAt: Long)
 }

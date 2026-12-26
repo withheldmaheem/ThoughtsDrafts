@@ -96,6 +96,12 @@ class NotesRepositoryTest {
             notes.removeAll { it.id == note.id }
             notes += note
         }
+        override suspend fun upsertNotes(notes: List<NoteEntity>) { notes.forEach { upsertNote(it) } }
+        override suspend fun exportNotes(): List<NoteEntity> = notes.toList()
+        override suspend fun updateNoteFlags(id: String, pinned: Boolean, archived: Boolean, updatedAt: Long) {
+            val index = notes.indexOfFirst { it.id == id }
+            if (index >= 0) notes[index] = notes[index].copy(pinned = pinned, archived = archived, updatedAt = updatedAt)
+        }
         override suspend fun deleteNote(id: String) {
             lastWriteDispatcher = coroutineContext[ContinuationInterceptor] as CoroutineDispatcher
             notes.removeAll { it.id == id }
@@ -106,6 +112,8 @@ class NotesRepositoryTest {
             tasks.removeAll { it.id == task.id }
             tasks += task
         }
+        override suspend fun upsertTasks(tasks: List<TaskEntity>) { tasks.forEach { upsertTask(it) } }
+        override suspend fun exportTasks(): List<TaskEntity> = tasks.toList()
         override suspend fun updateTaskCompletion(id: String, completed: Boolean, updatedAt: Long) {
             lastWriteDispatcher = coroutineContext[ContinuationInterceptor] as CoroutineDispatcher
             val index = tasks.indexOfFirst { it.id == id }
