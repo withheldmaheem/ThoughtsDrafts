@@ -7,8 +7,8 @@ ThoughtsDrafts is a local-first Android notes and personal-workspace app built w
 - Offline-first storage; no account or network requirement.
 - Five destinations: Home, To-Do, Create, Project and Settings.
 - Light, Paper and AMOLED appearance modes.
-- Room-backed notes and tasks, FTS4 search, a separate encrypted Vault, local voice memos, and user-controlled backups.
-- Ordinary backups include notes and tasks only; Vault ciphertext is intentionally excluded.
+- Room-backed notes and tasks, FTS4 search, a separate encrypted Vault with an unlock-only note list, local voice memos, and user-controlled backups.
+- Ordinary backups include notes and tasks only; Vault ciphertext is intentionally excluded. Vault note plaintext is shown only while the session is unlocked and the decrypted list is cleared on lock/background.
 - No production deployment or automatic publishing from this repository.
 
 ## Architecture and security boundaries
@@ -19,7 +19,7 @@ ThoughtsDrafts is a local-first Android notes and personal-workspace app built w
 - Android Keystore AES-256-GCM for Vault payload encryption; the Vault table stores ciphertext only and is excluded from FTS and ordinary backups.
 - BiometricPrompt gates the in-app Vault session; ProcessLifecycleOwner locks the session when the app moves to the background. The Keystore key is not configured as a per-use biometric-authenticated key.
 - Storage Access Framework for JSON, Markdown and ZIP backup export/restore. ZIP restore enforces a 16 MiB per-entry and 24 MiB total uncompressed limit.
-- App-private AAC/MPEG-4 .m4a voice memos use MediaRecorder/MediaPlayer and require runtime microphone permission.
+- App-private AAC/MPEG-4 .m4a voice memos use MediaRecorder/MediaPlayer and require runtime microphone permission. Attaching saved memos to specific notes is a future Room schema v3 follow-up.
 
 ## Android application identity
 
@@ -51,6 +51,7 @@ The feature branch now contains the local-first Room/FTS4 data layer, repository
 - **FLAG_SECURE:** verify screenshots, app-switcher previews and screen-capture behavior on device.
 - **SAF:** exercise document creation/opening, provider cancellation, permissions, malformed files and large restore behavior against real document providers.
 - **Microphone/audio:** grant/deny RECORD_AUDIO, record, stop, play, interrupt and background the app; confirm output files and resource cleanup on real hardware.
+- **Vault UI/security:** verify add/view/delete while unlocked, confirm the decrypted list and editor draft clear immediately on manual lock and background auto-lock, and test corrupt ciphertext handling.
 - **Visual/accessibility:** compare Light, Paper and AMOLED screenshots; test font scaling, contrast, touch targets and TalkBack.
 
 Release assembly is unsigned and does not constitute a signed/store-ready release. No physical-device test is claimed here.

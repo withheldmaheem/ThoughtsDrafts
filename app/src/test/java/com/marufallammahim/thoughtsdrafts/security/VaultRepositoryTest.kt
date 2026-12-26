@@ -3,6 +3,7 @@ import com.marufallammahim.thoughtsdrafts.data.VaultDao
 import com.marufallammahim.thoughtsdrafts.data.VaultNoteEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -38,6 +39,37 @@ class VaultRepositoryTest {
             assertThrows(IllegalStateException::class.java) {
                 runBlocking { repo.read("v1") }
             }
+        }
+    }
+
+    @Test
+    fun decryptedVaultListIsAvailableOnlyDuringUnlockedSession() {
+        runBlocking {
+            val dao = FakeDao()
+            val session = VaultSession()
+            val repo = VaultRepository(dao, TestCipher, session)
+            session.unlock()
+            repo.save("visible only while unlocked", "v2")
+
+            val unlockedNotes = repo.observeDecryptedNotes().first()
+            assertEquals(1, unlockedNotes.size)
+            assertEquals("visible only while unlocked", unlockedNotes.single().content)
+
+            session.lock()
+            assertEquals(emptyList<VaultNoteContent>(), repo.observeDecryptedNotes().first())
+        }
+    }
+
+    @Test
+    fun vaultNoteCanBeDeletedAfterUnlock() {
+        runBlocking {
+            val dao = FakeDao()
+            val session = VaultSession()
+            session.unlock()
+            val repo = VaultRepository(dao, TestCipher, session)
+            repo.save("remove me", "v3")
+            repo.delete("v3")
+            assertFalse(dao.records.containsKey("v3"))
         }
     }
 

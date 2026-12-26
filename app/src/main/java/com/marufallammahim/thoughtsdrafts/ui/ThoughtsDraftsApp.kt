@@ -49,19 +49,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import com.marufallammahim.thoughtsdrafts.data.AppPreferences
 import com.marufallammahim.thoughtsdrafts.data.BackupFormat
 import com.marufallammahim.thoughtsdrafts.data.NoteEntity
 import com.marufallammahim.thoughtsdrafts.data.TaskEntity
 import com.marufallammahim.thoughtsdrafts.media.VoiceMemoPanel
+import com.marufallammahim.thoughtsdrafts.ui.components.dotGridBackground
+import com.marufallammahim.thoughtsdrafts.ui.components.maskingTape
 import com.marufallammahim.thoughtsdrafts.ui.components.softExtruded
 import com.marufallammahim.thoughtsdrafts.ui.components.softRecessed
 import com.marufallammahim.thoughtsdrafts.ui.components.tornPaperHeader
+import com.marufallammahim.thoughtsdrafts.security.VaultNoteContent
 import com.marufallammahim.thoughtsdrafts.ui.theme.LocalThoughtsDraftsColors
+import com.marufallammahim.thoughtsdrafts.ui.theme.ThoughtsDraftsColors
 import com.marufallammahim.thoughtsdrafts.ui.theme.ThoughtsDraftsType
 import java.util.UUID
 
@@ -84,6 +90,7 @@ fun ThoughtsDraftsApp(
     val colors = LocalThoughtsDraftsColors.current
     val notes by viewModel.notes.collectAsStateWithLifecycle()
     val tasks by viewModel.tasks.collectAsStateWithLifecycle()
+    val vaultNotes by viewModel.vaultNotes.collectAsStateWithLifecycle()
     var destination by remember { mutableStateOf(Destination.HOME) }
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf("All") }
@@ -99,7 +106,7 @@ fun ThoughtsDraftsApp(
         Destination.SETTINGS -> listOf("All", "Appearance", "Privacy", "Storage")
     }
     Surface(color = colors.canvas, modifier = Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().then(if (colors.isAmoled) Modifier else Modifier.dotGridBackground(color = colors.mutedInk.copy(alpha = 0.055f), spacing = 12.dp, radius = 0.5.dp))) {
             Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                 BrandHeader()
                 Spacer(Modifier.height(8.dp))
@@ -114,7 +121,7 @@ fun ThoughtsDraftsApp(
                 Spacer(Modifier.height(7.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(filters) { item ->
-                        FilterChip(selected = filter == item, onClick = { filter = item }, label = { Text(item, maxLines = 1) })
+                        FilterChip(selected = filter == item, onClick = { filter = item }, label = { Text(item, maxLines = 1, color = categoryAccent(item, colors)) })
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -141,7 +148,7 @@ fun ThoughtsDraftsApp(
                         notes.filter { filter == "All" || it.category == filter },
                         onSelectCategory = { category -> filter = category; destination = Destination.HOME }
                     )
-                    Destination.SETTINGS -> SettingsContent(preferences, filter, onPreferencesChange, vaultUnlocked, vaultMessage, onVaultUnlock, backupMessage, onBackupExport, onBackupImport)
+                    Destination.SETTINGS -> SettingsContent(preferences, filter, onPreferencesChange, vaultUnlocked, vaultMessage, onVaultUnlock, backupMessage, onBackupExport, onBackupImport, vaultNotes, viewModel::saveVaultNote, viewModel::deleteVaultNote, viewModel::lockVault)
                 }
             }
             BottomNavigation(destination) {
@@ -184,8 +191,9 @@ private fun HomeContent(notes: List<NoteEntity>, cardTilt: Boolean, denseGrid: B
                     .background(colors.paper, RoundedCornerShape(4.dp))
                     .border(1.dp, colors.border, RoundedCornerShape(4.dp))
                     .softExtruded()
+                    .then(if (note.pinned && !colors.isAmoled) Modifier.maskingTape(color = colors.mustard.copy(alpha = 0.58f)) else Modifier)
                     .clickable { onOpen(note) }
-                    .padding(10.dp)
+                    .padding(start = 10.dp, top = if (note.pinned) 18.dp else 10.dp, end = 10.dp, bottom = 10.dp)
                     .height(112.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
@@ -195,7 +203,7 @@ private fun HomeContent(notes: List<NoteEntity>, cardTilt: Boolean, denseGrid: B
                     Text(note.body, color = colors.mutedInk, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(note.category, color = colors.ink, style = MaterialTheme.typography.labelSmall)
+                    Text(note.category, color = categoryAccent(note.category, colors), style = MaterialTheme.typography.labelSmall)
                     if (note.pinned) {
                         Spacer(Modifier.width(5.dp))
                         Text("Pinned", color = colors.coral, style = MaterialTheme.typography.labelSmall)
@@ -305,11 +313,11 @@ private fun ProjectContent(notes: List<NoteEntity>, onSelectCategory: (String) -
         gridItems(groups, key = { it.key }) { group ->
             Column(
                 Modifier.fillMaxWidth().height(92.dp).background(colors.paper, RoundedCornerShape(5.dp))
-                     .border(1.dp, colors.border, RoundedCornerShape(5.dp)).softExtruded()
+                     .border(1.dp, categoryAccent(group.key, colors).copy(alpha = 0.78f), RoundedCornerShape(5.dp)).softExtruded()
                     .clickable { onSelectCategory(group.key) }.padding(10.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(group.key, color = colors.ink, fontWeight = FontWeight.Bold)
+                Text(group.key, color = categoryAccent(group.key, colors), fontWeight = FontWeight.Bold)
                 Text(group.value.size.toString() + " notes", color = colors.mutedInk, style = MaterialTheme.typography.labelSmall)
             }
         }
@@ -320,7 +328,9 @@ private fun ProjectContent(notes: List<NoteEntity>, onSelectCategory: (String) -
 private fun SettingsContent(
     preferences: AppPreferences, section: String, onChange: (AppPreferences) -> Unit,
     vaultUnlocked: Boolean, vaultMessage: String?, onVaultUnlock: () -> Unit,
-    backupMessage: String?, onBackupExport: (BackupFormat) -> Unit, onBackupImport: (BackupFormat) -> Unit
+    backupMessage: String?, onBackupExport: (BackupFormat) -> Unit, onBackupImport: (BackupFormat) -> Unit,
+    vaultNotes: List<VaultNoteContent>, onVaultSave: suspend (String) -> Unit,
+    onVaultDelete: suspend (String) -> Unit, onVaultLock: () -> Unit
 ) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (section == "All" || section == "Appearance") item {
@@ -338,8 +348,14 @@ private fun SettingsContent(
         if (section == "All" || section == "Privacy") item {
             SettingsPanel("Privacy & Vault") {
                 PreferenceToggle("Hide previews (secure screen)", preferences.hidePreviews) { onChange(preferences.copy(hidePreviews = it)) }
-                Text(if (vaultUnlocked) "Vault session unlocked. It locks automatically when the app is backgrounded." else "Vault is locked.")
-                Button(onClick = onVaultUnlock) { Text(if (vaultUnlocked) "Authenticate again" else "Unlock Vault") }
+                if (vaultUnlocked) {
+                    Text("Vault unlocked · encrypted notes stay on this device.")
+                    TextButton(onClick = onVaultLock) { Text("Lock Vault") }
+                    VaultNotesPanel(vaultNotes, onVaultSave, onVaultDelete)
+                } else {
+                    Text("Vault is locked. Authenticate to view or create private notes.")
+                    Button(onClick = onVaultUnlock) { Text("Unlock Vault") }
+                }
                 vaultMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         }
@@ -363,6 +379,85 @@ private fun SettingsContent(
         }
     }
 }
+
+@Composable
+private fun VaultNotesPanel(
+    notes: List<VaultNoteContent>,
+    onSave: suspend (String) -> Unit,
+    onDelete: suspend (String) -> Unit
+) {
+    val colors = LocalThoughtsDraftsColors.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var draft by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf<String?>(null) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        OutlinedTextField(
+            value = draft,
+            onValueChange = { draft = it; message = null },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Private note") },
+            placeholder = { Text("Write something only you can unlock...") },
+            minLines = 3,
+            maxLines = 5
+        )
+        Button(
+            onClick = {
+                val content = draft.trim()
+                scope.launch {
+                    try {
+                        onSave(content)
+                        draft = ""
+                        message = "Encrypted note saved."
+                    } catch (error: Exception) {
+                        message = error.message ?: "Vault note could not be saved."
+                    }
+                }
+            },
+            enabled = draft.isNotBlank()
+        ) { Text("Save encrypted note") }
+        message?.let { Text(it, color = colors.mutedInk) }
+
+        if (notes.isEmpty()) {
+            Text("No Vault notes yet.", color = colors.mutedInk)
+        } else {
+            notes.forEach { note ->
+                Column(
+                    Modifier.fillMaxWidth()
+                        .background(colors.vault.copy(alpha = if (colors.isAmoled) 0.42f else 0.10f), RoundedCornerShape(4.dp))
+                        .border(1.dp, colors.vault.copy(alpha = 0.55f), RoundedCornerShape(4.dp))
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text(note.content ?: (note.error ?: "Encrypted note unavailable"), color = colors.ink)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = {
+                            scope.launch {
+                                try {
+                                    onDelete(note.id)
+                                    message = "Vault note deleted."
+                                } catch (error: Exception) {
+                                    message = error.message ?: "Vault note could not be deleted."
+                                }
+                            }
+                        }) { Text("Delete", color = colors.coral) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun categoryAccent(category: String, colors: ThoughtsDraftsColors): Color =
+    when {
+        category.contains("vault", ignoreCase = true) || category.contains("private", ignoreCase = true) ||
+            category.contains("code", ignoreCase = true) -> if (colors.isAmoled) colors.teal else colors.vault
+        category.contains("work", ignoreCase = true) || category.contains("study", ignoreCase = true) ||
+            category.contains("task", ignoreCase = true) -> colors.mustard
+        category.contains("idea", ignoreCase = true) || category.contains("personal", ignoreCase = true) ||
+            category.contains("life", ignoreCase = true) -> colors.teal
+        else -> colors.coral
+    }
 
 @Composable
 private fun SettingsPanel(title: String, content: @Composable () -> Unit) {

@@ -112,3 +112,11 @@ Root cause: icon symbol unavailable through the declared Material icons artifact
 
 ## Batch 4 source-review correction
 - Post-push review caught a Kotlin local-variable shadowing conflict after aligning VaultCrypto.decrypt's parameter name with VaultCipher. Renamed the local AES-GCM payload slice to encryptedBytes; the public parameter remains ciphertext. This corrective commit is part of the same final-polish verification gate.
+
+
+## Expanded Batch 4 UI completion (2026-12-27)
+- Added an unlock-only Vault notes panel in Settings, backed by VaultRepository: create, view and delete operations act on encrypted Room records. The repository exposes decrypted content only through an unlock-scoped flow; lock switches to an empty list, and a post-decryption session check prevents stale content emission after lock.
+- Vault composer draft and transient message reset when the UI observes the locked state. Manual lock control complements ProcessLifecycleOwner background auto-lock.
+- Brought existing Zine modifiers/tokens into use: subtle dot-grid canvas in Light/Paper only, masking tape on pinned cards outside AMOLED, category/project accents from mustard/teal/coral/vault tokens, and multi-accent live waveform bars.
+- Voice memos remain app-private files and are not yet linked to a note row. Attaching memos to specific notes is intentionally deferred to a future Room schema v3 migration.
+- Expanded UI and repository tests are committed; final CI is the verification gate. Device QA remains outstanding for migration instrumentation, BiometricPrompt, FLAG_SECURE, SAF, microphone/audio and actual lock/background UI behavior.

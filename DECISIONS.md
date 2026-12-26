@@ -128,3 +128,10 @@ Format: Date | Branch Name | Base | Purpose | Status | Key Files Touched
 
 ## Batch 4 source-review correction
 - Keep VaultCipher.decrypt's parameter name ciphertext. The Android adapter's local byte slice is named encryptedBytes to avoid a same-scope redeclaration; no crypto behavior changes.
+
+
+## Expanded Batch 4 UI decisions (2026-12-27)
+- Vault list is decrypted only inside an unlock-scoped Flow. When VaultSession.locked changes, flatMapLatest switches to an empty list; decrypted output is checked against the current session again before emission. UI composer text and transient messages reset on lock. The UI offers create, view and delete only while unlocked.
+- Vault note plaintext remains transient UI state; the Room row continues to store ciphertext only. Ordinary backup remains intentionally unaware of Vault rows.
+- Reuse the existing Zine tokens/modifiers rather than introducing a second design system: dot grid only in Light/Paper, tape on pinned cards only outside AMOLED, semantic accent mapping for category/project cards, and mustard/teal/coral waveform bars.
+- `.m4a` memo files are currently local and independent of note entities. A note-to-memo relation requires a deliberate Room schema v3 migration and is deferred; no implicit attachment mapping is added.

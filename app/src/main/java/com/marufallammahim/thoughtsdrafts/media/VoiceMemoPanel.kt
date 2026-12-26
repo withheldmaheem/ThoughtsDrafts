@@ -20,12 +20,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.marufallammahim.thoughtsdrafts.ui.theme.LocalThoughtsDraftsColors
 import java.io.File
 import java.util.UUID
 
 @Composable
 fun VoiceMemoPanel(){
  val context= LocalContext.current
+ val colors = LocalThoughtsDraftsColors.current
  val scope= rememberCoroutineScope()
  val controller= remember(context,scope){VoiceMemoController(AndroidVoiceRecorder(context),AndroidVoicePlayback(),scope)}
  val state by controller.state.collectAsStateWithLifecycle()
@@ -48,7 +50,10 @@ fun VoiceMemoPanel(){
   }
   if(state.recording){Text("Recording · ${state.elapsedMillis/1000}s");LinearProgressIndicator(progress={ (state.amplitude/32767f).coerceIn(0f,1f) },modifier=Modifier.fillMaxWidth())}
   if(state.amplitudeSamples.isNotEmpty())Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(2.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
-   state.amplitudeSamples.forEach{sample->Box(Modifier.width(3.dp).height((3f+(sample/32767f*25f)).dp).background(androidx.compose.material3.MaterialTheme.colorScheme.primary))}
+   state.amplitudeSamples.forEachIndexed{index,sample->
+    val accent = when(index % 3){0 -> colors.mustard; 1 -> colors.teal; else -> colors.coral}
+    Box(Modifier.width(3.dp).height((3f+(sample/32767f*25f)).dp).background(accent.copy(alpha=if(colors.isAmoled)0.92f else 0.78f)))
+   }
   }
   state.file?.let{Text("Saved locally: ${it.name}")}
   if(permissionDenied)Text("Microphone permission was denied. Allow microphone access in app settings to record a memo.",color=androidx.compose.material3.MaterialTheme.colorScheme.error)

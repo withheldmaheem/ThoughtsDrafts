@@ -199,3 +199,11 @@ Never remove items. Add new items and use [~] only with an explanation.
 153. [x] Batch 4: document device-only migration, BiometricPrompt, FLAG_SECURE, SAF, microphone/audio and visual/accessibility validation (execution still pending).
 
 154. [/] Batch 4 source-review correction: rename the local VaultCrypto payload slice to encryptedBytes to avoid shadowing the ciphertext parameter; await the final CI run.
+
+
+## Expanded Batch 4 UI completion
+- [/] Add unlock-only Vault create/view/delete UI backed by encrypted VaultRepository; clear decrypted list and composer state on lock (CI pending).
+- [/] Add repository tests for unlocked listing, locked clearing and delete behavior (CI pending).
+- [/] Apply dot-grid canvas (not AMOLED), masking tape on pinned cards, semantic category/project accents and Zine waveform accents (CI pending).
+- [x] Document note-linked `.m4a` attachments as a future Room schema v3 follow-up.
+- [ ] Execute real-device/emulator acceptance: NotesDatabaseMigrationTest, BiometricPrompt, FLAG_SECURE, SAF, microphone recording/playback and Vault auto-lock UI behavior.
