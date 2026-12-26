@@ -1,0 +1,144 @@
+# ThoughtsDrafts — Task Checklist
+
+Status legend: [ ] Pending · [/] In Progress · [x] Verified & Passing · [~] Replaced by an explicitly approved requirement.
+
+Never remove items. Add new items and use [~] only with an explanation.
+
+## 1. Repository, build and release
+1. [x] Create Android application project and package namespace.
+2. [/] Stabilize Android SDK / Gradle CI build.
+3. [ ] Add and verify Gradle Wrapper (wrapper scripts and wrapper JAR).
+4. [ ] Verify AGP/Kotlin/KSP/Compose/Room compatibility with a green build.
+5. [ ] Add CI stages for lint, unit tests, instrumentation tests and artifact upload.
+6. [ ] Configure release signing without committing secrets.
+7. [ ] Document reproducible local build and test commands.
+
+## 2. Shared shell and design system
+8. [ ] Shared torn-paper ThoughtsDrafts header.
+9. [ ] Shared recessed Search notes field.
+10. [ ] Shared horizontal Category chip row.
+11. [ ] Shared compact content viewport and responsive scrolling.
+12. [ ] Exactly five tabs: Home, To-Do, Create (+), Project, Settings.
+13. [ ] Remove duplicate FAB/search/header controls.
+14. [ ] Paper Cutout Zine + Neumorphism component system.
+15. [ ] Light theme.
+16. [ ] Paper theme.
+17. [ ] AMOLED theme with #000000 and visible 1.dp borders.
+18. [ ] Accessibility: contrast, semantics, font scaling and 44–48dp touch targets.
+19. [ ] Screenshot regression tests for all five screens and all three themes.
+
+## 3. Home screen
+20. [ ] Database-backed 3×3 compact paper note grid.
+21. [ ] Real note title/body/category/tag/date rendering.
+22. [ ] Note open/edit navigation.
+23. [ ] Pin/favorite/filter interactions.
+24. [ ] Empty, loading and error states.
+25. [ ] Search result integration.
+
+## 4. To-Do screen
+26. [ ] Persistent task entity and DAO.
+27. [ ] Task list with due date, priority and category.
+28. [ ] Completion toggle persisted to database.
+29. [ ] Sorting/filtering and overdue state.
+30. [ ] Task create/edit/delete flows.
+31. [ ] Empty/loading/error states.
+
+## 5. Create / editor
+32. [ ] Persisted note editor with autosave.
+33. [ ] Title/body editing and dirty/saved state.
+34. [ ] Tags and category assignment.
+35. [ ] Checklist blocks.
+36. [ ] Code block support.
+37. [ ] Formatting dock actions (bold/italic/heading/list/code).
+38. [ ] Undo/redo with real history.
+39. [ ] Voice memo recording and playback.
+40. [ ] Editor accessibility and process-death restoration.
+
+## 6. Project screen
+41. [ ] Project/folder entity, DAO and repository.
+42. [ ] 3×2 folder grid backed by real project data.
+43. [ ] Project open/create/rename/archive/delete.
+44. [ ] Recent files backed by persisted data.
+45. [ ] Encrypted Vault entry point and session state.
+46. [ ] No fabricated folder/file counts.
+
+## 7. Settings
+47. [ ] Persistent theme selection (Light/Paper/AMOLED).
+48. [ ] Persist card tilt, density and haptics.
+49. [ ] Biometric lock setting and enrollment/error states.
+50. [ ] Vault auto-lock duration and lifecycle handling.
+51. [ ] Hide previews / secure screen behavior.
+52. [ ] Real storage/database statistics.
+53. [ ] Export, backup and restore connected to real modules.
+54. [ ] About/version/build information.
+
+## 8. Data, database and search
+55. [ ] Audit NoteEntity fields, indices, IDs and encryption boundary.
+56. [ ] Add task/project/folder/attachment/voice memo entities as needed.
+57. [ ] Official Room FTS4 entity using @Fts4(contentEntity = NoteEntity::class).
+58. [ ] Correct Room-generated FTS rowid/contentEntity mapping.
+59. [ ] Exclude encrypted Vault notes from FTS by schema/query design.
+60. [ ] Search query sanitizer and operator/quote edge-case tests.
+61. [ ] FTS insert/update/delete synchronization and rebuild strategy.
+62. [ ] DAO search query and paging/filter correctness.
+63. [ ] Repository APIs and transaction consistency.
+64. [ ] Injected IO dispatcher abstraction and coroutine test support.
+65. [ ] Room migrations and exported schema files.
+66. [ ] Database integrity and data-loss tests.
+
+## 9. Vault and security
+67. [ ] Audit VaultCrypto algorithm, nonce/IV and key handling.
+68. [ ] Isolate Android Keystore behind an interface.
+69. [ ] BiometricPrompt adapter behind an interface.
+70. [ ] Vault encrypted persistence separate from searchable plaintext notes.
+71. [ ] Vault session state and authentication gates.
+72. [ ] Lifecycle-aware auto-lock.
+73. [ ] FLAG_SECURE / sensitive-screen preview protection.
+74. [ ] Key invalidation, authentication failure and recovery behavior.
+75. [ ] JVM tests for crypto abstractions and Android instrumentation tests for platform adapters.
+76. [ ] Confirm no Vault plaintext enters FTS, logs, analytics or backups unintentionally.
+
+## 10. Backup, import and export
+77. [ ] SAF document picker abstraction.
+78. [ ] Markdown export.
+79. [ ] JSON export with versioned schema.
+80. [ ] Encrypted backup format and integrity validation.
+81. [ ] Restore preview, conflict handling and transactional restore.
+82. [ ] Backup/restore failure and corruption tests.
+83. [ ] Explicit policy for Vault inclusion and encryption in backups.
+
+## 11. Voice memo
+84. [ ] Recorder interface and Android MediaRecorder adapter.
+85. [ ] Runtime permission rationale and denial handling.
+86. [ ] Recording lifecycle, pause/stop and interruption behavior.
+87. [ ] Audio file persistence and metadata entity.
+88. [ ] Playback controls and cleanup.
+89. [ ] JVM tests for recorder coordinator and instrumentation tests for adapter.
+
+## 12. ViewModel, navigation and integration
+90. [ ] Replace sample UI data with repositories/flows.
+91. [ ] Replace all empty click handlers with real actions or remove unavailable controls.
+92. [ ] Implement navigation state and back handling.
+93. [ ] ViewModel state/events for every screen.
+94. [ ] Data flow and error handling across Entity → DAO → Repository → ViewModel → UI.
+95. [ ] Persist settings and restore state after process recreation.
+
+## 13. Automated tests and quality gates
+96. [ ] Search sanitizer unit tests (quotes, operators, punctuation, blank input, unicode).
+97. [ ] FTS4 indexing/query tests and Vault exclusion test.
+98. [ ] Repository coroutine/dispatcher tests.
+99. [ ] ViewModel state and event tests.
+100. [ ] Vault crypto/key adapter tests.
+101. [ ] Task and note persistence tests.
+102. [ ] Backup/export/restore tests.
+103. [ ] Voice memo coordinator tests.
+104. [ ] Compose UI tests for all five screens and navigation.
+105. [ ] Light/Paper/AMOLED screenshot regression tests.
+106. [ ] Full verification: :app:compileDebugKotlin and :app:testDebugUnitTest.
+107. [ ] Instrumentation suite on emulator/device.
+108. [ ] Final accessibility, privacy and performance audit.
+
+## 14. Current execution queue
+109. [/] Fix CI compile error: unresolved Briefcase icon in ThoughtsDraftsApp.kt.
+110. [ ] Rerun CI compile and unit tests; capture exact result.
+111. [ ] Continue from first verified compiler/test failure; log each repaired failure in BUG_FIX_LOG.md.
