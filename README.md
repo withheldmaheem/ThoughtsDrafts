@@ -1,6 +1,6 @@
-# ThoughtsDrafts
+# Thoughts Drafts
 
-ThoughtsDrafts is a local-first Android notepad and personal workspace built with Kotlin and Jetpack Compose. Its visual direction is a paper-cutout zine / soft-neumorphism hybrid based on the five supplied mobile mockups.
+Thoughts Drafts is a local-first Android notepad and personal workspace built with Kotlin and Jetpack Compose. Its visual direction is a paper-cutout zine / soft-neumorphism hybrid based on the five supplied mobile mockups.
 
 ## Product principles
 
@@ -21,6 +21,11 @@ The initial palette is centralized in `ui/theme/Palette.kt`. Values are approxim
 - DataStore for preferences.
 - Android Keystore AES-256-GCM encryption primitive is present; vault persistence must call it before any vault payload is written.
 - Storage Access Framework for export and restore.
+
+## Android application identity
+
+- Display name: **Thoughts Drafts**
+- Package / application ID: `com.marufallammahim.thoughtsdrafts`
 
 ## Build
 
