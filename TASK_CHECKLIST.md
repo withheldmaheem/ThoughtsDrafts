@@ -160,3 +160,6 @@ Never remove items. Add new items and use [~] only with an explanation.
 125. [ ] Add ciphertext-only Vault entity/table and ensure no FTS content/index relationship exists.
 126. [ ] Implement Room FTS4 with unicode61 tokenizer and safe Unicode query sanitizer; test Bengali, punctuation, operators and code identifiers.
 127. [ ] Inject repository dispatcher and add kotlinx-coroutines-test based JVM repository tests.
+
+128. [/] Capture generated Room v1 schema as a CI artifact before authoring MIGRATION_1_2; inspect artifact contents and confirm exact v1 columns/defaults.
+129. [ ] After schema inspection, implement the complete Slice 1 source/test batch in one atomic commit and run one CI verification.

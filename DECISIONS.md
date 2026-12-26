@@ -67,3 +67,9 @@ Format: Date | Branch Name | Base | Purpose | Status | Key Files Touched
 - Keep Keystore, BiometricPrompt, MediaRecorder and SAF platform adapters behind interfaces, but do not widen Slice 1 into unrelated adapter implementations unless the current code requires them.
 - Theme/FLAG_SECURE wiring, branding, modifiers, grid/dock ergonomics and frame-rate profiling are later slices. For compact devices prefer adaptive grids only if measured cell sizing still preserves the intended 3-column layout; minimum 44–48dp touch target is a hard accessibility constraint. Do not add hit-slop by shrinking visible content or stacking redundant padding.
 - Current schema migration and search implementation are blocked pending a generated v1 Room schema snapshot and a real migration test harness; no source implementation is claimed by this decision record.
+
+
+## Batch execution protocol (2026-12-27)
+- Prefer one complete, self-audited vertical batch per atomic push, followed by one CI run. Do not trigger CI for each individual source or ledger file.
+- Exception: a schema-capture preflight is required because the Room v1 schema is not committed. The workflow now uploads KSP-generated `app/schemas/*.json` after the build/test step with `if: always()`; this one preflight also checks whether biometric 1.1.0 resolves and whether the current baseline compiles.
+- Slice 1 source changes are intentionally not guessed into this preflight. Wait for the actual v1 schema artifact, then batch the Vault migration, FTS4, sanitizer, dispatcher and JVM tests together.

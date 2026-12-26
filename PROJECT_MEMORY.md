@@ -50,3 +50,9 @@ Root cause: referenced icon symbol is unavailable through the currently declared
 - Vault data belongs in a separate `vault_notes` table/entity storing ciphertext only; it must never be an FTS4 content/index source. Existing v1 inVault rows may contain plaintext, so migration must fail closed and preserve v1 intact until a separately approved recovery flow is available.
 - `NoteEntity` is the non-Vault searchable content entity. For clean v1 databases with no inVault rows, migrate non-Vault notes and create an empty vault table. If any legacy inVault rows exist, abort transaction without modifying v1; do not assume title/body are ciphertext.
 - Decision recorded in DECISIONS.md; implementation and migration tests are still pending.
+
+
+## Batch workflow update (2026-12-27)
+- Agreed execution model: one cohesive vertical batch, one atomic Git commit/push, then one CI run. Avoid docs-only/micro-patch pushes that repeatedly cancel CI.
+- Safety prerequisite: the current v1 Room schema JSON is absent from git. CI workflow now uploads any KSP-generated `app/schemas/*.json` snapshot even when a later step fails. This run is intended to capture the exact generated v1 schema and verify biometric 1.1.0 dependency resolution.
+- No Slice 1 source implementation is claimed in this batch. FTS4/Vault schema changes remain blocked until the generated v1 schema artifact is inspected and legacy `inVault=1` behavior can be tested safely.
