@@ -15,8 +15,8 @@ This file and the three companion root files are the durable project record. Upd
 - Observed files: MainActivity.kt; data/NoteEntity.kt, NotesDatabase.kt, NotesRepository.kt, UserPreferences.kt; security/VaultCrypto.kt; ui/ThoughtsDraftsApp.kt, NotesViewModel.kt, components/NeumorphicModifiers.kt, theme/Palette.kt, Shape.kt, Theme.kt, Type.kt.
 - One instrumentation test observed: app/src/androidTest/java/com/marufallammahim/thoughtsdrafts/security/VaultCryptoTest.kt. The module tree has data/NoteEntity.kt, data/NotesDatabase.kt, data/NotesRepository.kt (not a data/local subpackage).
 - Gradle wrapper files were not present in the observed recursive branch tree. CI currently provisions Gradle directly.
-- CI setup verified only: JDK 17, Android platform platforms;android-36, build-tools 36.0.0 and Gradle 9.6.0 provisioned successfully. This is not a successful build.
-- Version catalog declares AGP 9.4.0, Kotlin 2.5.0, KSP 2.3.15, Compose BOM 2026.06.00, Core KTX 1.17.0, Activity Compose 1.13.0, Lifecycle 2.10.0, Navigation Compose 2.9.7, Room 2.8.5, DataStore 1.3.0, Biometric 1.1.0, Coroutines 1.11.0, JUnit 4.13.2, AndroidX JUnit 1.3.0. Compatibility is NOT verified; Latest relevant run 52016442763 was cancelled; no current green build exists.
+- CI setup: JDK 17, Android platform platforms;android-36, build-tools 36.0.0 and Gradle 9.6.0. Baseline `:app:assembleDebug` and existing `:app:testDebugUnitTest` passed in run 52018031376.
+- Version catalog declares AGP 9.4.0, Kotlin 2.5.0, KSP 2.3.15, Compose BOM 2026.06.00, Core KTX 1.17.0, Activity Compose 1.13.0, Lifecycle 2.10.0, Navigation Compose 2.9.7, Room 2.8.5, DataStore 1.3.0, Biometric 1.1.0, Coroutines 1.11.0, JUnit 4.13.2, AndroidX JUnit 1.3.0. Baseline dependency resolution and compilation verified in run 52018031376, including biometric 1.1.0. New coroutine-test dependency and new JVM tests await current batch CI.
 
 ## Locked UI and technical requirements
 1. All five screens share this exact top-to-bottom order: ThoughtsDrafts torn-paper strip → recessed Search notes... → horizontal Category chips → ultra-compact high-density content → slim five-tab bottom bar: Home | To-Do | Create (+) | Project | Settings.
@@ -32,18 +32,18 @@ This file and the three companion root files are the durable project record. Upd
 
 ## Live status snapshot
 - Active branch: feat/production-local-first-compose-app.
-- Latest observed branch head before this documentation update: 6ce5db33da90a1ee2249f6093eee48b865383567 (ledger-only commit; dependency/source commit f3538184726f4c8b24d2765c99540d58b62265dc).
+- Baseline source/dependency commit: f3538184726f4c8b24d2765c99540d58b62265dc. Schema preflight commit: 22fa23c3f9e1070bc4bb760a0a85e207934e7677. Pure-Kotlin batch commit: 880d1172d36e26bcb3e4bc6cc06120fafc9744b2 (corrected head pending CI).
 - Latest API 36.1 platform adjustment commit base: 6bae7ff9b55cdff824dba4870e530f0a46f8c3be; its earlier parent: d065efc18019663e72dfe7322f6b450f18137a0a.
-- Done & verified: Android SDK platform installation and Gradle 9.6.0 provisioning in Actions completed successfully (setup only).
-- In progress: biometric pinned to 1.1.0; run 52016442763 was cancelled, so 1.1.0 remains unverified. Current module uses Room v1 schema with inVault plaintext-capable fields, no FTS4, and no committed app/schemas export directory. Vault migration is deliberately fail-closed pending generated v1 schema and migration tests. FTS/Vault and UI integration remain outstanding.
-- Previous Kotlin blocker: unresolved Briefcase icon was replaced with Folder in commit ea792c3. Subsequent CI run 52015013723 failed at checkDebugAarMetadata because biometric 1.4.0 requires API 36.1 while workflow installs API 36. The attempted biometric 1.3.0 pin failed in CI run 52015609348 because the artifact could not be resolved from Google Maven or Maven Central. Changed to biometric 1.1.0 in commit f353818; CI verification remains pending.
+- Done & verified: Android SDK/Gradle setup, biometric 1.1.0 resolution, baseline debug assembly and baseline JVM tests passed in Actions run 52018031376.
+- In progress: current pure-Kotlin batch awaits CI. Biometric 1.1.0 is verified by run 52018031376. Current module uses Room v1 schema with inVault plaintext-capable fields, no FTS4, and no committed app/schemas export directory. Vault migration is deliberately fail-closed pending generated v1 schema and migration tests. FTS/Vault and UI integration remain outstanding.
+- Previous Kotlin blocker: unresolved Briefcase icon was replaced with Folder in commit ea792c3. Subsequent CI run 52015013723 failed at checkDebugAarMetadata because biometric 1.4.0 requires API 36.1 while workflow installs API 36. The attempted biometric 1.3.0 pin failed in CI run 52015609348 because the artifact could not be resolved from Google Maven or Maven Central. Changed to biometric 1.1.0 in commit f353818; baseline compile and existing unit tests passed in run 52018031376.
 - Not yet implemented/verified: official Room FTS4 index, Vault exclusion, complete UI/data integration, persistence, backup/restore, voice memo, biometric vault lifecycle and screenshot regression tests. Pure Kotlin sanitizer/repository dispatcher foundations and JVM tests are now committed; their CI verification is pending.
 - Exact next task: generate and commit Room v1 schema export from the actual Room processor, then implement/test MIGRATION_1_2 with a fail-closed guard for any legacy inVault rows. Only after migration safety passes should FTS4 be attached to non-Vault NoteEntity.
 
-## Current CI failure
+## Historical CI failure — resolved baseline blocker
 Workflow run 52013799058; job 160822057189.
-Exact errors: ThoughtsDraftsApp.kt:27:47 Unresolved reference Briefcase; ThoughtsDraftsApp.kt:318:66 Unresolved reference Briefcase on receiver Icons.Filled.
-Root cause: referenced icon symbol is unavailable through the currently declared Material icons dependency/API. Fix applied in commit ea792c3c7f29bd6e55508aed287bfdf1b0b6d5a0: replaced Briefcase import and Icons.Default.Briefcase reference with Folder equivalents. CI verification pending.
+Exact errors: ThoughtsDraftsApp.kt:27:47 and :318:66 unresolved Briefcase.
+Root cause: icon symbol unavailable through the declared Material icons artifact. Fix applied in commit ea792c3c7f29bd6e55508aed287bfdf1b0b6d5a0 by replacing Briefcase with Folder. Baseline compilation passed in run 52018031376.
 
 
 ## Locked Vault storage decision (2026-12-27)
@@ -54,5 +54,11 @@ Root cause: referenced icon symbol is unavailable through the currently declared
 
 ## Batch workflow update (2026-12-27)
 - Agreed execution model: one cohesive vertical batch, one atomic Git commit/push, then one CI run. Avoid docs-only/micro-patch pushes that repeatedly cancel CI.
-- Safety prerequisite: the current v1 Room schema JSON is absent from git. CI workflow now uploads any KSP-generated `app/schemas/*.json` snapshot even when a later step fails. This run is intended to capture the exact generated v1 schema and verify biometric 1.1.0 dependency resolution.
-- No Slice 1 source implementation is claimed in this batch. FTS4/Vault schema changes remain blocked until the generated v1 schema artifact is inspected and legacy `inVault=1` behavior can be tested safely.
+- Safety prerequisite: current v1 Room schema JSON is absent from git. Preflight run 52018031376 passed baseline compile/tests and biometric 1.1.0 resolution but returned no artifact because the glob did not capture nested output. Current workflow uses `app/schemas/`.
+- Pure Kotlin sanitizer/dispatcher foundations are now committed with JVM tests; verification is pending. FTS4/Vault schema changes remain blocked until the generated v1 schema artifact is inspected and legacy `inVault=1` behavior can be tested safely.
+
+## Slice 1 pure Kotlin batch (2026-12-27)
+- Added FtsQuerySanitizer with Unicode punctuation/symbol boundaries, quoted AND terms, final-token prefix matching and null for empty input. Added JUnit4 tests for Bengali, mixed scripts, FTS operators, quoting, punctuation-heavy identifiers and partial terms.
+- Added DispatcherProvider and applied injected IO dispatching to repository flows and suspend writes. Added kotlinx-coroutines-test and fake-DAO JVM tests.
+- Changed schema artifact upload path to app/schemas/. The previous preflight run 52018031376 passed baseline compilation/tests and verified biometric 1.1.0 but produced no artifact.
+- New code and tests await CI verification. No local Gradle build was run.
