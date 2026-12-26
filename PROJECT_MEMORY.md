@@ -32,15 +32,15 @@ This file and the three companion root files are the durable project record. Upd
 
 ## Live status snapshot
 - Active branch: feat/production-local-first-compose-app.
-- Branch head observed: b12c9bfec471b3776ea6ffa0b911fceb4b7c75c7.
+- Branch head observed: ea792c3c7f29bd6e55508aed287bfdf1b0b6d5a0.
 - Latest API 36.1 platform adjustment commit base: 6bae7ff9b55cdff824dba4870e530f0a46f8c3be; its earlier parent: d065efc18019663e72dfe7322f6b450f18137a0a.
 - Done & verified: Android SDK platform installation and Gradle 9.6.0 provisioning in Actions completed successfully (setup only).
-- In progress: initial application build / architecture hardening; permanent repository memory system is being established.
-- Blocked: CI compile fails in ThoughtsDraftsApp.kt because androidx.compose.material.icons.filled.Briefcase and Icons.Default.Briefcase are unresolved (lines 27 and 318). Unit tests did not run because compilation stopped first.
+- In progress: CI verification of Project tab icon correction; application architecture hardening remains outstanding.
+- Previous compile blocker: unresolved Briefcase icon in ThoughtsDraftsApp.kt. Corrective commit ea792c3 replaces it with the standard Folder icon. CI run 52014775536 is currently executing compile and unit tests; outcome not yet verified.
 - Not yet implemented/verified: official Room FTS4 index, query sanitization, Vault exclusion, complete UI/data integration, persistence, backup/restore, voice memo, biometric vault lifecycle, JVM tests and screenshot regression tests.
-- Exact next task: replace the unresolved Project navigation icon in ThoughtsDraftsApp.kt with a confirmed available Material icon, update import and usage consistently, then rerun :app:compileDebugKotlin and :app:testDebugUnitTest through CI and inspect the complete log.
+- Exact next task: finish CI run 52014775536; if it passes, mark the icon fix verified and begin implementing Room FTS4 with an explicit non-Vault indexing boundary. If it fails, inspect the exact log and fix the first root cause.
 
 ## Current CI failure
 Workflow run 52013799058; job 160822057189.
 Exact errors: ThoughtsDraftsApp.kt:27:47 Unresolved reference Briefcase; ThoughtsDraftsApp.kt:318:66 Unresolved reference Briefcase on receiver Icons.Filled.
-Root cause: referenced icon symbol is unavailable through the currently declared Material icons dependency/API. No fix has been applied yet.
+Root cause: referenced icon symbol is unavailable through the currently declared Material icons dependency/API. Fix applied in commit ea792c3c7f29bd6e55508aed287bfdf1b0b6d5a0: replaced Briefcase import and Icons.Default.Briefcase reference with Folder equivalents. CI verification pending.
