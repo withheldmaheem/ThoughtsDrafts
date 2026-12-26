@@ -30,8 +30,9 @@ Format: Date | Branch Name | Base | Purpose | Status | Key Files Touched
 
 | Date | Branch Name | Base | Purpose | Status | Key Files Touched |
 |---|---|---|---|---|---|
-| 2026-12-26 | feat/production-local-first-compose-app | d065efc18019663e72dfe7322f6b450f18137a0a (observed parent of API 36.1 platform adjustment commit) | Build and implement local-first Compose Android app; resolve CI setup/build issues | Active; latest observed head b12c9bfec471b3776ea6ffa0b911fceb4b7c75c7; compile failing | app/build.gradle.kts, gradle/libs.versions.toml, .github/workflows/android-ci.yml |
-| 2026-12-27 | feat/production-local-first-compose-app | b12c9bfec471b3776ea6ffa0b911fceb4b7c75c7 | Establish four permanent repository memory ledgers and record CI failure/status | In progress; no branch switch or merge | PROJECT_MEMORY.md, TASK_CHECKLIST.md, DECISIONS.md, BUG_FIX_LOG.md |
+| 2026-12-26 | feat/production-local-first-compose-app | d065efc18019663e72dfe7322f6b450f18137a0a (observed parent of API 36.1 platform adjustment commit) | Build and implement local-first Compose Android app; resolve CI setup/build issues | Active; latest observed head ea792c3c7f29bd6e55508aed287bfdf1b0b6d5a0; icon compile correction committed, CI verification pending | app/build.gradle.kts, gradle/libs.versions.toml, .github/workflows/android-ci.yml |
+| 2026-12-27 | feat/production-local-first-compose-app | b12c9bfec471b3776ea6ffa0b911fceb4b7c75c7 | Establish four permanent repository memory ledgers and record CI failure/status | Complete; no branch switch or merge | PROJECT_MEMORY.md, TASK_CHECKLIST.md, DECISIONS.md, BUG_FIX_LOG.md |
+| 2026-12-27 | feat/production-local-first-compose-app | 18755f29e86f17071259bed0bfae0be2bf49de26 | Replace unresolved Briefcase icon with Folder; fix first Kotlin compile blocker | Committed; CI run 52014775536 in progress | app/src/main/java/com/marufallammahim/thoughtsdrafts/ui/ThoughtsDraftsApp.kt |
 
 ## Branch guardrails
 - Active branch: feat/production-local-first-compose-app.
