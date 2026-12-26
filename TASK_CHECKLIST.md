@@ -139,6 +139,6 @@ Never remove items. Add new items and use [~] only with an explanation.
 108. [ ] Final accessibility, privacy and performance audit.
 
 ## 14. Current execution queue
-109. [/] Fix CI compile error: unresolved Briefcase icon in ThoughtsDraftsApp.kt.
-110. [ ] Rerun CI compile and unit tests; capture exact result.
+109. [/] Fix CI compile error: replace unavailable Briefcase icon with Folder in ThoughtsDraftsApp.kt; CI verification pending.
+110. [/] Rerun CI compile and unit tests; capture exact result (run 52014775536).
 111. [ ] Continue from first verified compiler/test failure; log each repaired failure in BUG_FIX_LOG.md.
