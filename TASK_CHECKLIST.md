@@ -139,6 +139,15 @@ Never remove items. Add new items and use [~] only with an explanation.
 108. [ ] Final accessibility, privacy and performance audit.
 
 ## 14. Current execution queue
-109. [/] Fix CI compile error: replace unavailable Briefcase icon with Folder in ThoughtsDraftsApp.kt; CI verification pending.
-110. [/] Rerun CI compile and unit tests; capture exact result (run 52014775536).
-111. [ ] Continue from first verified compiler/test failure; log each repaired failure in BUG_FIX_LOG.md.
+109. [/] Replace unavailable Briefcase icon with Folder in ThoughtsDraftsApp.kt; source fix committed, CI verification pending.
+110. [/] Remove compileSdkMinor=1 to match API 36; source fix committed, CI verification pending.
+111. [/] Resolve AAR metadata failure: biometric 1.4.0 requires API 36.1; changed to 1.3.0, CI run 52015554119 queued.
+112. [ ] Implement Room FTS4 with a data-preserving non-Vault content entity boundary.
+113. [ ] Implement FTS query sanitizer and Unicode/operator tests.
+114. [ ] Inject CoroutineDispatcher in repository and add repository tests.
+115. [ ] Add ViewModel state/filter tests and lifecycle-aware UI collection.
+116. [ ] Wire DataStore preferences and theme selection into UI.
+117. [ ] Remove sample/fake content, hardcoded counts and empty handlers.
+118. [ ] Apply theme-aware colors and all required Neumorphic modifiers.
+119. [ ] Add full JVM test suite and verify compileDebugKotlin + testDebugUnitTest.
+120. [ ] Run source grep audit and obtain zero-hit proof for requested patterns.
