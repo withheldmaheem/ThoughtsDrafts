@@ -19,7 +19,7 @@ The initial palette is centralized in `ui/theme/Palette.kt`. Values are approxim
 - Single-activity Jetpack Compose UI.
 - Room for local persistence.
 - DataStore for preferences.
-- Android Keystore AES-GCM for vault encryption (implementation is a required security milestone before vault content is stored).
+- Android Keystore AES-256-GCM encryption primitive is present; vault persistence must call it before any vault payload is written.
 - Storage Access Framework for export and restore.
 
 ## Build
@@ -35,4 +35,4 @@ The Gradle wrapper should be generated from the installed Gradle distribution in
 
 ## Implementation status
 
-This branch is the initial project bootstrap: Gradle configuration, app manifest, Compose entry point, shared palette, and Room note/task persistence foundation. It is **not yet a production-complete application**. Remaining work includes the five fully interactive screens, FTS indexing, DataStore settings, AES-GCM vault + BiometricPrompt integration, SAF backup/restore, voice recording/playback, accessibility verification, and device/emulator test runs.
+This branch is an initial implementation bootstrap: Android/Compose build configuration, manifest, five-screen visual prototype, shared palette, Room note/task entities and DAO, DataStore preference model, AES-256-GCM Keystore primitive, CI workflow, and an instrumentation test for encryption/tamper detection. It is **not yet a production-complete application**. The visible screens still use sample in-memory content; persistence is not wired to the UI. Remaining work includes repository/ViewModel integration, real CRUD and FTS4 indexing, persisted theme/settings, biometric-gated vault flow and encrypted-at-rest vault persistence, SAF export/restore, real audio recording/playback, robust backup format/versioning, accessibility and contrast audits, screenshot regression tests, and successful CI/device builds.
