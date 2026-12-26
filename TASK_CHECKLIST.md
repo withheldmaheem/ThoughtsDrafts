@@ -142,24 +142,24 @@ Never remove items. Add new items and use [~] only with an explanation.
 109. [x] Replace unavailable Briefcase icon with Folder in ThoughtsDraftsApp.kt; baseline compile passed in CI run 52018031376.
 110. [x] Remove compileSdkMinor=1 to match API 36; baseline compile passed in CI run 52018031376.
 111. [x] Resolve Biometric compatibility on compileSdk 36: run 52015013723 confirms 1.4.0 requires API 36.1; run 52015609348 confirms 1.3.0 is unavailable; biometric 1.1.0 resolved and baseline compile/tests passed in run 52018031376.
-112. [/] Implement Room FTS4 with a data-preserving non-Vault content entity boundary; source committed, CI pending.
-113. [/] Implement FTS query sanitizer and Unicode/operator tests; implementation/tests committed, CI pending.
-114. [/] Inject CoroutineDispatcher in repository and add repository tests; implementation/tests committed, CI pending.
+112. [x] Implement Room FTS4 with a data-preserving non-Vault content entity boundary; Slice 1 CI passed.
+113. [x] Implement FTS query sanitizer and Unicode/operator tests; Slice 1 CI passed.
+114. [x] Inject CoroutineDispatcher in repository and add repository tests; Slice 1 CI passed.
 115. [ ] Add ViewModel state/filter tests and lifecycle-aware UI collection.
-116. [ ] Wire DataStore preferences and theme selection into UI.
-117. [ ] Remove sample/fake content, hardcoded counts and empty handlers.
-118. [ ] Apply theme-aware colors and all required Neumorphic modifiers.
-119. [/] Add JVM sanitizer/repository tests and verify compileDebugKotlin + testDebugUnitTest; current batch awaits CI.
-120. [ ] Run source grep audit and obtain zero-hit proof for requested patterns.
+116. [/] Wire DataStore preferences and theme selection into UI; Batch 2 source committed, CI pending.
+117. [/] Remove sample/fake content, hardcoded counts and empty handlers; Batch 2 source committed, static source scan clean, CI pending.
+118. [/] Apply theme-aware colors and selected Neumorphic modifiers; Batch 2 source committed, CI pending.
+119. [x] Add JVM sanitizer/repository tests and verify compileDebugKotlin + testDebugUnitTest; Slice 1 CI passed in runs 52020302151 and 52020296588.
+120. [/] Run source grep audit; main source scan found no empty onClick/clickable handlers or sampleNotes in rewritten UI.
 
 121. [x] Lock Vault schema boundary in DECISIONS.md: separate ciphertext-only vault_notes table/entity, never indexed by FTS4.
 
 122. [x] Audit current v1 Vault representation: inVault is a Boolean on plaintext-capable NoteEntity; migration must fail closed when legacy Vault rows exist.
 123. [x] Generate and commit actual Room v1 schema export from KSP; artifact room-schemas-52018911267.
-124. [/] Implement transactional MIGRATION_1_2 and tests; source committed, CI pending.
-125. [/] Add ciphertext-only Vault entity/table and ensure no FTS content/index relationship exists; source committed, CI pending.
-126. [/] Implement Room FTS4 with unicode61 tokenizer and safe Unicode query sanitizer; source/tests committed, CI pending.
-127. [/] Inject repository dispatcher and add kotlinx-coroutines-test based JVM repository tests; CI pending.
+124. [x] Implement transactional MIGRATION_1_2 and tests; Slice 1 CI compiled tests successfully.
+125. [x] Add ciphertext-only Vault entity/table and ensure no FTS content/index relationship exists; Slice 1 CI passed.
+126. [x] Implement Room FTS4 with unicode61 tokenizer and safe Unicode query sanitizer; Slice 1 CI passed.
+127. [x] Inject repository dispatcher and add kotlinx-coroutines-test based JVM repository tests; Slice 1 CI passed.
 
 128. [x] Capture generated Room v1 schema as a CI artifact before authoring MIGRATION_1_2; artifact room-schemas-52018911267 inspected.
 129. [/] Slice 1 database implementation committed; CI and v2 schema artifact verification pending.
@@ -168,7 +168,11 @@ Never remove items. Add new items and use [~] only with an explanation.
 131. [x] Capture and inspect generated Room v1 schema artifact; artifact room-schemas-52018911267.
 
 
-132. [/] Verify current Slice 1 CI: assembleDebug, testDebugUnitTest and compileDebugAndroidTestKotlin.
-133. [ ] Confirm generated v2 schema appears in the room-schemas artifact and review its Room identity/SQL.
+132. [x] Verify Slice 1 CI: app build, JVM unit tests and Android instrumentation source compilation passed in runs 52020302151 and 52020296588.
+133. [x] Confirm generated v2 schema appears in room-schemas-52020302151 and review Room identity, FTS createSql and all four sync triggers; exact 2.json added to repository.
 134. [ ] Execute Android migration tests on emulator/device; CI currently compiles instrumentation sources only.
-135. [ ] After Slice 1 green, implement approved Batch 2: themes/UserPreferences/FLAG_SECURE/branding and remove sample content/empty click handlers; use AutoMirrored NoteAdd icon.
+135. [/] Implement approved Batch 2: themes/UserPreferences/FLAG_SECURE/branding, remove sample content/empty click handlers and use AutoMirrored NoteAdd; source committed, CI pending.
+
+136. [/] Verify Batch 2 CI: compileDebugKotlin, testDebugUnitTest, compileDebugAndroidTestKotlin and generated schema artifact.
+137. [ ] Execute Room migration/FTS instrumentation tests on emulator/device.
+138. [ ] Perform UI screenshot/accessibility regression across Light, Paper and AMOLED; verify FLAG_SECURE behavior on a physical device.

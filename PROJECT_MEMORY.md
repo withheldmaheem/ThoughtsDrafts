@@ -4,7 +4,7 @@ Last updated: 2026-12-27
 Repository: withheldmaheem/ThoughtsDrafts (fork of marufallammahim/ThoughtsDrafts)
 Codename: MindVaultArchive
 Application ID / namespace: com.marufallammahim.thoughtsdrafts
-Display name: ThoughtsDrafts (manifest still says 'Thoughts Drafts'; branding fix pending)
+Display name: ThoughtsDrafts (manifest and launcher label now match).
 
 ## Source of truth
 This file and the three companion root files are the durable project record. Update all four after each feature completion, branch event, bug fix, or requirement change. Never mark work verified without an actual passing result.
@@ -35,10 +35,10 @@ This file and the three companion root files are the durable project record. Upd
 - Baseline source/dependency commit: f3538184726f4c8b24d2765c99540d58b62265dc. Schema preflight commit: 22fa23c3f9e1070bc4bb760a0a85e207934e7677. Pure-Kotlin batch commit: 880d1172d36e26bcb3e4bc6cc06120fafc9744b2 (corrected head pending CI).
 - Latest API 36.1 platform adjustment commit base: 6bae7ff9b55cdff824dba4870e530f0a46f8c3be; its earlier parent: d065efc18019663e72dfe7322f6b450f18137a0a.
 - Done & verified: Android SDK/Gradle setup, biometric 1.1.0 resolution, baseline debug assembly and baseline JVM tests passed in Actions run 52018031376.
-- Slice 1 database batch is now implemented on the active branch: exact v1 schema committed; NoteEntity is non-Vault only; VaultNoteEntity/VaultDao is ciphertext-only; Room FTS4 uses unicode61; MIGRATION_1_2 fails closed for any legacy inVault row; repository and ViewModel search use sanitized FTS. Batch CI is pending.
+- Slice 1 database batch is green on CI runs 52020302151 and 52020296588 at commit 1efa74e9227297b932df717e249128ea5245a747. The generated v2 schema artifact was downloaded and inspected; 2.json is included in the current atomic batch. Android instrumentation sources compiled; migration tests still require emulator/device execution.
 - Previous Kotlin blocker: unresolved Briefcase icon was replaced with Folder in commit ea792c3. Subsequent CI run 52015013723 failed at checkDebugAarMetadata because biometric 1.4.0 requires API 36.1 while workflow installs API 36. The attempted biometric 1.3.0 pin failed in CI run 52015609348 because the artifact could not be resolved from Google Maven or Maven Central. Changed to biometric 1.1.0 in commit f353818; baseline compile and existing unit tests passed in run 52018031376.
 - Still pending: complete UI/data integration, backup/restore, voice memo, biometric Vault lifecycle, screenshot regression tests and full instrumentation execution. Slice 1 source is committed; CI/device verification is pending.
-- Exact next task: inspect the Slice 1 CI result and generated v2 schema artifact; run Android migration tests on an emulator/device. Only after Slice 1 is green proceed to the approved UI/theme/security/branding cleanup batch.
+- Batch 2 is now committed in the current atomic push: MainActivity observes DataStore UserPreferences, applies Light/Paper/AMOLED and FLAG_SECURE, UI uses repository-backed notes/tasks, sample data and empty handlers are removed, and branding/icons are corrected. CI verification pending.
 
 ## Historical CI failure — resolved baseline blocker
 Workflow run 52013799058; job 160822057189.
@@ -71,4 +71,15 @@ Root cause: icon symbol unavailable through the declared Material icons artifact
 - Migration's first operation counts notes.inVault=1 and throws before any schema/data changes if count is nonzero. Clean migration rebuilds notes without inVault, creates empty vault_notes, leaves tasks untouched, installs Room-compatible FTS triggers and rebuilds the index.
 - NotesRepository.searchNotes sanitizes FTS MATCH expressions; null tokens return flowOf(emptyList()) without a DAO call. NotesViewModel uses repository search flow. No LIKE fallback.
 - Added JVM repository tests and Android instrumentation tests for clean migration, FTS indexing, Vault exclusion and legacy fail-closed preservation. CI compiles androidTest sources; instrumentation execution still requires an emulator/device.
-- CI verification and generated v2 schema artifact remain pending; no local Gradle build was available.
+- CI verification completed in runs 52020302151 and 52020296588; both passed app + JVM unit-test + Android instrumentation-source compilation and uploaded room-schemas artifacts. Instrumentation tests were not executed on an emulator. No local Gradle build was available.
+
+
+## Batch 2 implementation record (2026-12-27)
+- MainActivity collects UserPreferences with collectAsStateWithLifecycle, selects PaperTheme.LIGHT/PAPER/AMOLED and toggles WindowManager.LayoutParams.FLAG_SECURE from hidePreviews.
+- Display label is ThoughtsDrafts in AndroidManifest. UI brand header uses ThoughtsDrafts.
+- Replaced sample note/task/folder/settings content with Room-backed notes/tasks and data-derived category groups; removed all empty click handlers and empty clickable blocks from the main app source.
+- Home note cards open the editor; create/save/delete actions call NotesViewModel; task completion persists through the repository. Settings persist theme, card tilt, density and hide-previews preferences. Unsupported biometric/haptics toggles were removed rather than left inert.
+- Applied LocalThoughtsDraftsColors.current and selective softExtruded/softRecessed/tornPaperHeader modifiers. Create icon now uses Icons.AutoMirrored.Filled.NoteAdd.
+- NotesViewModel opts into ExperimentalCoroutinesApi for flatMapLatest. FTS search excludes archived notes in SQL; migration instrumentation test now covers archived exclusion and FTS insert/update/delete triggers.
+- Downloaded CI artifact room-schemas-52020302151 and inspected exact Room 2.8.5 2.json. Migration FTS createSql and all four contentSyncTriggers were aligned exactly with generated SQL. The exact generated 2.json is included at app/schemas/com.marufallammahim.thoughtsdrafts.data.NotesDatabase/2.json.
+- Batch 2 and schema/migration alignment CI verification pending. No local Gradle execution; no emulator instrumentation execution claimed.

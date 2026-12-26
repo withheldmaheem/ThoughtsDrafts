@@ -32,6 +32,15 @@ class NotesDatabaseMigrationTest {
                     NULL, 0, 0, 0, 100, 100
                 )
             """.trimIndent())
+            execSQL("""
+                INSERT INTO notes (
+                    id, title, body, category, projectId, pinned, inVault,
+                    archived, createdAt, updatedAt
+                ) VALUES (
+                    'archived-note', 'archived keyword', 'hidden from search', 'Note',
+                    NULL, 0, 0, 1, 101, 101
+                )
+            """.trimIndent())
             close()
         }
         helper.runMigrationsAndValidate(
@@ -47,13 +56,18 @@ class NotesDatabaseMigrationTest {
                 listOf("note-1"),
                 database.notesDao().searchNotes("\"বাংলা\"*").first().map { it.id }
             )
-            database.notesDao().upsertNote(
-                NoteEntity(id = "note-2", title = "Fresh searchable", body = "trigger verification")
-            )
+            assertTrue(database.notesDao().searchNotes("\"archived\"*").first().isEmpty())
+            val fresh = NoteEntity(id = "note-2", title = "Fresh searchable", body = "trigger verification")
+            database.notesDao().upsertNote(fresh)
             assertEquals(
                 listOf("note-2"),
                 database.notesDao().searchNotes("\"Fresh\"*").first().map { it.id }
             )
+            database.notesDao().upsertNote(fresh.copy(title = "Updated searchable"))
+            assertTrue(database.notesDao().searchNotes("\"Fresh\"*").first().isEmpty())
+            assertEquals(listOf("note-2"), database.notesDao().searchNotes("\"Updated\"*").first().map { it.id })
+            database.notesDao().deleteNote("note-2")
+            assertTrue(database.notesDao().searchNotes("\"Updated\"*").first().isEmpty())
             database.vaultDao().upsertVaultNote(
                 VaultNoteEntity(id = "vault-1", ciphertext = "ciphertext-only-payload")
             )

@@ -5,7 +5,7 @@ Last updated: 2026-12-27
 ## Locked decisions (do not reverse without owner approval)
 1. Project identity: ThoughtsDrafts; codename MindVaultArchive.
 2. Android package and application ID: com.marufallammahim.thoughtsdrafts.
-3. Display name: Thoughts Drafts.
+3. Display name: ThoughtsDrafts.
 4. Shared screen order: torn-paper ThoughtsDrafts strip → recessed Search notes... → horizontal Category chips → compact high-density content → exactly five tabs (Home | To-Do | Create (+) | Project | Settings).
 5. No duplicate search, no header search icon, no extra FAB plus.
 6. Design: Paper Cutout Zine + Neumorphism.
@@ -90,3 +90,16 @@ Format: Date | Branch Name | Base | Purpose | Status | Key Files Touched
 - Repository search sanitizes input and queries FTS MATCH; punctuation-only input returns empty flow without SQL. No LIKE fallback.
 - Instrumentation tests cover clean migration, FTS indexing, Vault exclusion and preservation on fail-closed migration. CI compiles instrumentation test sources; running them still requires an emulator/device.
 
+
+
+## Slice 1 final verification and SQL contract
+- CI runs 52020302151 and 52020296588 passed for commit 1efa74e9227297b932df717e249128ea5245a747. Both uploaded Room schema artifacts. The first artifact was downloaded; 2.json identityHash is 76e6b94369c3309deff35d7160f92901.
+- FTS4 canonical createSql and all four contentSyncTriggers in MIGRATION_1_2 were aligned exactly to the generated Room 2.8.5 schema, including tokenizer/content argument order, backticks and trigger SQL.
+- Search contract: exclude archived notes (notes.archived = 0) from FTS results, matching the active Home list. Archive visibility can be added as an explicit search scope if/when an Archive screen is implemented.
+- flatMapLatest is annotated with @OptIn(ExperimentalCoroutinesApi::class) to address the compiler opt-in warning.
+
+## Batch 2 decisions
+- MainActivity observes DataStore preferences as lifecycle-aware state; theme selection drives PaperTheme.LIGHT/PAPER/AMOLED. hidePreviews toggles FLAG_SECURE on the activity window.
+- Do not expose inert settings toggles: biometric lock and haptics controls are omitted until their real platform implementations exist. Persisted preferences fields remain for later integration.
+- Notes/tasks shown in Compose are database-backed. Project/category grouping derives from actual note categories; no invented counts or sample rows.
+- Batch 2 is an atomic branch commit; CI and device-level visual/security verification remain pending.

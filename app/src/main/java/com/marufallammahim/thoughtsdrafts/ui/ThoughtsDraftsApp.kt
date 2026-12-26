@@ -6,7 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -15,21 +14,22 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.automirrored.filled.NoteAdd
 import androidx.compose.material.icons.filled.CheckBox
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.NoteAdd
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +41,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,278 +49,323 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.marufallammahim.thoughtsdrafts.ui.theme.PaperPalette
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.marufallammahim.thoughtsdrafts.data.AppPreferences
+import com.marufallammahim.thoughtsdrafts.data.NoteEntity
+import com.marufallammahim.thoughtsdrafts.data.TaskEntity
+import com.marufallammahim.thoughtsdrafts.ui.components.softExtruded
+import com.marufallammahim.thoughtsdrafts.ui.components.softRecessed
+import com.marufallammahim.thoughtsdrafts.ui.components.tornPaperHeader
+import com.marufallammahim.thoughtsdrafts.ui.theme.LocalThoughtsDraftsColors
+import com.marufallammahim.thoughtsdrafts.ui.theme.ThoughtsDraftsType
+import java.util.UUID
 
 private enum class Destination(val label: String) {
     HOME("Home"), TODO("To-Do"), CREATE("Create"), PROJECT("Project"), SETTINGS("Settings")
 }
 
-private data class SampleNote(val title: String, val preview: String, val tag: String, val color: Color)
-
-private val sampleNotes = listOf(
-    SampleNote("Midnight Ideas", "Zine covers\nPlaylists", "12/24", PaperPalette.Mustard),
-    SampleNote("To-Do / Today", "☑ buy cardstock\n□ sketch", "Today", PaperPalette.Coral),
-    SampleNote("Code Snippets", ".grid { display }\nflex layout", "12/26", PaperPalette.Teal),
-    SampleNote("Story Snippets", "The city looked...\nNow morning", "Story", PaperPalette.Teal),
-    SampleNote("Grocery List", "lemons, ink\n washi tape", "List", PaperPalette.Surface),
-    SampleNote("Book List", "Zine history\nPaper craft", "Read", PaperPalette.Mustard),
-    SampleNote("Pitch Draft", "Podcast ideas\nAudio brief", "Work", PaperPalette.Coral),
-    SampleNote("Dev Notes", "API endpoints\nRefactor UI", "</>", PaperPalette.Surface),
-    SampleNote("Meeting Notes", "2pm review\nDesign sync", "Today", PaperPalette.Teal)
-)
-
 @Composable
-fun ThoughtsDraftsApp() {
+fun ThoughtsDraftsApp(
+    viewModel: NotesViewModel,
+    preferences: AppPreferences,
+    onPreferencesChange: (AppPreferences) -> Unit
+) {
+    val colors = LocalThoughtsDraftsColors.current
+    val notes by viewModel.notes.collectAsStateWithLifecycle()
+    val tasks by viewModel.tasks.collectAsStateWithLifecycle()
     var destination by remember { mutableStateOf(Destination.HOME) }
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf("All") }
+    var editingNote by remember { mutableStateOf<NoteEntity?>(null) }
+    LaunchedEffect(query) { viewModel.setSearchQuery(query) }
 
-    Surface(color = PaperPalette.Canvas, modifier = Modifier.fillMaxSize()) {
+    val categories = remember(notes) { notes.map { it.category }.distinct().sorted() }
+    val filters = when (destination) {
+        Destination.HOME -> listOf("All", "Pinned") + categories
+        Destination.TODO -> listOf("All", "Open", "Done")
+        Destination.CREATE -> listOf("All", "Note", "Idea", "Work", "Code", "Personal")
+        Destination.PROJECT -> listOf("All") + categories
+        Destination.SETTINGS -> listOf("All", "Appearance", "Privacy", "Storage")
+    }
+    Surface(color = colors.canvas, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                BrandHeader(destination == Destination.CREATE)
+                BrandHeader()
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    modifier = Modifier.fillMaxWidth().height(54.dp),
+                    modifier = Modifier.fillMaxWidth().height(56.dp).softRecessed(),
                     singleLine = true,
-                    placeholder = { Text("Search notes...", color = PaperPalette.MutedInk) },
-                    shape = RoundedCornerShape(14.dp)
+                    placeholder = { Text("Search notes...", color = colors.mutedInk) },
+                    shape = RoundedCornerShape(12.dp)
                 )
-                Spacer(Modifier.height(6.dp))
-                FilterRow(destination, filter) { filter = it }
+                Spacer(Modifier.height(7.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(filters) { item ->
+                        FilterChip(selected = filter == item, onClick = { filter = item }, label = { Text(item, maxLines = 1) })
+                    }
+                }
                 Spacer(Modifier.height(8.dp))
                 when (destination) {
-                    Destination.HOME -> HomeContent(query)
-                    Destination.TODO -> TodoContent(query)
-                    Destination.CREATE -> EditorContent()
-                    Destination.PROJECT -> ProjectContent(query)
-                    Destination.SETTINGS -> SettingsContent(query)
+                    Destination.HOME -> HomeContent(
+                        notes = notes.filter { filter == "All" || (filter == "Pinned" && it.pinned) || it.category == filter },
+                        cardTilt = preferences.cardTilt,
+                        denseGrid = preferences.denseGrid,
+                        onOpen = { editingNote = it; filter = it.category; destination = Destination.CREATE }
+                    )
+                    Destination.TODO -> TodoContent(
+                        tasks.filter { filter == "All" || (filter == "Open" && !it.completed) || (filter == "Done" && it.completed) },
+                        onToggle = { task, checked -> viewModel.setTaskCompleted(task.id, checked) }
+                    )
+                    Destination.CREATE -> EditorContent(
+                        note = editingNote,
+                        category = filter.takeIf { it != "All" } ?: editingNote?.category ?: "Note",
+                        onSave = { viewModel.saveNote(it); editingNote = it; destination = Destination.HOME; filter = "All" },
+                        onDelete = { note -> viewModel.deleteNote(note.id); editingNote = null; destination = Destination.HOME; filter = "All" }
+                    )
+                    Destination.PROJECT -> ProjectContent(notes.filter { filter == "All" || it.category == filter })
+                    Destination.SETTINGS -> SettingsContent(preferences, filter, onPreferencesChange)
                 }
             }
-            BottomNavigation(destination) { destination = it }
+            BottomNavigation(destination) {
+                if (it == Destination.CREATE) editingNote = null
+                destination = it
+                filter = "All"
+            }
         }
     }
 }
 
 @Composable
-private fun BrandHeader(saved: Boolean) {
-    Column(
-        Modifier.fillMaxWidth().padding(top = 28.dp, bottom = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+private fun BrandHeader() {
+    val colors = LocalThoughtsDraftsColors.current
+    Box(
+        Modifier.fillMaxWidth().padding(top = 22.dp).height(58.dp)
+            .tornPaperHeader(paper = colors.paper, ink = colors.ink),
+        contentAlignment = Alignment.Center
     ) {
-        Box(
-            Modifier.background(PaperPalette.Surface, RoundedCornerShape(5.dp))
-                .border(1.dp, Color.White.copy(alpha = .65f), RoundedCornerShape(5.dp))
-                .padding(horizontal = 20.dp, vertical = 7.dp)
-        ) {
-            Text("Thoughts Drafts", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = PaperPalette.Ink)
-        }
-        if (saved) Text("● Saved", style = MaterialTheme.typography.labelSmall, color = Color(0xFF469B67))
+        Text("ThoughtsDrafts", style = ThoughtsDraftsType.Brand, color = colors.ink)
     }
 }
 
 @Composable
-private fun FilterRow(destination: Destination, selected: String, onSelect: (String) -> Unit) {
-    val filters = when (destination) {
-        Destination.HOME -> listOf("All", "Ideas", "Work", "Code", "Personal", "Pinned")
-        Destination.TODO -> listOf("All", "Today", "Urgent", "Work", "Done")
-        Destination.CREATE -> listOf("Note", "To-Do", "Code", "Project", "Vault")
-        Destination.PROJECT -> listOf("All", "Active", "Paused", "Vault", "Archive")
-        Destination.SETTINGS -> listOf("All", "Theme", "Privacy", "Storage", "About")
+private fun HomeContent(notes: List<NoteEntity>, cardTilt: Boolean, denseGrid: Boolean, onOpen: (NoteEntity) -> Unit) {
+    val colors = LocalThoughtsDraftsColors.current
+    if (notes.isEmpty()) {
+        EmptyState("No notes yet", "Create a note to start collecting your thoughts.")
+        return
     }
-    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        items(filters.size) { index ->
-            FilterChip(
-                selected = selected == filters[index],
-                onClick = { onSelect(filters[index]) },
-                label = { Text(filters[index], maxLines = 1) }
-            )
-        }
-    }
-}
-
-@Composable
-private fun HomeContent(query: String) {
-    val notes = sampleNotes.filter { it.title.contains(query, true) || it.preview.contains(query, true) }
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 104.dp),
+        columns = GridCells.Adaptive(minSize = if (denseGrid) 100.dp else 124.dp),
         modifier = Modifier.fillMaxSize(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(9.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
-        items(notes) { note ->
+        gridItems(notes, key = { it.id }) { note ->
             Column(
-                Modifier.rotate(if (note.title.length % 2 == 0) -.6f else .6f)
-                    .background(note.color, RoundedCornerShape(3.dp))
-                    .border(1.dp, PaperPalette.Ink.copy(alpha = .08f), RoundedCornerShape(3.dp))
-                    .padding(9.dp)
-                    .height(112.dp)
-                    .clickable { },
+                Modifier.rotate(if (!cardTilt) 0f else if (note.title.length % 2 == 0) -.35f else .35f)
+                    .background(colors.paper, RoundedCornerShape(4.dp))
+                    .border(1.dp, colors.border, RoundedCornerShape(4.dp))
+                    .softExtruded()
+                    .clickable { onOpen(note) }
+                    .padding(10.dp)
+                    .height(112.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Column {
-                    Text(note.title, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, color = PaperPalette.Ink)
+                    Text(note.title, fontWeight = FontWeight.Bold, color = colors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(4.dp))
-                    Text(note.preview, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis, color = PaperPalette.Ink)
+                    Text(note.body, color = colors.mutedInk, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 }
-                Text(note.tag, style = MaterialTheme.typography.labelSmall, color = PaperPalette.Ink,
-                    modifier = Modifier.background(PaperPalette.Surface.copy(alpha = .7f), CircleShape).padding(horizontal = 7.dp, vertical = 2.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(note.category, color = colors.ink, style = MaterialTheme.typography.labelSmall)
+                    if (note.pinned) {
+                        Spacer(Modifier.width(5.dp))
+                        Text("Pinned", color = colors.coral, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun TodoContent(query: String) {
-    val tasks = listOf("buy cardstock" to "9AM", "sketch layout" to "Today", "email Mia re: zine" to "P1",
-        "review print proofs" to "Done", "call print shop" to "12PM", "prep paper samples" to "P2",
-        "scan cover sketches" to "Today", "draft newsletter" to "Work", "update task tracker" to "P3")
-        .filter { it.first.contains(query, true) }
+private fun TodoContent(tasks: List<TaskEntity>, onToggle: (TaskEntity, Boolean) -> Unit) {
+    val colors = LocalThoughtsDraftsColors.current
+    if (tasks.isEmpty()) {
+        EmptyState("No tasks", "Tasks you add will appear here.")
+        return
+    }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        items(tasks.size) { index ->
-            val item = tasks[index]
-            var checked by remember(item.first) { mutableStateOf(item.second == "Done") }
+        items(tasks, key = { it.id }) { task ->
             Row(
-                Modifier.fillMaxWidth().height(44.dp)
-                    .background(listOf(PaperPalette.Coral, PaperPalette.Mustard, PaperPalette.Surface, PaperPalette.Teal)[index % 4], RoundedCornerShape(3.dp))
-                    .clickable { checked = !checked }.padding(horizontal = 10.dp),
+                Modifier.fillMaxWidth().height(52.dp).background(colors.surface, RoundedCornerShape(5.dp))
+                    .softExtruded().padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(if (checked) "☑" else "□", style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.width(9.dp))
-                Text(item.first, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    color = PaperPalette.Ink, fontWeight = FontWeight.Medium)
-                Text(if (checked) "Done" else item.second, style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.background(PaperPalette.Surface.copy(alpha = .75f), RoundedCornerShape(6.dp)).padding(horizontal = 7.dp, vertical = 4.dp))
+                Checkbox(checked = task.completed, onCheckedChange = { onToggle(task, it) })
+                Text(task.title, Modifier.weight(1f), color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("P" + task.priority, color = colors.mutedInk, style = MaterialTheme.typography.labelSmall)
             }
         }
     }
 }
 
 @Composable
-private fun EditorContent() {
-    var title by remember { mutableStateOf("Sprint Notes") }
-    var body by remember { mutableStateOf("☑ review PRs\n☑ test offline sync\n□ refactor db\n\nval offline = true\n// sync state") }
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Column(Modifier.fillMaxWidth().weight(1f).background(PaperPalette.Surface, RoundedCornerShape(4.dp))
-            .border(1.dp, PaperPalette.DarkShadow.copy(alpha = .35f)).padding(14.dp)) {
-            Text(" #kotlin     #ui ", color = PaperPalette.Teal, fontWeight = FontWeight.SemiBold)
-            OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Title") })
-            Spacer(Modifier.height(8.dp))
-            OutlinedTextField(body, { body = it }, Modifier.fillMaxSize(), label = { Text("Write your draft...") })
-        }
-        Row(Modifier.fillMaxWidth().background(PaperPalette.Surface, CircleShape).padding(7.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-            listOf("B", "I", "H", "☷", "</>", "▣", "↶", "↷").forEach { TextButton(onClick = {}) { Text(it, fontWeight = FontWeight.Bold) } }
-        }
-    }
-}
-
-@Composable
-private fun ProjectContent(query: String) {
-    val folders = listOf("App UI" to "14", "Writing" to "8", "Kotlin" to "22", "ESP32" to "5", "Study" to "9", "Ideas" to "11")
-        .filter { it.first.contains(query, true) }
-    Column(Modifier.fillMaxSize()) {
-        androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-            columns = GridCells.Fixed(3), modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            items(folders) { folder ->
-                Column(Modifier.height(82.dp).background(
-                    when (folder.first) { "App UI" -> PaperPalette.Mustard; "Writing", "Ideas" -> PaperPalette.Coral; "Kotlin" -> PaperPalette.Teal; else -> PaperPalette.Surface },
-                    RoundedCornerShape(topStart = 4.dp, topEnd = 8.dp, bottomEnd = 5.dp, bottomStart = 5.dp)
-                ).padding(10.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                    Text(folder.first, fontWeight = FontWeight.Bold)
-                    Text("• ${folder.second}", color = PaperPalette.MutedInk)
-                    Box(Modifier.fillMaxWidth(.75f).height(5.dp).background(PaperPalette.Ink.copy(alpha = .18f), CircleShape))
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth().background(PaperPalette.Vault, RoundedCornerShape(4.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Lock, contentDescription = null, tint = PaperPalette.Surface)
-            Text("  Encrypted Vault  •  3", color = PaperPalette.Surface, fontWeight = FontWeight.Bold)
-        }
-        Spacer(Modifier.height(10.dp))
-        Text("Recent Files", fontWeight = FontWeight.Bold)
-        Text("▤  Draft_Ch2.md                                  2h ago\n▤  UI_spec_v2                                      4h ago",
-            Modifier.fillMaxWidth().background(PaperPalette.Surface, RoundedCornerShape(5.dp)).padding(10.dp))
-    }
-}
-
-@Composable
-private fun SettingsContent(query: String) {
-    var tilt by remember { mutableStateOf(true) }
-    var dense by remember { mutableStateOf(false) }
-    var haptics by remember { mutableStateOf(true) }
-    var biometric by remember { mutableStateOf(false) }
-    var hidePreviews by remember { mutableStateOf(false) }
+private fun EditorContent(
+    note: NoteEntity?,
+    category: String,
+    onSave: (NoteEntity) -> Unit,
+    onDelete: (NoteEntity) -> Unit
+) {
+    val colors = LocalThoughtsDraftsColors.current
+    var title by remember(note?.id) { mutableStateOf(note?.title.orEmpty()) }
+    var body by remember(note?.id) { mutableStateOf(note?.body.orEmpty()) }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        SettingsPanel("Appearance", PaperPalette.Mustard) {
-            Text("Light             Paper             AMOLED", fontWeight = FontWeight.Medium)
-            SettingToggle("Card Tilt", tilt) { tilt = it }
-            SettingToggle("Dense Grid", dense) { dense = it }
-            SettingToggle("Haptics", haptics) { haptics = it }
+        Column(
+            Modifier.fillMaxWidth().weight(1f).background(colors.surface, RoundedCornerShape(5.dp))
+                .border(1.dp, colors.border, RoundedCornerShape(5.dp)).softExtruded().padding(12.dp)
+        ) {
+            Text(category, color = colors.coral, fontWeight = FontWeight.SemiBold)
+            OutlinedTextField(value = title, onValueChange = { title = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Title") })
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(value = body, onValueChange = { body = it }, modifier = Modifier.fillMaxSize(), label = { Text("Write your thought...") })
         }
-        SettingsPanel("Privacy & Vault", PaperPalette.Teal) {
-            SettingToggle("Biometric Lock", biometric) { biometric = it }
-            SettingToggle("Hide Previews", hidePreviews) { hidePreviews = it }
-            Text("Auto-lock:                                      1m")
-        }
-        SettingsPanel("Offline & Backup", PaperPalette.Coral) {
-            Text("42 notes  •  3.8 MB")
-            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                listOf("Export .md", "JSON", "Backup", "Restore").forEach { TextButton(onClick = {}) { Text(it) } }
-            }
-        }
-        SettingsPanel("System", PaperPalette.Surface) {
-            Text("Local FTS Index                                  ON")
-            Text("Version                                             v1.0")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = {
+                    val now = System.currentTimeMillis()
+                    onSave(NoteEntity(
+                        id = note?.id ?: UUID.randomUUID().toString(),
+                        title = title.trim().ifEmpty { "Untitled" },
+                        body = body,
+                        category = category,
+                        projectId = note?.projectId,
+                        pinned = note?.pinned ?: false,
+                        archived = note?.archived ?: false,
+                        createdAt = note?.createdAt ?: now,
+                        updatedAt = now
+                    ))
+                },
+                modifier = Modifier.weight(1f),
+                enabled = title.isNotBlank() || body.isNotBlank()
+            ) { Text("Save note") }
+            if (note != null) TextButton(onClick = { onDelete(note) }) { Text("Delete") }
         }
     }
 }
 
 @Composable
-private fun SettingsPanel(title: String, color: Color, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().background(color, RoundedCornerShape(4.dp)).padding(horizontal = 12.dp, vertical = 8.dp)) {
-        Text(title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+private fun ProjectContent(notes: List<NoteEntity>) {
+    val colors = LocalThoughtsDraftsColors.current
+    val groups = notes.groupBy { it.category }.toSortedMap().entries.toList()
+    if (groups.isEmpty()) {
+        EmptyState("No project groups", "Assign categories to notes to organize them here.")
+        return
+    }
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(2),
+        modifier = Modifier.fillMaxSize(),
+        horizontalArrangement = Arrangement.spacedBy(9.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        gridItems(groups, key = { it.key }) { group ->
+            Column(
+                Modifier.fillMaxWidth().height(92.dp).background(colors.paper, RoundedCornerShape(5.dp))
+                    .border(1.dp, colors.border, RoundedCornerShape(5.dp)).softExtruded().padding(10.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(group.key, color = colors.ink, fontWeight = FontWeight.Bold)
+                Text(group.value.size.toString() + " notes", color = colors.mutedInk, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsContent(preferences: AppPreferences, section: String, onChange: (AppPreferences) -> Unit) {
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (section == "All" || section == "Appearance") item {
+            SettingsPanel("Appearance") {
+                Text("Theme", fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("LIGHT" to "Light", "PAPER" to "Paper", "AMOLED" to "AMOLED").forEach { (value, label) ->
+                        FilterChip(selected = preferences.theme == value, onClick = { onChange(preferences.copy(theme = value)) }, label = { Text(label) })
+                    }
+                }
+                PreferenceToggle("Card tilt", preferences.cardTilt) { onChange(preferences.copy(cardTilt = it)) }
+                PreferenceToggle("Dense grid", preferences.denseGrid) { onChange(preferences.copy(denseGrid = it)) }
+            }
+        }
+        if (section == "All" || section == "Privacy") item {
+            SettingsPanel("Privacy & Vault") {
+                PreferenceToggle("Hide previews (secure screen)", preferences.hidePreviews) { onChange(preferences.copy(hidePreviews = it)) }
+                Text("Vault biometric authentication is not enabled in this build.")
+            }
+        }
+        if (section == "All" || section == "Storage") item {
+            SettingsPanel("Search & storage") {
+                Text("Room FTS4 search is active. Notes are stored locally on this device.")
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsPanel(title: String, content: @Composable () -> Unit) {
+    val colors = LocalThoughtsDraftsColors.current
+    Column(
+        Modifier.fillMaxWidth().background(colors.surface, RoundedCornerShape(5.dp))
+            .border(1.dp, colors.border, RoundedCornerShape(5.dp)).softExtruded().padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        Text(title, color = colors.ink, fontWeight = FontWeight.Bold)
         content()
     }
 }
 
 @Composable
-private fun SettingToggle(label: String, checked: Boolean, onChecked: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f))
+private fun PreferenceToggle(label: String, checked: Boolean, onChecked: (Boolean) -> Unit) {
+    val colors = LocalThoughtsDraftsColors.current
+    Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), color = colors.ink)
         Switch(checked = checked, onCheckedChange = onChecked)
     }
 }
 
 @Composable
+private fun EmptyState(title: String, message: String) {
+    val colors = LocalThoughtsDraftsColors.current
+    Column(
+        Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(title, color = colors.ink, style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(5.dp))
+        Text(message, color = colors.mutedInk)
+    }
+}
+
+@Composable
 private fun BottomNavigation(selected: Destination, onSelect: (Destination) -> Unit) {
-    NavigationBar(containerColor = PaperPalette.Surface, windowInsets = WindowInsets.navigationBars) {
+    val colors = LocalThoughtsDraftsColors.current
+    NavigationBar(containerColor = colors.surface, windowInsets = WindowInsets.navigationBars) {
         Destination.entries.forEach { destination ->
             NavigationBarItem(
                 selected = selected == destination,
                 onClick = { onSelect(destination) },
                 icon = {
-                    if (destination == Destination.CREATE) {
-                        Box(Modifier.size(48.dp).background(PaperPalette.Coral, CircleShape), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.NoteAdd, contentDescription = "Create", tint = PaperPalette.Ink)
-                        }
-                    } else {
-                        val icon = when (destination) {
-                            Destination.HOME -> Icons.Default.Home
-                            Destination.TODO -> Icons.Default.CheckBox
-                            Destination.PROJECT -> Icons.Default.Folder
-                            Destination.SETTINGS -> Icons.Default.Settings
-                            Destination.CREATE -> Icons.Default.NoteAdd
-                        }
-                        Icon(icon, contentDescription = destination.label)
+                    when (destination) {
+                        Destination.HOME -> Icon(Icons.Default.Home, contentDescription = "Home")
+                        Destination.TODO -> Icon(Icons.Default.CheckBox, contentDescription = "To-Do")
+                        Destination.CREATE -> Icon(Icons.AutoMirrored.Filled.NoteAdd, contentDescription = "Create")
+                        Destination.PROJECT -> Icon(Icons.Default.Folder, contentDescription = "Project")
+                        Destination.SETTINGS -> Icon(Icons.Default.Settings, contentDescription = "Settings")
                     }
                 },
                 label = { Text(destination.label) },
