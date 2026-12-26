@@ -6,7 +6,8 @@ plugins {
 
 android {
     namespace = "com.marufallammahim.thoughtsdrafts"
-    compileSdk = 36
+    compileSdk = 37
+    compileSdkMinor = 1
 
     defaultConfig {
         applicationId = "com.marufallammahim.thoughtsdrafts"
