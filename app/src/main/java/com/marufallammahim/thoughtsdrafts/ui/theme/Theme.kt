@@ -25,8 +25,6 @@ fun ThoughtsDraftsTheme(
             onBackground = colors.ink,
             surface = colors.surface,
             onSurface = colors.ink,
-            surfaceVariant = colors.paper,
-            onSurfaceVariant = colors.ink,
             outline = colors.border
         )
     } else {
@@ -41,8 +39,6 @@ fun ThoughtsDraftsTheme(
             onBackground = colors.ink,
             surface = colors.surface,
             onSurface = colors.ink,
-            surfaceVariant = colors.paper,
-            onSurfaceVariant = colors.ink,
             outline = colors.border
         )
     }
