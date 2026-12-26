@@ -1,5 +1,6 @@
 package com.marufallammahim.thoughtsdrafts.ui.theme
 
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 /**
@@ -96,3 +97,5 @@ fun paletteFor(theme: PaperTheme): ThoughtsDraftsColors = when (theme) {
         isAmoled = true
     )
 }
+
+val LocalThoughtsDraftsColors = compositionLocalOf { paletteFor(PaperTheme.PAPER) }
