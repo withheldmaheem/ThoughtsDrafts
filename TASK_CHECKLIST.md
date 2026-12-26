@@ -142,9 +142,9 @@ Never remove items. Add new items and use [~] only with an explanation.
 109. [x] Replace unavailable Briefcase icon with Folder in ThoughtsDraftsApp.kt; baseline compile passed in CI run 52018031376.
 110. [x] Remove compileSdkMinor=1 to match API 36; baseline compile passed in CI run 52018031376.
 111. [x] Resolve Biometric compatibility on compileSdk 36: run 52015013723 confirms 1.4.0 requires API 36.1; run 52015609348 confirms 1.3.0 is unavailable; biometric 1.1.0 resolved and baseline compile/tests passed in run 52018031376.
-112. [ ] Implement Room FTS4 with a data-preserving non-Vault content entity boundary.
-113. [/] Implement FTS query sanitizer and Unicode/operator tests; implementation/tests committed, awaiting current CI.
-114. [/] Inject CoroutineDispatcher in repository and add repository tests; implementation/tests committed, awaiting current CI.
+112. [/] Implement Room FTS4 with a data-preserving non-Vault content entity boundary; source committed, CI pending.
+113. [/] Implement FTS query sanitizer and Unicode/operator tests; implementation/tests committed, CI pending.
+114. [/] Inject CoroutineDispatcher in repository and add repository tests; implementation/tests committed, CI pending.
 115. [ ] Add ViewModel state/filter tests and lifecycle-aware UI collection.
 116. [ ] Wire DataStore preferences and theme selection into UI.
 117. [ ] Remove sample/fake content, hardcoded counts and empty handlers.
@@ -152,17 +152,23 @@ Never remove items. Add new items and use [~] only with an explanation.
 119. [/] Add JVM sanitizer/repository tests and verify compileDebugKotlin + testDebugUnitTest; current batch awaits CI.
 120. [ ] Run source grep audit and obtain zero-hit proof for requested patterns.
 
-121. [x] Lock Vault schema boundary in DECISIONS.md: separate ciphertext-only `vault_notes` table/entity, never indexed by FTS4; implementation/migration remains pending.
+121. [x] Lock Vault schema boundary in DECISIONS.md: separate ciphertext-only vault_notes table/entity, never indexed by FTS4.
 
-122. [/] Audit current v1 Vault representation: `inVault` is a Boolean on plaintext-capable NoteEntity; migration must fail closed when legacy Vault rows exist.
-123. [ ] Generate and commit actual Room v1 schema export from KSP; do not hand-author schema JSON.
-124. [ ] Implement transactional MIGRATION_1_2: clean v1 rows migrate; legacy inVault rows abort without data loss; add migration tests for both paths.
-125. [ ] Add ciphertext-only Vault entity/table and ensure no FTS content/index relationship exists.
-126. [ ] Implement Room FTS4 with unicode61 tokenizer and safe Unicode query sanitizer; test Bengali, punctuation, operators and code identifiers.
-127. [ ] Inject repository dispatcher and add kotlinx-coroutines-test based JVM repository tests.
+122. [x] Audit current v1 Vault representation: inVault is a Boolean on plaintext-capable NoteEntity; migration must fail closed when legacy Vault rows exist.
+123. [x] Generate and commit actual Room v1 schema export from KSP; artifact room-schemas-52018911267.
+124. [/] Implement transactional MIGRATION_1_2 and tests; source committed, CI pending.
+125. [/] Add ciphertext-only Vault entity/table and ensure no FTS content/index relationship exists; source committed, CI pending.
+126. [/] Implement Room FTS4 with unicode61 tokenizer and safe Unicode query sanitizer; source/tests committed, CI pending.
+127. [/] Inject repository dispatcher and add kotlinx-coroutines-test based JVM repository tests; CI pending.
 
-128. [/] Capture generated Room v1 schema as a CI artifact before authoring MIGRATION_1_2; preflight 52018031376 had no artifact, and current batch widens the upload path to app/schemas/.
-129. [/] Pure Kotlin Slice 1 foundations are committed; complete database migration/FTS/Vault integration remains gated on actual 1.json.
+128. [x] Capture generated Room v1 schema as a CI artifact before authoring MIGRATION_1_2; artifact room-schemas-52018911267 inspected.
+129. [/] Slice 1 database implementation committed; CI and v2 schema artifact verification pending.
 
-130. [ ] Confirm kotlinx-coroutines-test resolves and new sanitizer/repository JVM tests pass in CI.
-131. [ ] Capture and inspect generated Room v1 schema artifact; do not author migration from assumptions.
+130. [/] Confirm kotlinx-coroutines-test resolves and sanitizer/repository JVM tests pass in current CI.
+131. [x] Capture and inspect generated Room v1 schema artifact; artifact room-schemas-52018911267.
+
+
+132. [/] Verify current Slice 1 CI: assembleDebug, testDebugUnitTest and compileDebugAndroidTestKotlin.
+133. [ ] Confirm generated v2 schema appears in the room-schemas artifact and review its Room identity/SQL.
+134. [ ] Execute Android migration tests on emulator/device; CI currently compiles instrumentation sources only.
+135. [ ] After Slice 1 green, implement approved Batch 2: themes/UserPreferences/FLAG_SECURE/branding and remove sample content/empty click handlers; use AutoMirrored NoteAdd icon.

@@ -35,10 +35,10 @@ This file and the three companion root files are the durable project record. Upd
 - Baseline source/dependency commit: f3538184726f4c8b24d2765c99540d58b62265dc. Schema preflight commit: 22fa23c3f9e1070bc4bb760a0a85e207934e7677. Pure-Kotlin batch commit: 880d1172d36e26bcb3e4bc6cc06120fafc9744b2 (corrected head pending CI).
 - Latest API 36.1 platform adjustment commit base: 6bae7ff9b55cdff824dba4870e530f0a46f8c3be; its earlier parent: d065efc18019663e72dfe7322f6b450f18137a0a.
 - Done & verified: Android SDK/Gradle setup, biometric 1.1.0 resolution, baseline debug assembly and baseline JVM tests passed in Actions run 52018031376.
-- In progress: current pure-Kotlin batch awaits CI. Biometric 1.1.0 is verified by run 52018031376. Current module uses Room v1 schema with inVault plaintext-capable fields, no FTS4, and no committed app/schemas export directory. Vault migration is deliberately fail-closed pending generated v1 schema and migration tests. FTS/Vault and UI integration remain outstanding.
+- Slice 1 database batch is now implemented on the active branch: exact v1 schema committed; NoteEntity is non-Vault only; VaultNoteEntity/VaultDao is ciphertext-only; Room FTS4 uses unicode61; MIGRATION_1_2 fails closed for any legacy inVault row; repository and ViewModel search use sanitized FTS. Batch CI is pending.
 - Previous Kotlin blocker: unresolved Briefcase icon was replaced with Folder in commit ea792c3. Subsequent CI run 52015013723 failed at checkDebugAarMetadata because biometric 1.4.0 requires API 36.1 while workflow installs API 36. The attempted biometric 1.3.0 pin failed in CI run 52015609348 because the artifact could not be resolved from Google Maven or Maven Central. Changed to biometric 1.1.0 in commit f353818; baseline compile and existing unit tests passed in run 52018031376.
-- Not yet implemented/verified: official Room FTS4 index, Vault exclusion, complete UI/data integration, persistence, backup/restore, voice memo, biometric vault lifecycle and screenshot regression tests. Pure Kotlin sanitizer/repository dispatcher foundations and JVM tests are now committed; their CI verification is pending.
-- Exact next task: generate and commit Room v1 schema export from the actual Room processor, then implement/test MIGRATION_1_2 with a fail-closed guard for any legacy inVault rows. Only after migration safety passes should FTS4 be attached to non-Vault NoteEntity.
+- Still pending: complete UI/data integration, backup/restore, voice memo, biometric Vault lifecycle, screenshot regression tests and full instrumentation execution. Slice 1 source is committed; CI/device verification is pending.
+- Exact next task: inspect the Slice 1 CI result and generated v2 schema artifact; run Android migration tests on an emulator/device. Only after Slice 1 is green proceed to the approved UI/theme/security/branding cleanup batch.
 
 ## Historical CI failure — resolved baseline blocker
 Workflow run 52013799058; job 160822057189.
@@ -49,16 +49,26 @@ Root cause: icon symbol unavailable through the declared Material icons artifact
 ## Locked Vault storage decision (2026-12-27)
 - Vault data belongs in a separate `vault_notes` table/entity storing ciphertext only; it must never be an FTS4 content/index source. Existing v1 inVault rows may contain plaintext, so migration must fail closed and preserve v1 intact until a separately approved recovery flow is available.
 - `NoteEntity` is the non-Vault searchable content entity. For clean v1 databases with no inVault rows, migrate non-Vault notes and create an empty vault table. If any legacy inVault rows exist, abort transaction without modifying v1; do not assume title/body are ciphertext.
-- Decision recorded in DECISIONS.md; implementation and migration tests are still pending.
+- Decision recorded in DECISIONS.md; implementation and migration tests are recorded in the Slice 1 implementation section below.
 
 
 ## Batch workflow update (2026-12-27)
 - Agreed execution model: one cohesive vertical batch, one atomic Git commit/push, then one CI run. Avoid docs-only/micro-patch pushes that repeatedly cancel CI.
 - Safety prerequisite: current v1 Room schema JSON is absent from git. Preflight run 52018031376 passed baseline compile/tests and biometric 1.1.0 resolution but returned no artifact because the glob did not capture nested output. Current workflow uses `app/schemas/`.
-- Pure Kotlin sanitizer/dispatcher foundations are now committed with JVM tests; verification is pending. FTS4/Vault schema changes remain blocked until the generated v1 schema artifact is inspected and legacy `inVault=1` behavior can be tested safely.
+- Pure Kotlin sanitizer/dispatcher foundations are committed. The v1 schema artifact has now been inspected and Slice 1 FTS4/Vault migration code and tests are committed; CI verification remains pending.
 
 ## Slice 1 pure Kotlin batch (2026-12-27)
 - Added FtsQuerySanitizer with Unicode punctuation/symbol boundaries, quoted AND terms, final-token prefix matching and null for empty input. Added JUnit4 tests for Bengali, mixed scripts, FTS operators, quoting, punctuation-heavy identifiers and partial terms.
 - Added DispatcherProvider and applied injected IO dispatching to repository flows and suspend writes. Added kotlinx-coroutines-test and fake-DAO JVM tests.
 - Changed schema artifact upload path to app/schemas/. The previous preflight run 52018031376 passed baseline compilation/tests and verified biometric 1.1.0 but produced no artifact.
 - New code and tests await CI verification. No local Gradle build was run.
+
+
+## Slice 1 database implementation (2026-12-27)
+- Committed the exact generated v1 schema from room-schemas-52018911267 at app/schemas/com.marufallammahim.thoughtsdrafts.data.NotesDatabase/1.json; identityHash 4b9e466d1f832ee186d9052044e5718e.
+- Removed inVault from searchable NoteEntity; introduced ciphertext-only VaultNoteEntity/vault_notes and VaultDao. Vault is not an FTS source.
+- Added NotesFtsEntity with Room @Fts4(contentEntity = NoteEntity::class, tokenizer = FtsOptions.TOKENIZER_UNICODE61); NotesDatabase v2 registers MIGRATION_1_2.
+- Migration's first operation counts notes.inVault=1 and throws before any schema/data changes if count is nonzero. Clean migration rebuilds notes without inVault, creates empty vault_notes, leaves tasks untouched, installs Room-compatible FTS triggers and rebuilds the index.
+- NotesRepository.searchNotes sanitizes FTS MATCH expressions; null tokens return flowOf(emptyList()) without a DAO call. NotesViewModel uses repository search flow. No LIKE fallback.
+- Added JVM repository tests and Android instrumentation tests for clean migration, FTS indexing, Vault exclusion and legacy fail-closed preservation. CI compiles androidTest sources; instrumentation execution still requires an emulator/device.
+- CI verification and generated v2 schema artifact remain pending; no local Gradle build was available.

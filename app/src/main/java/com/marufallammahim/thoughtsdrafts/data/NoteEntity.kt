@@ -1,8 +1,11 @@
 package com.marufallammahim.thoughtsdrafts.data
 
 import androidx.room.Entity
+import androidx.room.Fts4
+import androidx.room.FtsOptions
 import androidx.room.PrimaryKey
 
+/** Searchable, non-Vault note content. */
 @Entity(tableName = "notes")
 data class NoteEntity(
     @PrimaryKey val id: String,
@@ -11,11 +14,14 @@ data class NoteEntity(
     val category: String = "Note",
     val projectId: String? = null,
     val pinned: Boolean = false,
-    val inVault: Boolean = false,
     val archived: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )
+
+@Fts4(contentEntity = NoteEntity::class, tokenizer = FtsOptions.TOKENIZER_UNICODE61)
+@Entity(tableName = "notes_fts")
+data class NotesFtsEntity(val title: String, val body: String)
 
 @Entity(tableName = "tasks")
 data class TaskEntity(
