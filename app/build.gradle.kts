@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "app.thoughtsdrafts"
+    namespace = "com.marufallammahim.thoughtsdrafts"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "app.thoughtsdrafts"
+        applicationId = "com.marufallammahim.thoughtsdrafts"
         minSdk = 26
         targetSdk = 37
         versionCode = 1
