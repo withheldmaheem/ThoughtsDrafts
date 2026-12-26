@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -283,7 +284,7 @@ private fun SettingsContent(query: String) {
 }
 
 @Composable
-private fun SettingsPanel(title: String, color: Color, content: @Composable Column.() -> Unit) {
+private fun SettingsPanel(title: String, color: Color, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().background(color, RoundedCornerShape(4.dp)).padding(horizontal = 12.dp, vertical = 8.dp)) {
         Text(title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
         content()
