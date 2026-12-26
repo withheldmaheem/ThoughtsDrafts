@@ -1,15 +1,33 @@
 package com.marufallammahim.thoughtsdrafts.data
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.withContext
 
-class NotesRepository(private val dao: NotesDao) {
-    fun observeNotes(): Flow<List<NoteEntity>> = dao.observeNotes()
-    fun observeTasks(): Flow<List<TaskEntity>> = dao.observeTasks()
-    fun searchNotes(query: String): Flow<List<NoteEntity>> = dao.searchNotes(query)
+class NotesRepository(
+    private val dao: NotesDao,
+    private val dispatchers: DispatcherProvider = DefaultDispatcherProvider
+) {
+    fun observeNotes(): Flow<List<NoteEntity>> =
+        dao.observeNotes().flowOn(dispatchers.io)
 
-    suspend fun saveNote(note: NoteEntity) = dao.upsertNote(note)
-    suspend fun deleteNote(id: String) = dao.deleteNote(id)
-    suspend fun saveTask(task: TaskEntity) = dao.upsertTask(task)
+    fun observeTasks(): Flow<List<TaskEntity>> =
+        dao.observeTasks().flowOn(dispatchers.io)
+
+    fun searchNotes(query: String): Flow<List<NoteEntity>> =
+        dao.searchNotes(query).flowOn(dispatchers.io)
+
+    suspend fun saveNote(note: NoteEntity) =
+        withContext(dispatchers.io) { dao.upsertNote(note) }
+
+    suspend fun deleteNote(id: String) =
+        withContext(dispatchers.io) { dao.deleteNote(id) }
+
+    suspend fun saveTask(task: TaskEntity) =
+        withContext(dispatchers.io) { dao.upsertTask(task) }
+
     suspend fun setTaskCompleted(id: String, completed: Boolean) =
-        dao.updateTaskCompletion(id, completed, System.currentTimeMillis())
+        withContext(dispatchers.io) {
+            dao.updateTaskCompletion(id, completed, System.currentTimeMillis())
+        }
 }

@@ -23,14 +23,14 @@ Last updated: 2026-12-27
 - Android build-tools: 36.0.0
 - Gradle: 9.6.0
 - Version catalog: AGP 9.4.0; Kotlin 2.5.0; KSP 2.3.15; Compose BOM 2026.06.00; Core KTX 1.17.0; Activity Compose 1.13.0; Lifecycle 2.10.0; Navigation Compose 2.9.7; Room 2.8.5; DataStore 1.3.0; Biometric 1.1.0; Coroutines 1.11.0; JUnit 4.13.2; AndroidX JUnit 1.3.0.
-- Compatibility remains unverified until compile and tests pass.
+- Baseline compatibility verified by CI run 52018031376: biometric 1.1.0 resolved and existing assembleDebug/testDebugUnitTest passed. Newly added coroutine-test dependency and tests await the next run.
 
 ## Git Branch Log
 Format: Date | Branch Name | Base | Purpose | Status | Key Files Touched
 
 | Date | Branch Name | Base | Purpose | Status | Key Files Touched |
 |---|---|---|---|---|---|
-| 2026-12-26 | feat/production-local-first-compose-app | d065efc18019663e72dfe7322f6b450f18137a0a (observed parent of API 36.1 platform adjustment commit) | Build and implement local-first Compose Android app; resolve CI setup/build issues | Active; latest observed head f3538184726f4c8b24d2765c99540d58b62265dc; CI verification pending | app/build.gradle.kts, gradle/libs.versions.toml, .github/workflows/android-ci.yml |
+| 2026-12-26 | feat/production-local-first-compose-app | d065efc18019663e72dfe7322f6b450f18137a0a (observed parent of API 36.1 platform adjustment commit) | Build and implement local-first Compose Android app; resolve CI setup/build issues | Active; latest baseline before preflight f3538184726f4c8b24d2765c99540d58b62265dc; preflight 22fa23c3f9e1070bc4bb760a0a85e207934e7677; current pure-Kotlin batch committed; CI pending | app/build.gradle.kts, gradle/libs.versions.toml, .github/workflows/android-ci.yml |
 | 2026-12-27 | feat/production-local-first-compose-app | b12c9bfec471b3776ea6ffa0b911fceb4b7c75c7 | Establish four permanent repository memory ledgers and record CI failure/status | Complete; no branch switch or merge | PROJECT_MEMORY.md, TASK_CHECKLIST.md, DECISIONS.md, BUG_FIX_LOG.md |
 | 2026-12-27 | feat/production-local-first-compose-app | 18755f29e86f17071259bed0bfae0be2bf49de26 | Replace unresolved Briefcase icon with Folder; fix first Kotlin compile blocker | Committed; not yet green-build verified | app/src/main/java/com/marufallammahim/thoughtsdrafts/ui/ThoughtsDraftsApp.kt |
 | 2026-12-27 | feat/production-local-first-compose-app | c7f208cf45a8742095d76914b156f36466d79f69 | Remove compileSdkMinor=1 to align with API 36 CI platform | Committed; CI run 52015013723 failed later at AAR metadata | app/build.gradle.kts |
@@ -73,3 +73,4 @@ Format: Date | Branch Name | Base | Purpose | Status | Key Files Touched
 - Prefer one complete, self-audited vertical batch per atomic push, followed by one CI run. Do not trigger CI for each individual source or ledger file.
 - Exception: a schema-capture preflight is required because the Room v1 schema is not committed. The workflow now uploads KSP-generated `app/schemas/*.json` after the build/test step with `if: always()`; this one preflight also checks whether biometric 1.1.0 resolves and whether the current baseline compiles.
 - Slice 1 source changes are intentionally not guessed into this preflight. Wait for the actual v1 schema artifact, then batch the Vault migration, FTS4, sanitizer, dispatcher and JVM tests together.
+\n\n## Pure Kotlin foundations batch (2026-12-27)\n- FTS sanitizer: split on Unicode punctuation, symbols and whitespace; quote each token, AND terms, prefix the final token; return null for no terms. Do not issue MATCH for null.\n- Repository dispatching: all DAO flows use `flowOn(dispatchers.io)` and suspend writes use `withContext(dispatchers.io)`. Default provider uses `Dispatchers.IO`; tests inject a deterministic dispatcher.\n- `kotlinx-coroutines-test` shares the catalog Coroutines version.\n- This batch deliberately does not register Vault or FTS entities, alter Room schema version, or author `MIGRATION_1_2`. No actual v1 JSON artifact was returned by run 52018031376.\n

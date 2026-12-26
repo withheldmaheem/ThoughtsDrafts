@@ -139,8 +139,8 @@ Never remove items. Add new items and use [~] only with an explanation.
 108. [ ] Final accessibility, privacy and performance audit.
 
 ## 14. Current execution queue
-109. [/] Replace unavailable Briefcase icon with Folder in ThoughtsDraftsApp.kt; source fix committed, CI verification pending.
-110. [/] Remove compileSdkMinor=1 to match API 36; source fix committed, CI verification pending.
+109. [x] Replace unavailable Briefcase icon with Folder in ThoughtsDraftsApp.kt; baseline compile passed in CI run 52018031376.
+110. [x] Remove compileSdkMinor=1 to match API 36; baseline compile passed in CI run 52018031376.
 111. [/] Resolve Biometric compatibility on compileSdk 36: exact CI run 52015013723 confirms 1.4.0 requires API 36.1; 1.3.0 failed artifact resolution in run 52015609348; pinned to 1.1.0 in commit f353818, awaiting CI verification.
 112. [ ] Implement Room FTS4 with a data-preserving non-Vault content entity boundary.
 113. [ ] Implement FTS query sanitizer and Unicode/operator tests.
