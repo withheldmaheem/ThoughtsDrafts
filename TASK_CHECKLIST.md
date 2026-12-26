@@ -7,11 +7,11 @@ Never remove items. Add new items and use [~] only with an explanation.
 ## 1. Repository, build and release
 1. [x] Create Android application project and package namespace.
 2. [/] Stabilize Android SDK / Gradle CI build.
-3. [ ] Add and verify Gradle Wrapper (wrapper scripts and wrapper JAR).
+3. [x] Add official Gradle 9.6.0 Wrapper scripts/JAR and pin published distribution SHA-256; CI wrapper validation is enabled.
 4. [ ] Verify AGP/Kotlin/KSP/Compose/Room compatibility with a green build.
-5. [ ] Add CI stages for lint, unit tests, instrumentation tests and artifact upload.
+5. [x] CI runs lintDebug, JVM unit tests, instrumentation-source compilation, release assembly and Room schema artifact upload; instrumentation execution remains device-only.
 6. [ ] Configure release signing without committing secrets.
-7. [ ] Document reproducible local build and test commands.
+7. [x] Document reproducible wrapper-based build, test, lint and release-assembly commands.
 
 ## 2. Shared shell and design system
 8. [ ] Shared torn-paper ThoughtsDrafts header.
@@ -190,10 +190,10 @@ Never remove items. Add new items and use [~] only with an explanation.
 
 
 ## Batch 3 CI correction (2026-12-27)
-147. [/] Fix VaultRepositoryTest JUnit initialization: convert both expression-bodied @Test methods to block-bodied Unit methods; verify with a fresh CI run.
-148. [ ] Confirm Batch 3 correction CI is green before beginning final polish.
-149. [ ] Batch 4: enforce a bounded uncompressed ZIP entry size before reading backup payloads; add oversized ZIP tests.
-150. [ ] Batch 4: use MutableStateFlow.update for race-safe voice memo state transitions and add concurrency/state regression tests.
-151. [ ] Batch 4: add official Gradle Wrapper scripts, wrapper JAR and pinned distribution configuration; verify wrapper-based build.
-152. [ ] Batch 4: sync README with implemented behavior and run clean release/lint checks where supported.
-153. [ ] Batch 4: document device-only validation for NotesDatabaseMigrationTest, BiometricPrompt, FLAG_SECURE, SAF and microphone recording/playback.
+147. [x] Fix VaultRepositoryTest JUnit initialization; Batch 3 correction run 52024797630 reported green by owner.
+148. [x] Confirm Batch 3 correction CI green before Batch 4 (run 52024797630).
+149. [x] Batch 4: enforce 16 MiB per-entry / 24 MiB total streamed ZIP decompression caps; add oversized ZIP and unsupported-entry tests.
+150. [x] Batch 4: use MutableStateFlow.update for all VoiceMemoController state transitions; ignore late meter samples after stop.
+151. [x] Batch 4: add official Gradle 9.6.0 wrapper scripts/JAR and published distribution checksum; CI validates the wrapper JAR.
+152. [x] Batch 4: sync README and add CI lintDebug + unsigned assembleRelease checks (pending Batch 4 CI result).
+153. [x] Batch 4: document device-only migration, BiometricPrompt, FLAG_SECURE, SAF, microphone/audio and visual/accessibility validation (execution still pending).

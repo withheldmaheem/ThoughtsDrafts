@@ -1,43 +1,56 @@
-# Thoughts Drafts
+# ThoughtsDrafts
 
-Thoughts Drafts is a local-first Android notepad and personal workspace built with Kotlin and Jetpack Compose. Its visual direction is a paper-cutout zine / soft-neumorphism hybrid based on the five supplied mobile mockups.
+ThoughtsDrafts is a local-first Android notes and personal-workspace app built with Kotlin, Jetpack Compose, Room and DataStore. Its visual direction is a Paper Cutout Zine / Neumorphism hybrid.
 
 ## Product principles
 
 - Offline-first storage; no account or network requirement.
-- Five fixed destinations: Home, To-Do, Create, Project, Settings.
+- Five destinations: Home, To-Do, Create, Project and Settings.
 - Light, Paper and AMOLED appearance modes.
-- Notes, tasks, projects, encrypted vault, voice memos and user-controlled exports.
+- Room-backed notes and tasks, FTS4 search, a separate encrypted Vault, local voice memos, and user-controlled backups.
+- Ordinary backups include notes and tasks only; Vault ciphertext is intentionally excluded.
 - No production deployment or automatic publishing from this repository.
 
-## Design tokens
-
-The initial palette is centralized in `ui/theme/Palette.kt`. Values are approximations sampled from the supplied references and should be validated against screenshot-based visual regression tests.
-
-## Architecture
+## Architecture and security boundaries
 
 - Single-activity Jetpack Compose UI.
-- Room for local persistence.
-- DataStore for preferences.
-- Android Keystore AES-256-GCM encryption primitive is present; vault persistence must call it before any vault payload is written.
-- Storage Access Framework for export and restore.
+- Room v2 with a Unicode-aware FTS4 index over non-archived, non-Vault notes.
+- DataStore for user preferences.
+- Android Keystore AES-256-GCM for Vault payload encryption; the Vault table stores ciphertext only and is excluded from FTS and ordinary backups.
+- BiometricPrompt gates the in-app Vault session; ProcessLifecycleOwner locks the session when the app moves to the background. The Keystore key is not configured as a per-use biometric-authenticated key.
+- Storage Access Framework for JSON, Markdown and ZIP backup export/restore. ZIP restore enforces a 16 MiB per-entry and 24 MiB total uncompressed limit.
+- App-private AAC/MPEG-4 .m4a voice memos use MediaRecorder/MediaPlayer and require runtime microphone permission.
 
 ## Android application identity
 
-- Display name: **Thoughts Drafts**
-- Package / application ID: `com.marufallammahim.thoughtsdrafts`
+- Display name: **ThoughtsDrafts**
+- Package / application ID: com.marufallammahim.thoughtsdrafts
+- Minimum SDK: 26
+- Compile / target SDK: 36
 
-## Build
+## Build and verification
 
-Open the repository in a current stable Android Studio and use JDK 17 or the JDK required by the selected Android Gradle Plugin. Build with:
+Use JDK 17 and the committed Gradle 9.6.0 Wrapper. Run:
 
-```bash
-./gradlew :app:assembleDebug
-./gradlew :app:testDebugUnitTest
-```
+    ./gradlew --version
+    ./gradlew :app:assembleDebug
+    ./gradlew :app:testDebugUnitTest
+    ./gradlew :app:lintDebug
+    ./gradlew :app:assembleRelease
 
-The Gradle wrapper should be generated from the installed Gradle distribution in the development environment and committed with its wrapper JAR.
+On Windows, use gradlew.bat with the same tasks. The wrapper pins the official Gradle 9.6.0 binary distribution and its published SHA-256 checksum. The Gradle setup action in CI validates the Wrapper JAR.
 
-## Implementation status
+## Current implementation status
 
-This branch is an initial implementation bootstrap: Android/Compose build configuration, manifest, five-screen visual prototype, shared palette, Room note/task entities and DAO, DataStore preference model, AES-256-GCM Keystore primitive, CI workflow, and an instrumentation test for encryption/tamper detection. It is **not yet a production-complete application**. The visible screens still use sample in-memory content; persistence is not wired to the UI. Remaining work includes repository/ViewModel integration, real CRUD and FTS4 indexing, persisted theme/settings, biometric-gated vault flow and encrypted-at-rest vault persistence, SAF export/restore, real audio recording/playback, robust backup format/versioning, accessibility and contrast audits, screenshot regression tests, and successful CI/device builds.
+The feature branch now contains the local-first Room/FTS4 data layer, repository-backed note/task flows, persisted theme/preferences, backup/restore adapters, voice memo adapters/controller, and biometric-gated Vault session/repository. CI verifies JVM unit tests, Android instrumentation-source compilation, lint and release assembly. Instrumentation-source compilation is not a substitute for executing tests on an Android runtime.
+
+## Real-device / emulator QA still required
+
+- **NotesDatabaseMigrationTest:** execute the Room v1→v2 migration, FTS trigger and fail-closed legacy-Vault cases on an emulator/device.
+- **BiometricPrompt:** test successful authentication, cancellation, lockout, unavailable biometrics and lifecycle auto-lock on supported hardware/API levels.
+- **FLAG_SECURE:** verify screenshots, app-switcher previews and screen-capture behavior on device.
+- **SAF:** exercise document creation/opening, provider cancellation, permissions, malformed files and large restore behavior against real document providers.
+- **Microphone/audio:** grant/deny RECORD_AUDIO, record, stop, play, interrupt and background the app; confirm output files and resource cleanup on real hardware.
+- **Visual/accessibility:** compare Light, Paper and AMOLED screenshots; test font scaling, contrast, touch targets and TalkBack.
+
+Release assembly is unsigned and does not constitute a signed/store-ready release. No physical-device test is claimed here.

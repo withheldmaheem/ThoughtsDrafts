@@ -29,8 +29,8 @@ class VaultCrypto : VaultCipher {
         return Base64.encodeToString(payload, Base64.NO_WRAP)
     }
 
-    override fun decrypt(encodedPayload: String): ByteArray {
-        val payload = Base64.decode(encodedPayload, Base64.NO_WRAP)
+    override fun decrypt(ciphertext: String): ByteArray {
+        val payload = Base64.decode(ciphertext, Base64.NO_WRAP)
         require(payload.size > 12 + 16) { "Invalid encrypted vault payload" }
         val iv = payload.copyOfRange(0, 12)
         val ciphertext = payload.copyOfRange(12, payload.size)

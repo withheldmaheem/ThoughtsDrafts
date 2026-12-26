@@ -35,10 +35,8 @@ jobs:
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "9.6.0"
-      - name: Compile debug app, unit tests and instrumentation tests
-        run: gradle --no-daemon :app:assembleDebug :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin
+      - name: Build, lint and test
+        run: ./gradlew --no-daemon :app:assembleDebug :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin :app:lintDebug :app:assembleRelease
       - name: Upload generated Room schema snapshots
         if: always()
         uses: actions/upload-artifact@v4

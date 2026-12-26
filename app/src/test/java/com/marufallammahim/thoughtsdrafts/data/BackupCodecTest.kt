@@ -2,6 +2,10 @@ package com.marufallammahim.thoughtsdrafts.data
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
+import java.io.ByteArrayOutputStream
+import java.util.zip.CRC32
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 class BackupCodecTest{
  private val snapshot=BackupSnapshot(
@@ -33,5 +37,20 @@ class BackupCodecTest{
  }
  @Test fun rejectsMarkdownWithoutBackupMetadata(){
   assertThrows(BackupValidationException::class.java){BackupCodec.decode("# notes".toByteArray(),BackupFormat.MARKDOWN)}
+ }
+ @Test fun rejectsZipEntryWhoseDeclaredUncompressedSizeExceedsLimit(){
+  val payload=ByteArray(16*1024*1024+1)
+  val checksum=CRC32().apply{update(payload)}
+  val archive=ByteArrayOutputStream().use{out->ZipOutputStream(out).use{zip->
+   val entry=ZipEntry("thoughtsdrafts.json").apply{method=ZipEntry.STORED;size=payload.size.toLong();compressedSize=payload.size.toLong();crc=checksum.value}
+   zip.putNextEntry(entry);zip.write(payload);zip.closeEntry()
+  };out.toByteArray()}
+  assertThrows(BackupValidationException::class.java){BackupCodec.decode(archive,BackupFormat.ZIP)}
+ }
+ @Test fun rejectsUnsupportedZipEntries(){
+  val archive=ByteArrayOutputStream().use{out->ZipOutputStream(out).use{zip->
+   zip.putNextEntry(ZipEntry("../outside.json"));zip.write("{}".toByteArray());zip.closeEntry()
+  };out.toByteArray()}
+  assertThrows(BackupValidationException::class.java){BackupCodec.decode(archive,BackupFormat.ZIP)}
  }
 }

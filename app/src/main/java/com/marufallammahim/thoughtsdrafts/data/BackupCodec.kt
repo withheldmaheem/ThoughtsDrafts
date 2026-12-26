@@ -15,6 +15,9 @@ class BackupValidationException(message:String):IllegalArgumentException(message
 object BackupCodec{
  private const val VERSION=1
  private const val JSON_ENTRY="thoughtsdrafts.json"
+ private const val MARKDOWN_ENTRY="thoughtsdrafts.md"
+ private const val MAX_ZIP_ENTRY_UNCOMPRESSED_BYTES=16L*1024*1024
+ private const val MAX_ZIP_TOTAL_UNCOMPRESSED_BYTES=24L*1024*1024
  fun encode(snapshot:BackupSnapshot,format:BackupFormat):ByteArray{
   validate(snapshot)
   return when(format){
@@ -22,7 +25,7 @@ object BackupCodec{
    BackupFormat.MARKDOWN->toMarkdown(snapshot).toByteArray(Charsets.UTF_8)
    BackupFormat.ZIP->ByteArrayOutputStream().use{bytes->ZipOutputStream(bytes).use{zip->
     zip.putNextEntry(ZipEntry(JSON_ENTRY));zip.write(toJson(snapshot).toByteArray(Charsets.UTF_8));zip.closeEntry()
-    zip.putNextEntry(ZipEntry("thoughtsdrafts.md"));zip.write(toMarkdown(snapshot).toByteArray(Charsets.UTF_8));zip.closeEntry()
+    zip.putNextEntry(ZipEntry(MARKDOWN_ENTRY));zip.write(toMarkdown(snapshot).toByteArray(Charsets.UTF_8));zip.closeEntry()
    };bytes.toByteArray()}
   }
  }
@@ -30,16 +33,44 @@ object BackupCodec{
   val snapshot=when(format){
    BackupFormat.JSON->parseJson(bytes.toString(Charsets.UTF_8))
    BackupFormat.MARKDOWN->parseMarkdown(bytes.toString(Charsets.UTF_8))
-   BackupFormat.ZIP->{
-    var json:ByteArray?=null
-    ZipInputStream(ByteArrayInputStream(bytes)).use{zip->while(true){val entry=zip.nextEntry?:break
-     if(entry.name==JSON_ENTRY){if(json!=null)throw BackupValidationException("Duplicate backup data entry");json=zip.readBytes()}
-     zip.closeEntry()
-    }}
-    parseJson(json?.toString(Charsets.UTF_8)?:throw BackupValidationException("ZIP backup is missing $JSON_ENTRY"))
-   }
+   BackupFormat.ZIP->decodeZip(bytes)
   }
   validate(snapshot);return snapshot
+ }
+ private fun decodeZip(bytes:ByteArray):BackupSnapshot{
+  var json:ByteArray?=null
+  var totalUncompressedBytes=0L
+  val seenEntries=mutableSetOf<String>()
+  ZipInputStream(ByteArrayInputStream(bytes)).use{zip->
+   while(true){
+    val entry=zip.nextEntry?:break
+    if(entry.isDirectory||entry.name !in setOf(JSON_ENTRY,MARKDOWN_ENTRY))
+     throw BackupValidationException("ZIP backup contains an unsupported entry")
+    if(!seenEntries.add(entry.name))
+     throw BackupValidationException("ZIP backup contains a duplicate entry")
+    if(entry.size>MAX_ZIP_ENTRY_UNCOMPRESSED_BYTES)
+     throw BackupValidationException("ZIP backup entry exceeds the 16 MiB uncompressed limit")
+    val captureJson=entry.name==JSON_ENTRY
+    val output=if(captureJson)ByteArrayOutputStream() else null
+    val buffer=ByteArray(8192)
+    var entryUncompressedBytes=0L
+    while(true){
+     val count=zip.read(buffer)
+     if(count<0)break
+     if(count==0)continue
+     entryUncompressedBytes+=count.toLong()
+     totalUncompressedBytes+=count.toLong()
+     if(entryUncompressedBytes>MAX_ZIP_ENTRY_UNCOMPRESSED_BYTES||totalUncompressedBytes>MAX_ZIP_TOTAL_UNCOMPRESSED_BYTES)
+      throw BackupValidationException("ZIP backup exceeds the uncompressed size limit")
+     output?.write(buffer,0,count)
+    }
+    if(entry.size>=0&&entry.size!=entryUncompressedBytes)
+     throw BackupValidationException("ZIP backup entry size does not match its contents")
+    if(captureJson)json=output?.toByteArray()
+    zip.closeEntry()
+   }
+  }
+  return parseJson(json?.toString(Charsets.UTF_8)?:throw BackupValidationException("ZIP backup is missing $JSON_ENTRY"))
  }
  private fun toJson(s:BackupSnapshot):String{
   val root=JSONObject().put("format","thoughtsdrafts").put("version",VERSION)

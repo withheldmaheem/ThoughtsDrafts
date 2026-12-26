@@ -100,3 +100,12 @@ Root cause: icon symbol unavailable through the declared Material icons artifact
 - Corrected both tests to block-bodied functions with no returned value. Correction is committed separately and awaits a fresh CI run.
 - The run uploaded room-schemas-52023930779 (artifact id 17941449502). No emulator/device tests were executed; migration instrumentation, biometric, FLAG_SECURE, SAF and audio hardware behavior remain device-validation items.
 - Batch 4 remains gated on a green correction CI run. Gradle Wrapper and ZIP resource limits are not yet implemented.
+
+## Batch 4 final polish (2026-12-27)
+- Batch 3 correction commit 5ee104a8d612e353f67667d26f5838bce279440e was reported green by the owner: run 52024797630 completed with BUILD SUCCESSFUL in 2m 39s, 56 tasks, JVM unit tests passing, androidTest sources compiled and room-schemas-52024797630.zip uploaded. The obsolete srcDir warning is gone.
+- ZIP restore now bounds each decompressed member to 16 MiB and the entire archive to 24 MiB. It checks declared size before reading, counts actual streamed bytes (including unknown-size DEFLATED members), rejects unsupported/duplicate entries and never uses unbounded readBytes() on ZIP input.
+- VoiceMemoController uses MutableStateFlow.update for every state mutation. Meter updates are conditional on recording still being active, so a late meter sample cannot restore recording state after stop.
+- VaultCrypto.decrypt parameter is named ciphertext to match VaultCipher.
+- Added official Gradle 9.6.0 wrapper scripts and wrapper JAR from the Gradle v9.6.0 source tag. Official published SHA-256 values: distribution gradle-9.6.0-bin.zip bbaeb2fef8710818cf0e261201dab964c572f92b942812df0c3620d62a529a01; wrapper JAR 497c8c2a7e5031f6aa847f88104aa80a93532ec32ee17bdb8d1d2f67a194a9c7. Wrapper configuration pins the distribution checksum; setup-gradle v4+ validates wrapper-JAR integrity in CI.
+- CI now runs wrapper-based debug assembly, JVM tests, androidTest source compilation, lintDebug and unsigned assembleRelease. Device-only tests remain outstanding: NotesDatabaseMigrationTest, BiometricPrompt, FLAG_SECURE, SAF providers, microphone/MediaRecorder/MediaPlayer, and visual/accessibility QA.
+- No local Gradle execution or physical-device/emulator execution was available during this edit. The single Batch 4 CI run is the verification gate; release assembly is unsigned, not store-ready.

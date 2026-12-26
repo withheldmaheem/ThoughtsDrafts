@@ -6,6 +6,7 @@ import android.os.Build
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import java.io.File
 
 interface VoiceRecorder { fun start(file: File); fun amplitude(): Int; fun stop(): File; fun release() }
@@ -19,15 +20,35 @@ class VoiceMemoController(private val recorder:VoiceRecorder,private val playbac
  private var started=0L
  fun start(file:File) {
   if(mutable.value.recording)return
-  try { recorder.start(file);started=System.currentTimeMillis();mutable.value=VoiceMemoState(recording=true,file=file)
-   meter=scope.launch(meterDispatcher){while(isActive){val level=recorder.amplitude().coerceIn(0,32767)
-     mutable.value=mutable.value.copy(amplitude=level,amplitudeSamples=(mutable.value.amplitudeSamples+level).takeLast(48),elapsedMillis=System.currentTimeMillis()-started);delay(100)}}
-  } catch(e:Exception){mutable.value=mutable.value.copy(error=e.message?:"Recording failed");recorder.release()}
+  try {
+   recorder.start(file)
+   started=System.currentTimeMillis()
+   mutable.update{it.copy(recording=true,playing=false,file=file,amplitude=0,amplitudeSamples=emptyList(),elapsedMillis=0,error=null)}
+   meter=scope.launch(meterDispatcher){while(isActive){
+    val level=recorder.amplitude().coerceIn(0,32767)
+    mutable.update{current->if(!current.recording)current else current.copy(amplitude=level,amplitudeSamples=(current.amplitudeSamples+level).takeLast(48),elapsedMillis=System.currentTimeMillis()-started)}
+    delay(100)
+   }}
+  } catch(e:Exception) {
+   mutable.update{it.copy(recording=false,error=e.message?:"Recording failed")}
+   recorder.release()
+  }
  }
- fun stop(){meter?.cancel();meter=null;try{mutable.value=mutable.value.copy(recording=false,amplitude=0,file=recorder.stop())}catch(e:Exception){mutable.value=mutable.value.copy(recording=false,error=e.message?:"Recording could not stop")}finally{recorder.release()}}
- fun play(){val file=mutable.value.file?:run{mutable.value=mutable.value.copy(error="Record a memo before playback");return};try{playback.play(file){mutable.value=mutable.value.copy(playing=false)};mutable.value=mutable.value.copy(playing=true,error=null)}catch(e:Exception){mutable.value=mutable.value.copy(error=e.message?:"Playback failed")}}
- fun stopPlayback(){try{playback.stop();mutable.value=mutable.value.copy(playing=false)}catch(e:Exception){mutable.value=mutable.value.copy(playing=false,error=e.message?:"Playback could not stop")}}
- fun release(){meter?.cancel();recorder.release();playback.stop()}
+ fun stop(){
+  if(!mutable.value.recording)return
+  mutable.update{it.copy(recording=false,amplitude=0)}
+  meter?.cancel();meter=null
+  try{val saved=recorder.stop();mutable.update{it.copy(file=saved,error=null)}}
+  catch(e:Exception){mutable.update{it.copy(error=e.message?:"Recording could not stop")}}
+  finally{recorder.release()}
+ }
+ fun play(){
+  val file=mutable.value.file?:run{mutable.update{it.copy(error="Record a memo before playback")};return}
+  try{playback.play(file){mutable.update{it.copy(playing=false)}};mutable.update{it.copy(playing=true,error=null)}}
+  catch(e:Exception){mutable.update{it.copy(error=e.message?:"Playback failed")}}
+ }
+ fun stopPlayback(){try{playback.stop();mutable.update{it.copy(playing=false)}}catch(e:Exception){mutable.update{it.copy(playing=false,error=e.message?:"Playback could not stop")}}}
+ fun release(){stop();meter?.cancel();meter=null;recorder.release();stopPlayback()}
 }
 class AndroidVoiceRecorder(private val context:Context):VoiceRecorder{
  private var recorder:MediaRecorder?=null

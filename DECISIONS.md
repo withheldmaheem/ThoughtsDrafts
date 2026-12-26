@@ -118,3 +118,10 @@ Format: Date | Branch Name | Base | Purpose | Status | Key Files Touched
 - Run 52023930779 reached app assembly and Android instrumentation-source compilation successfully, but the JVM test task failed during JUnit initialization of VaultRepositoryTest.
 - The two test functions must return Unit/void. Convert them to block-bodied functions rather than weakening assertions or suppressing the failing test.
 - Do not begin Batch 4 until the correction commit receives a green CI run. Batch 4 remains limited to bounded ZIP decompression, StateFlow.update, Gradle Wrapper, README/release/lint QA and honest device-validation notes.
+
+## Batch 4 decisions (2026-12-27)
+- ZIP restore accepts only thoughtsdrafts.json and thoughtsdrafts.md. It rejects directories, unknown names and duplicate members. Each member is capped at 16 MiB and total decompressed archive data at 24 MiB. Declared sizes are checked before streaming; actual bytes are counted in bounded chunks, including entries with unknown declared size. No ZIP entry is read with unbounded readBytes().
+- VoiceMemoController updates StateFlow through update{} only. The meter mutates state only while recording remains true; stop marks recording false before cancelling the meter to prevent a late sample from reviving recording state.
+- Gradle 9.6.0 is the wrapper version because that is the established CI toolchain. Wrapper distribution URL is the official services.gradle.org binary distribution and distributionSha256Sum is the published Gradle checksum. Official wrapper JAR is sourced from the gradle/gradle v9.6.0 tag; setup-gradle v4+ validates wrapper JAR integrity in CI.
+- CI tasks: :app:assembleDebug, :app:testDebugUnitTest, :app:compileDebugAndroidTestKotlin, :app:lintDebug and :app:assembleRelease. Release assembly is unsigned; signing/store readiness is not claimed.
+- CI compilation of androidTest sources does not execute instrumentation. NotesDatabaseMigrationTest, BiometricPrompt, FLAG_SECURE, SAF, microphone/MediaRecorder/MediaPlayer and screenshot/accessibility checks remain emulator/physical-device acceptance items.
