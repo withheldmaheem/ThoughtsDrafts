@@ -30,9 +30,11 @@ Format: Date | Branch Name | Base | Purpose | Status | Key Files Touched
 
 | Date | Branch Name | Base | Purpose | Status | Key Files Touched |
 |---|---|---|---|---|---|
-| 2026-12-26 | feat/production-local-first-compose-app | d065efc18019663e72dfe7322f6b450f18137a0a (observed parent of API 36.1 platform adjustment commit) | Build and implement local-first Compose Android app; resolve CI setup/build issues | Active; latest observed head ea792c3c7f29bd6e55508aed287bfdf1b0b6d5a0; icon compile correction committed, CI verification pending | app/build.gradle.kts, gradle/libs.versions.toml, .github/workflows/android-ci.yml |
+| 2026-12-26 | feat/production-local-first-compose-app | d065efc18019663e72dfe7322f6b450f18137a0a (observed parent of API 36.1 platform adjustment commit) | Build and implement local-first Compose Android app; resolve CI setup/build issues | Active; latest observed head a8ba71ae1548a48a49f0eacf13cd6f215e1efc28; CI run 52015554119 queued | app/build.gradle.kts, gradle/libs.versions.toml, .github/workflows/android-ci.yml |
 | 2026-12-27 | feat/production-local-first-compose-app | b12c9bfec471b3776ea6ffa0b911fceb4b7c75c7 | Establish four permanent repository memory ledgers and record CI failure/status | Complete; no branch switch or merge | PROJECT_MEMORY.md, TASK_CHECKLIST.md, DECISIONS.md, BUG_FIX_LOG.md |
-| 2026-12-27 | feat/production-local-first-compose-app | 18755f29e86f17071259bed0bfae0be2bf49de26 | Replace unresolved Briefcase icon with Folder; fix first Kotlin compile blocker | Committed; CI run 52014775536 in progress | app/src/main/java/com/marufallammahim/thoughtsdrafts/ui/ThoughtsDraftsApp.kt |
+| 2026-12-27 | feat/production-local-first-compose-app | 18755f29e86f17071259bed0bfae0be2bf49de26 | Replace unresolved Briefcase icon with Folder; fix first Kotlin compile blocker | Committed; not yet green-build verified | app/src/main/java/com/marufallammahim/thoughtsdrafts/ui/ThoughtsDraftsApp.kt |
+| 2026-12-27 | feat/production-local-first-compose-app | c7f208cf45a8742095d76914b156f36466d79f69 | Remove compileSdkMinor=1 to align with API 36 CI platform | Committed; CI run 52015013723 failed later at AAR metadata | app/build.gradle.kts |
+| 2026-12-27 | feat/production-local-first-compose-app | c7f208cf45a8742095d76914b156f36466d79f69 | Downgrade Biometric 1.4.0 to 1.3.0 due API 36.1 requirement | Committed; CI run 52015554119 queued | gradle/libs.versions.toml |
 
 ## Branch guardrails
 - Active branch: feat/production-local-first-compose-app.
