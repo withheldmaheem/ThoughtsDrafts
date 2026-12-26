@@ -153,3 +153,10 @@ Never remove items. Add new items and use [~] only with an explanation.
 120. [ ] Run source grep audit and obtain zero-hit proof for requested patterns.
 
 121. [x] Lock Vault schema boundary in DECISIONS.md: separate ciphertext-only `vault_notes` table/entity, never indexed by FTS4; implementation/migration remains pending.
+
+122. [/] Audit current v1 Vault representation: `inVault` is a Boolean on plaintext-capable NoteEntity; migration must fail closed when legacy Vault rows exist.
+123. [ ] Generate and commit actual Room v1 schema export from KSP; do not hand-author schema JSON.
+124. [ ] Implement transactional MIGRATION_1_2: clean v1 rows migrate; legacy inVault rows abort without data loss; add migration tests for both paths.
+125. [ ] Add ciphertext-only Vault entity/table and ensure no FTS content/index relationship exists.
+126. [ ] Implement Room FTS4 with unicode61 tokenizer and safe Unicode query sanitizer; test Bengali, punctuation, operators and code identifiers.
+127. [ ] Inject repository dispatcher and add kotlinx-coroutines-test based JVM repository tests.
