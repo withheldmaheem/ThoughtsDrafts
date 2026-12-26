@@ -1,5 +1,6 @@
 package com.marufallammahim.thoughtsdrafts.ui.components
 
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
@@ -8,53 +9,85 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroked
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.marufallammahim.thoughtsdrafts.ui.theme.LocalThoughtsDraftsColors
 import com.marufallammahim.thoughtsdrafts.ui.theme.PaperPalette
 
+@Composable
 fun Modifier.softExtruded(
     enabled: Boolean = true,
-    cornerRadius: Dp = 8.dp,
-    light: Color = PaperPalette.LightShadow,
-    dark: Color = PaperPalette.DarkShadow
-): Modifier = if (!enabled) this else drawBehind {
-    val radius = CornerRadius(cornerRadius.toPx())
-    val offset = 3.dp.toPx()
-    drawRoundRect(
-        color = dark.copy(alpha = 0.72f),
-        topLeft = Offset(offset, offset),
-        size = Size(size.width, size.height),
-        cornerRadius = radius
-    )
-    drawRoundRect(
-        color = light.copy(alpha = 0.88f),
-        topLeft = Offset(-offset, -offset),
-        size = Size(size.width, size.height),
-        cornerRadius = radius
-    )
+    cornerRadius: Dp = 8.dp
+): Modifier {
+    val colors = LocalThoughtsDraftsColors.current
+    if (!enabled) return this
+    return drawBehind {
+        val radius = CornerRadius(cornerRadius.toPx())
+        if (colors.isAmoled) {
+            drawRoundRect(
+                color = colors.border,
+                cornerRadius = radius,
+                style = Stroke(width = 1.dp.toPx())
+            )
+        } else {
+            val offset = 2.dp.toPx()
+            val rectSize = Size(size.width, size.height)
+            drawRoundRect(
+                color = colors.shadowDark.copy(alpha = 0.12f),
+                topLeft = Offset(offset * 1.5f, offset * 1.5f),
+                size = rectSize,
+                cornerRadius = radius
+            )
+            drawRoundRect(
+                color = colors.shadowDark.copy(alpha = 0.10f),
+                topLeft = Offset(offset, offset),
+                size = rectSize,
+                cornerRadius = radius
+            )
+            drawRoundRect(
+                color = colors.shadowLight.copy(alpha = 0.55f),
+                topLeft = Offset(-offset, -offset),
+                size = rectSize,
+                cornerRadius = radius
+            )
+        }
+    }
 }
 
+@Composable
 fun Modifier.softRecessed(
     enabled: Boolean = true,
-    cornerRadius: Dp = 10.dp,
-    light: Color = PaperPalette.LightShadow,
-    dark: Color = PaperPalette.DarkShadow
-): Modifier = if (!enabled) this else drawBehind {
-    val radius = CornerRadius(cornerRadius.toPx())
-    val inset = 1.dp.toPx()
-    drawRoundRect(
-        color = dark.copy(alpha = 0.42f),
-        topLeft = Offset(inset, inset),
-        size = Size(size.width - inset * 2, size.height - inset * 2),
-        cornerRadius = radius
-    )
-    drawRoundRect(
-        color = light.copy(alpha = 0.72f),
-        topLeft = Offset(-inset, -inset),
-        size = Size(size.width, size.height),
-        cornerRadius = radius
-    )
+    cornerRadius: Dp = 10.dp
+): Modifier {
+    val colors = LocalThoughtsDraftsColors.current
+    if (!enabled) return this
+    return drawBehind {
+        val radius = CornerRadius(cornerRadius.toPx())
+        if (colors.isAmoled) {
+            drawRoundRect(
+                color = colors.border,
+                cornerRadius = radius,
+                style = Stroke(width = 1.dp.toPx())
+            )
+        } else {
+            val inset = 1.dp.toPx()
+            drawRoundRect(
+                color = colors.shadowDark.copy(alpha = 0.22f),
+                topLeft = Offset(inset, inset),
+                size = Size(size.width - inset * 2, size.height - inset * 2),
+                cornerRadius = radius
+            )
+            drawRoundRect(
+                color = colors.shadowLight.copy(alpha = 0.48f),
+                topLeft = Offset(-inset, -inset),
+                size = Size(size.width, size.height),
+                cornerRadius = radius
+            )
+        }
+    }
 }
 
 fun Modifier.tornPaperHeader(
@@ -82,7 +115,7 @@ fun Modifier.tornPaperHeader(
         drawPath(
             headerPath,
             color = ink.copy(alpha = 0.08f),
-            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx())
+            style = Stroke(width = 1.dp.toPx())
         )
     }
 }
