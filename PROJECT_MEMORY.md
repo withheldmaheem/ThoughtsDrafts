@@ -32,7 +32,7 @@ This file and the three companion root files are the durable project record. Upd
 
 ## Live status snapshot
 - Active branch: feat/production-local-first-compose-app.
-- Branch head observed: c8fae45d56466351cd49a5d010a049656de8b9ef.
+- Latest dependency/source commit: f3538184726f4c8b24d2765c99540d58b62265dc; subsequent commits record the verified CI findings and locked schema decision.
 - Latest API 36.1 platform adjustment commit base: 6bae7ff9b55cdff824dba4870e530f0a46f8c3be; its earlier parent: d065efc18019663e72dfe7322f6b450f18137a0a.
 - Done & verified: Android SDK platform installation and Gradle 9.6.0 provisioning in Actions completed successfully (setup only).
 - In progress: biometric pinned to 1.1.0 after exact CI evidence showed 1.4.0 requires API 36.1 and run 52015609348 could not resolve 1.3.0; 1.1.0 CI verification pending. FTS/Vault and UI integration remain outstanding.
