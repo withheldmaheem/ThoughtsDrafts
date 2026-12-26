@@ -32,6 +32,9 @@ interface NotesDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertTask(task: TaskEntity)
+
+    @Query("UPDATE tasks SET completed = :completed, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun updateTaskCompletion(id: String, completed: Boolean, updatedAt: Long)
 }
 
 @Database(entities = [NoteEntity::class, TaskEntity::class], version = 1, exportSchema = true)
