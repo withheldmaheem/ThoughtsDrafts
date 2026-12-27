@@ -16,6 +16,7 @@ import com.marufallammahim.thoughtsdrafts.ui.theme.PaperPalette
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -34,6 +35,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.marufallammahim.thoughtsdrafts.data.NoteEntity
 import com.marufallammahim.thoughtsdrafts.data.ProjectEntity
 import com.marufallammahim.thoughtsdrafts.data.TaskEntity
@@ -69,7 +71,7 @@ fun BatchBTodoContent(tasks: List<TaskEntity>, status: ContentStatus, onToggle: 
     val dateFormatter = remember { DateFormat.getDateInstance() }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedTextField(title, { title = it }, Modifier.weight(1f), singleLine = true, label = { Text("Task title") })
+            PaperInput(title, { title = it }, Modifier.weight(1f), "Task title")
             Button(enabled = title.isNotBlank(), onClick = {
                 val old = editing
                 onSave(TaskEntity(old?.id ?: UUID.randomUUID().toString(), title.trim(), old?.completed ?: false, priority, dueAt, category))
@@ -77,12 +79,12 @@ fun BatchBTodoContent(tasks: List<TaskEntity>, status: ContentStatus, onToggle: 
             }) { Text(if (editing == null) "Add" else "Save") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-            (0..3).forEach { p -> FilterChip(selected = priority == p, onClick = { priority = p }, label = { Text("P" + p) }) }
+            (0..3).forEach { p -> PaperChoiceChip("P$p", priority == p) { priority = p } }
             OutlinedButton(onClick = { dateDialog = true }) { Text(dueAt?.let { dateFormatter.format(Date(it)) } ?: "Due date") }
             if (dueAt != null) TextButton(onClick = { dueAt = null }) { Text("Clear") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            listOf("Personal", "Work", "Study", "Health", "Other").forEach { c -> FilterChip(selected = category == c, onClick = { category = c }, label = { Text(c) }) }
+            listOf("Personal", "Work", "Study", "Health", "Other").forEach { c -> PaperChoiceChip(c, category == c) { category = c } }
         }
         BatchBStatus(status)
         if (tasks.isEmpty() && !status.loading && status.error == null) Text("No tasks yet. Add one above.", color = colors.mutedInk)
@@ -111,6 +113,32 @@ fun BatchBTodoContent(tasks: List<TaskEntity>, status: ContentStatus, onToggle: 
     deleting?.let { task -> AlertDialog(onDismissRequest = { deleting = null }, title = { Text("Delete task?") }, text = { Text("This task will be permanently removed.") }, confirmButton = { TextButton(onClick = { deleting = null; onDelete(task.id) }) { Text("Delete") } }, dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } }) }
 }
 
+
+
+@Composable
+private fun PaperInput(value: String, onValueChange: (String) -> Unit, modifier: Modifier, hint: String, fontSize: androidx.compose.ui.unit.TextUnit = 14.sp) {
+    val colors = LocalThoughtsDraftsColors.current
+    BasicTextField(value, onValueChange, modifier.background(if (colors.isAmoled) colors.surface else Color(0xFFF3F2ED), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 9.dp),
+        singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = colors.ink, fontSize = fontSize),
+        decorationBox = { inner -> Box { if (value.isEmpty()) Text(hint, color = colors.mutedInk, fontSize = fontSize); inner() } })
+}
+@Composable
+private fun PaperChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val colors = LocalThoughtsDraftsColors.current
+    Box(Modifier.height(30.dp).background(if (selected) Color(0xFFEFE6D4) else Color(0xFFF3F2ED), RoundedCornerShape(50))
+        .border(1.dp, if (selected) Color(0xFFCFC5B2) else colors.border, RoundedCornerShape(50))
+        .clickable(onClick = onClick).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+        Text(label, color = colors.ink, style = MaterialTheme.typography.labelMedium)
+    }
+}
+@Composable
+private fun PaperPillToggle(checked: Boolean, onChecked: (Boolean) -> Unit) {
+    val colors = LocalThoughtsDraftsColors.current
+    val offset by androidx.compose.animation.core.animateDpAsState(if (checked) 22.dp else 3.dp, animationSpec = androidx.compose.animation.core.spring(), label = "editor-toggle")
+    Box(Modifier.size(42.dp, 22.dp).background(if (checked) colors.teal else Color(0xFFB9B29E), RoundedCornerShape(50)).clickable { onChecked(!checked) }, contentAlignment = Alignment.CenterStart) {
+        Box(Modifier.padding(start = offset).size(16.dp).background(Color(0xFFFAF9F5), CircleShape))
+    }
+}
 
 @Composable
 private fun PaperCheckbox(checked: Boolean, onChecked: (Boolean) -> Unit, modifier: Modifier = Modifier) {
@@ -149,7 +177,7 @@ fun BatchBProjectContent(
     var deleting by remember { mutableStateOf<ProjectEntity?>(null) }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(name, { name = it }, Modifier.weight(1f), singleLine = true, label = { Text("Project name") })
+            PaperInput(name, { name = it }, Modifier.weight(1f), "Project name")
             Button(enabled = name.isNotBlank(), onClick = { val old = editing; if (old == null) onCreate(name) else onRename(old.id, name); name = ""; editing = null }) { Text(if (editing == null) "Create" else "Rename") }
         }
         BatchBStatus(status)
@@ -256,11 +284,11 @@ fun BatchBEditorContent(note: NoteEntity?, category: String, projects: List<Proj
             Text(if (dirty) "Unsaved" else savedLabel.removeSuffix(" ✓"), color = if (dirty) colors.coral else colors.mutedInk)
         }
         if (note != null) Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Pinned", Modifier.weight(1f), color = colors.ink); Switch(pinned, { pinned = it })
-            Text("Archived", Modifier.weight(1f), color = colors.ink); Switch(archived, { archived = it })
+            Text("Pinned", Modifier.weight(1f), color = colors.ink); PaperPillToggle(pinned) { pinned = it }
+            Text("Archived", Modifier.weight(1f), color = colors.ink); PaperPillToggle(archived) { archived = it }
         }
         OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text("Title") }, singleLine = true)
-        OutlinedTextField(tags, { tags = it }, Modifier.fillMaxWidth(), label = { Text("Tags (comma separated)") }, singleLine = true)
+        PaperInput(tags, { tags = it }, Modifier.fillMaxWidth(), "#tags")
         Box {
             OutlinedButton(onClick = { projectMenuExpanded = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Text(projects.firstOrNull { it.id == projectId }?.name ?: "No project")
@@ -284,7 +312,7 @@ fun BatchBEditorContent(note: NoteEntity?, category: String, projects: List<Proj
             TextButton(onClick = { format("- [ ] ") }) { Text("Checklist") }
             TextButton(onClick = { format("CODE") }) { Text("Code") }
         }
-        OutlinedTextField(value = bodyValue, onValueChange = ::updateBody, modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp), minLines = 6, maxLines = Int.MAX_VALUE, label = { Text("Write your thought...") }, colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = Color.Transparent, focusedContainerColor = Color.Transparent, unfocusedBorderColor = Color.Transparent, focusedBorderColor = Color.Transparent))
+        BasicTextField(value = bodyValue, onValueChange = ::updateBody, modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp).padding(vertical = 8.dp), textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.ink), decorationBox = { inner -> Column { if (bodyValue.text.isEmpty()) Text("Write your thought...", color = colors.mutedInk); inner() } })
         VoiceMemoPanel(onSaved = { path ->
             scope.launch {
                 val ownerId = note?.id ?: draftId
