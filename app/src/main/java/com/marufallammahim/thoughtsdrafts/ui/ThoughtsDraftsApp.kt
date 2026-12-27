@@ -111,6 +111,7 @@ import com.marufallammahim.thoughtsdrafts.security.VaultNoteContent
 import com.marufallammahim.thoughtsdrafts.ui.theme.LocalThoughtsDraftsColors
 import com.marufallammahim.thoughtsdrafts.ui.theme.ThoughtsDraftsColors
 import com.marufallammahim.thoughtsdrafts.ui.theme.ThoughtsDraftsType
+import com.marufallammahim.thoughtsdrafts.ui.theme.PaperPalette
 import java.util.UUID
 
 private enum class Destination(val label: String) {
@@ -445,7 +446,7 @@ private fun SettingsContent(
             }
         }
         if (section == "All" || section == "Storage") item {
-            SettingsPanel("Search & storage") {
+            SettingsPanel("Offline & Backup") {
                 Text("Database: ${formatStorageSize(databaseBytes)}")
                 Text("Voice memos: ${formatStorageSize(voiceMemoBytes)}")
                 PreferenceToggle("Fast full-text search (FTS4)", preferences.ftsEnabled) { onChange(preferences.copy(ftsEnabled = it)) }
@@ -480,7 +481,7 @@ private fun SettingsContent(
             }
         }
         if (section == "All" || section == "About") item {
-            SettingsPanel("About ThoughtsDrafts") {
+            SettingsPanel("System") {
                 Text("Version ${BuildConfig.VERSION_NAME}")
                 Text("Build ${BuildConfig.VERSION_CODE}")
                 Text("Stored locally on this device.")
