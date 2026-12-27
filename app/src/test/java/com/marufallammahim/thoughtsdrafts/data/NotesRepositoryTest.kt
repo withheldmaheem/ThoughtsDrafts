@@ -66,7 +66,7 @@ class NotesRepositoryTest {
     }
 
     @Test fun tagSearchPassesTagTermToSqlFallback() = runTest {
-        val dao = RecordingNotesDao().apply { notes += NoteEntity("tagged", "Other", "", tags = "garden, green") }
+        val dao = RecordingNotesDao().apply { notes += NoteEntity("tagged", "Other", "", "Note", tags = "garden, green") }
         val results = NotesRepository(dao).searchNotes("garden").toList().single()
         assertEquals(listOf("tagged"), results.map { it.id })
         assertEquals("garden", dao.lastTagQuery)
