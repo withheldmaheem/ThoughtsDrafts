@@ -84,13 +84,16 @@ fun Modifier.softRecessed(enabled: Boolean = true, cornerRadius: Dp = 12.dp): Mo
     if (!enabled) return this
     return drawWithCache {
         val radius = CornerRadius(cornerRadius.toPx())
-        onDrawBehind {
-            if (colors.isAmoled) drawRoundRect(colors.border, cornerRadius = radius, style = Stroke(1.dp.toPx()))
-            else {
-                drawRoundRect(Color(0xFFB8B7B0).copy(alpha = .45f), topLeft = Offset(1.dp.toPx(), 1.dp.toPx()),
-                    size = Size(size.width - 2.dp.toPx(), size.height - 2.dp.toPx()), cornerRadius = radius)
-                drawRoundRect(Color.White.copy(alpha = .78f), topLeft = Offset.Zero,
-                    size = Size(size.width, size.height), cornerRadius = radius, style = Stroke(1.dp.toPx()))
+        val inset = 1.dp.toPx()
+        onDrawWithContent {
+            drawContent()
+            if (colors.isAmoled) {
+                drawRoundRect(colors.border, cornerRadius = radius, style = Stroke(1.dp.toPx()))
+            } else {
+                drawRoundRect(colors.shadowDark.copy(alpha = .24f), topLeft = Offset(inset, inset),
+                    size = Size((size.width - inset * 2f).coerceAtLeast(0f), (size.height - inset * 2f).coerceAtLeast(0f)),
+                    cornerRadius = CornerRadius((radius.x - inset).coerceAtLeast(0f)), style = Stroke(1.dp.toPx()))
+                drawRoundRect(Color.White.copy(alpha = .62f), cornerRadius = radius, style = Stroke(1.dp.toPx()))
             }
         }
     }
