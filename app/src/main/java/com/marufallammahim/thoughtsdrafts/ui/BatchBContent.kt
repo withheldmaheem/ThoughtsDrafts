@@ -2,6 +2,18 @@ package com.marufallammahim.thoughtsdrafts.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import com.marufallammahim.thoughtsdrafts.ui.components.FolderTabShape
+import com.marufallammahim.thoughtsdrafts.ui.components.maskingTape
+import com.marufallammahim.thoughtsdrafts.ui.components.softExtruded
+import com.marufallammahim.thoughtsdrafts.ui.components.dotGridBackground
+import com.marufallammahim.thoughtsdrafts.ui.components.halftoneOverlay
+import com.marufallammahim.thoughtsdrafts.ui.theme.PaperPalette
+
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -77,11 +89,14 @@ fun BatchBTodoContent(tasks: List<TaskEntity>, status: ContentStatus, onToggle: 
         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(tasks, key = { it.id }) { task ->
                 val overdue = !task.completed && task.dueAt?.let { it < todayStartMillis } == true
-                Row(Modifier.animateItem().fillMaxWidth().background(colors.surface, RoundedCornerShape(5.dp)).border(1.dp, if (overdue) colors.coral else colors.border, RoundedCornerShape(5.dp)).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(task.completed, { onToggle(task, it) }, modifier = Modifier.semantics { contentDescription = if (task.completed) "Mark ${task.title} incomplete" else "Mark ${task.title} complete" })
+                Row(Modifier.animateItem().fillMaxWidth().height(52.dp)
+                    .background(when { task.completed -> colors.teal; task.priority <= 0 || overdue -> colors.coral; task.priority == 1 -> colors.mustard; else -> colors.paper }, RoundedCornerShape(2.dp))
+                    .then(if (!colors.isAmoled) Modifier.maskingTape(widthFraction = .16f, angleDegrees = if (task.id.hashCode() % 2 == 0) -12f else 12f) else Modifier)
+                    .softExtruded(cornerRadius = 2.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PaperCheckbox(task.completed, { onToggle(task, it) }, Modifier.semantics { contentDescription = if (task.completed) "Mark ${task.title} incomplete" else "Mark ${task.title} complete" })
                     Column(Modifier.weight(1f)) {
-                        Text(task.title, color = colors.ink, textDecoration = if (task.completed) TextDecoration.LineThrough else TextDecoration.None)
-                        Text(task.category + (task.dueAt?.let { " · " + dateFormatter.format(Date(it)) } ?: "") + if (overdue) " · OVERDUE" else "", color = if (overdue) colors.coral else colors.mutedInk, style = MaterialTheme.typography.labelSmall)
+                        Text(task.title, Modifier.weight(1f), color = colors.ink, maxLines = 1, textDecoration = if (task.completed) TextDecoration.LineThrough else TextDecoration.None)
+                        Text(if (task.completed) "Done" else if (overdue) "Overdue" else "P${task.priority}", color = colors.ink, style = MaterialTheme.typography.labelSmall, modifier = Modifier.background(Color.White.copy(alpha = .28f), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 4.dp))
                     }
                     TextButton(onClick = { editing = task; title = task.title; category = task.category; priority = task.priority; dueAt = task.dueAt }) { Text("Edit") }
                     TextButton(onClick = { deleting = task }) { Text("Delete", color = colors.coral) }
@@ -94,6 +109,26 @@ fun BatchBTodoContent(tasks: List<TaskEntity>, status: ContentStatus, onToggle: 
         DatePickerDialog(onDismissRequest = { dateDialog = false }, confirmButton = { TextButton(onClick = { dueAt = picker.selectedDateMillis; dateDialog = false }) { Text("Set") } }, dismissButton = { TextButton(onClick = { dateDialog = false }) { Text("Cancel") } }) { DatePicker(picker) }
     }
     deleting?.let { task -> AlertDialog(onDismissRequest = { deleting = null }, title = { Text("Delete task?") }, text = { Text("This task will be permanently removed.") }, confirmButton = { TextButton(onClick = { deleting = null; onDelete(task.id) }) { Text("Delete") } }, dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } }) }
+}
+
+
+@Composable
+private fun PaperCheckbox(checked: Boolean, onChecked: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    val colors = LocalThoughtsDraftsColors.current
+    val progress by androidx.compose.animation.core.animateFloatAsState(if (checked) 1f else 0f,
+        animationSpec = androidx.compose.animation.core.tween(160), label = "paper-checkbox")
+    Canvas(modifier.size(20.dp).clickable { onChecked(!checked) }) {
+        drawRoundRect(colors.ink.copy(alpha = .72f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()),
+            style = Stroke(width = 1.6.dp.toPx()))
+        if (progress > 0f) {
+            val path = androidx.compose.ui.graphics.Path().apply {
+                moveTo(size.width * .22f, size.height * .52f)
+                lineTo(size.width * .43f, size.height * .72f)
+                lineTo(size.width * .82f, size.height * .27f)
+            }
+            drawPath(path, colors.ink, style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round))
+        }
+    }
 }
 
 private fun todayStart(): Long = Calendar.getInstance().apply {
@@ -123,12 +158,12 @@ fun BatchBProjectContent(
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             items(projects, key = { it.id }) { p ->
                 val activeCount by observeActiveNoteCount(p.id).collectAsState(initial = 0)
-                Row(Modifier.animateItem().fillMaxWidth().background(colors.paper, RoundedCornerShape(5.dp)).border(1.dp, colors.border, RoundedCornerShape(5.dp)).padding(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.animateItem().fillMaxWidth().heightIn(min = 82.dp).background(if (colors.isAmoled) colors.paper else colors.mustard, FolderTabShape).then(if (colors.isAmoled) Modifier else Modifier.maskingTape(widthFraction = .14f, angleDegrees = 14f)).softExtruded(cornerRadius = 8.dp).padding(start = 12.dp, top = 15.dp, end = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f).clickable { onSelectProject(p.id) }.semantics { contentDescription = "Open project ${p.name}" }.heightIn(min = 48.dp).padding(vertical = 5.dp), verticalArrangement = Arrangement.Center) {
                         Text(p.name, color = colors.ink, fontWeight = FontWeight.Bold)
-                        Text("$activeCount active notes", color = colors.mutedInk, style = MaterialTheme.typography.labelSmall)
+                        Text("• $activeCount active notes", color = colors.ink, style = MaterialTheme.typography.labelSmall)
                     }
-                    TextButton(onClick = { editing = p; name = p.name }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Rename") }
+                    TextButton(onClick = { editing = p; name = p.name }, modifier = Modifier.heightIn(min = 40.dp)) { Text("Edit") }
                     TextButton(onClick = { onArchive(p.id) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Archive") }
                     TextButton(onClick = { deleting = p }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Delete") }
                 }
@@ -215,10 +250,10 @@ fun BatchBEditorContent(note: NoteEntity?, category: String, projects: List<Proj
         onAutosave(NoteEntity(note?.id ?: draftId, title.trim().ifBlank { "Untitled" }, body, category, projectId, pinned, archived, note?.createdAt ?: now, now, tags.trim()))
         savedLabel = "Saved ✓"
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 8.dp).background(if (colors.isAmoled) colors.paper else PaperPalette.WarmIvory, RoundedCornerShape(3.dp)).then(if (colors.isAmoled) Modifier else Modifier.dotGridBackground(Color(0x40A9A497), 12.dp, .65.dp)).then(if (colors.isAmoled) Modifier else Modifier.maskingTape(widthFraction = .18f, angleDegrees = -28f).maskingTape(widthFraction = .23f, angleDegrees = -1f).maskingTape(widthFraction = .18f, angleDegrees = -26f)).softExtruded(cornerRadius = 3.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(category, color = colors.coral, fontWeight = FontWeight.Bold)
-            Text(if (dirty) "Unsaved changes" else savedLabel, color = if (dirty) colors.coral else colors.mutedInk)
+            Text(if (dirty) "Unsaved" else savedLabel.removeSuffix(" ✓"), color = if (dirty) colors.coral else colors.mutedInk)
         }
         if (note != null) Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Pinned", Modifier.weight(1f), color = colors.ink); Switch(pinned, { pinned = it })
@@ -249,7 +284,7 @@ fun BatchBEditorContent(note: NoteEntity?, category: String, projects: List<Proj
             TextButton(onClick = { format("- [ ] ") }) { Text("Checklist") }
             TextButton(onClick = { format("CODE") }) { Text("Code") }
         }
-        OutlinedTextField(value = bodyValue, onValueChange = ::updateBody, modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp), minLines = 5, maxLines = Int.MAX_VALUE, label = { Text("Write your thought…") })
+        OutlinedTextField(value = bodyValue, onValueChange = ::updateBody, modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp), minLines = 6, maxLines = Int.MAX_VALUE, label = { Text("Write your thought...") }, colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = Color.Transparent, focusedContainerColor = Color.Transparent, unfocusedBorderColor = Color.Transparent, focusedBorderColor = Color.Transparent))
         VoiceMemoPanel(onSaved = { path ->
             scope.launch {
                 val ownerId = note?.id ?: draftId
