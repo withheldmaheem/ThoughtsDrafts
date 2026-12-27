@@ -21,13 +21,14 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 
 data class ContentStatus(val loading: Boolean = true, val error: String? = null)
@@ -107,8 +108,24 @@ class NotesViewModel private constructor(
                 database.notesDao().deleteNote(id)
                 attached
             }
-            memos.forEach { memo -> if (File(memo.filePath).exists()) runCatching { File(memo.filePath).delete() } }
-            notesStatusState.value = ContentStatus(loading = false)
+            var cleanupFailed = false
+            withContext(Dispatchers.IO) {
+                memos.forEach { memo ->
+                    val file = File(memo.filePath)
+                    if (file.exists()) {
+                        try {
+                            if (!file.delete()) cleanupFailed = true
+                        } catch (_: Exception) {
+                            cleanupFailed = true
+                        }
+                    }
+                }
+            }
+            notesStatusState.value = if (cleanupFailed) {
+                ContentStatus(loading = false, error = "Note deleted, but a voice memo file could not be removed")
+            } else {
+                ContentStatus(loading = false)
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
