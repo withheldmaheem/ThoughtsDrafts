@@ -71,7 +71,7 @@ fun BatchBTodoContent(tasks: List<TaskEntity>, status: ContentStatus, onToggle: 
         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(tasks, key = { it.id }) { task ->
                 val overdue = !task.completed && task.dueAt?.let { it < todayStartMillis } == true
-                Row(Modifier.fillMaxWidth().background(colors.surface, RoundedCornerShape(5.dp)).border(1.dp, if (overdue) colors.coral else colors.border, RoundedCornerShape(5.dp)).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.animateItem().fillMaxWidth().background(colors.surface, RoundedCornerShape(5.dp)).border(1.dp, if (overdue) colors.coral else colors.border, RoundedCornerShape(5.dp)).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(task.completed, { onToggle(task, it) })
                     Column(Modifier.weight(1f)) {
                         Text(task.title, color = colors.ink, textDecoration = if (task.completed) TextDecoration.LineThrough else TextDecoration.None)
@@ -110,7 +110,7 @@ fun BatchBProjectContent(projects: List<ProjectEntity>, recent: List<NoteEntity>
         val recentDateFormat = remember { DateFormat.getDateTimeInstance() }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             items(projects, key = { it.id }) { p ->
-                Row(Modifier.fillMaxWidth().background(colors.paper, RoundedCornerShape(5.dp)).border(1.dp, colors.border, RoundedCornerShape(5.dp)).padding(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.animateItem().fillMaxWidth().background(colors.paper, RoundedCornerShape(5.dp)).border(1.dp, colors.border, RoundedCornerShape(5.dp)).padding(5.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(p.name, Modifier.weight(1f), color = colors.ink, fontWeight = FontWeight.Bold)
                     TextButton(onClick = { editing = p; name = p.name }) { Text("Rename") }
                     TextButton(onClick = { onArchive(p.id) }) { Text("Archive") }

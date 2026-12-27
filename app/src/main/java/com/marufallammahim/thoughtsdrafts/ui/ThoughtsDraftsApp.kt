@@ -155,6 +155,7 @@ fun ThoughtsDraftsApp(
     val filteredNotes = remember(notes, filter) { notes.filter { filter == "All" || (filter == "Pinned" && it.pinned) || it.category == filter } }
     val filteredTasks = remember(tasks, filter) { tasks.filter { filter == "All" || (filter == "Open" && !it.completed) || (filter == "Done" && it.completed) } }
     val recentNotes = remember(notes) { notes.sortedByDescending { it.updatedAt }.take(8) }
+    val storageRefreshKey = remember(notes, voiceMemos) { 31 * notes.hashCode() + voiceMemos.hashCode() }
     Surface(color = colors.canvas, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().then(if (colors.isAmoled) Modifier else Modifier.dotGridBackground(color = colors.mutedInk.copy(alpha = 0.055f), spacing = 12.dp, radius = 0.5.dp))) {
             Column(Modifier.weight(1f).padding(horizontal = 14.dp).imePadding()) {
@@ -230,7 +231,7 @@ fun ThoughtsDraftsApp(
                             onOpen = { editingNoteId = it.id; destination = Destination.CREATE; filter = it.category },
                             onOpenVault = { destination = Destination.SETTINGS; filter = "Privacy" }
                         )
-                        Destination.SETTINGS -> SettingsContent(preferences, filter, onPreferencesChange, vaultUnlocked, vaultMessage, onVaultUnlock, backupMessage, onBackupExport, onBackupImport, vaultNotes, viewModel::saveVaultNote, viewModel::deleteVaultNote, viewModel::lockVault)
+                        Destination.SETTINGS -> SettingsContent(preferences, filter, onPreferencesChange, vaultUnlocked, vaultMessage, onVaultUnlock, backupMessage, onBackupExport, onBackupImport, vaultNotes, viewModel::saveVaultNote, viewModel::deleteVaultNote, viewModel::lockVault, storageRefreshKey)
                     }
                     }
                 }
@@ -336,14 +337,15 @@ private fun SettingsContent(
     vaultUnlocked: Boolean, vaultMessage: String?, onVaultUnlock: () -> Unit,
     backupMessage: String?, onBackupExport: (BackupFormat, String?) -> Unit, onBackupImport: (BackupFormat, String?) -> Unit,
     vaultNotes: List<VaultNoteContent>, onVaultSave: suspend (String) -> Unit,
-    onVaultDelete: suspend (String) -> Unit, onVaultLock: () -> Unit
+    onVaultDelete: suspend (String) -> Unit, onVaultLock: () -> Unit,
+    storageRefreshKey: Int
 ) {
     val context = LocalContext.current
     var encryptedAction by remember { mutableStateOf<Pair<BackupFormat, Boolean>?>(null) }
     var backupPassphrase by remember { mutableStateOf("") }
     var databaseBytes by remember { mutableStateOf(0L) }
     var voiceMemoBytes by remember { mutableStateOf(0L) }
-    LaunchedEffect(context, section) {
+    LaunchedEffect(context, section, storageRefreshKey) {
         if (section == "All" || section == "Storage") {
             val sizes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 val database = context.getDatabasePath("thoughtsdrafts.db")
