@@ -59,3 +59,6 @@ Format: ID | Date | Branch | File/Component | Error/Mismatch | Root Cause | Exac
 
 
 | OBS-027 | 2026-12-27 | feat/production-local-first-compose-app | .github/workflows/android-ci.yml | No downloadable Debug APK artifact was published for main builds | CI uploaded Room schemas only | Added upload-artifact@v4 for app/build/outputs/apk/debug/*.apk with exact `github.event_name == 'push' && github.ref == 'refs/heads/main'` guard, run-specific artifact name, fail-on-missing and 30-day retention | Dependency fix CI run 52029159613 is green; workflow change awaits its own CI, then main push artifact verification. |
+
+
+| OBS-030 | 2026-12-27 | fix/v1.0-backup-import-limit | DocumentStorage.kt / BackupService.import | SAF import accepted an arbitrarily large JSON/Markdown/ZIP stream through readBytes(), bypassing the 24 MiB archive/input budget | ZIP entry expansion was bounded inside BackupCodec, but the outer document stream was fully materialized before decoding | Added a fixed-buffer streaming reader with a 24 MiB total input cap, fail-fast BackupValidationException, and a JVM regression test for oversized non-ZIP JSON input | Source committed in Phase 0 batch; current branch CI verification pending. |
