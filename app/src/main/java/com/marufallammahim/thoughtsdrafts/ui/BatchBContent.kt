@@ -28,6 +28,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material3.Icon
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -253,18 +256,24 @@ fun BatchBProjectContent(
             item { Text("Recent Files", color = colors.ink, fontWeight = FontWeight.Bold) }
             if (recent.isEmpty()) item { Text("No recent notes.", color = colors.mutedInk) }
             items(recent, key = { "recent-" + it.id }) { note ->
-                TextButton(onClick = { onOpen(note) }, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.fillMaxWidth()) {
-                        Text(note.title.ifBlank { "Untitled" }, color = colors.ink)
+                Row(Modifier.fillMaxWidth().background(if (colors.isAmoled) colors.surface else Color(0xFFEFECE4), RoundedCornerShape(8.dp))
+                    .clickable { onOpen(note) }.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.Description, contentDescription = "Note file", tint = colors.mutedInk, modifier = Modifier.size(18.dp))
+                    Column(Modifier.weight(1f).padding(start = 9.dp)) {
+                        Text(note.title.ifBlank { "Untitled" }, color = colors.ink, maxLines = 1)
                         Text(recentDateFormat.format(Date(note.updatedAt)), color = colors.mutedInk, style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    OutlinedButton(onClick = onOpenVault) { Text("Encrypted Vault") }
-                    Text("Vault content remains encrypted and authentication-gated.", color = colors.mutedInk, style = MaterialTheme.typography.bodySmall)
+                Row(Modifier.fillMaxWidth().height(48.dp).background(colors.vault, RoundedCornerShape(3.dp))
+                    .then(if (colors.isAmoled) Modifier else Modifier.maskingTape(widthFraction = .13f, angleDegrees = -30f).maskingTape(widthFraction = .13f, angleDegrees = 30f))
+                    .clickable(onClick = onOpenVault).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.Lock, contentDescription = "Encrypted Vault", tint = Color(0xFFCFCFC8), modifier = Modifier.size(20.dp))
+                    Text("Encrypted Vault", Modifier.weight(1f).padding(start = 8.dp), color = Color(0xFFF4F2EA), fontWeight = FontWeight.SemiBold)
+                    Text("• Vault", color = Color(0xFFB7B7B0), style = MaterialTheme.typography.labelMedium)
                 }
+                Text("Vault content remains encrypted and authentication-gated.", color = colors.mutedInk, style = MaterialTheme.typography.bodySmall)
             }
         }
     }
