@@ -143,6 +143,7 @@ fun ThoughtsDraftsApp(
     var confirmLeaveEditor by rememberSaveable { mutableStateOf(false) }
     var pendingDestination by rememberSaveable { mutableStateOf(Destination.HOME) }
     LaunchedEffect(query) { delay(150); viewModel.setSearchQuery(query) }
+    LaunchedEffect(preferences.ftsEnabled) { viewModel.setFtsEnabled(preferences.ftsEnabled) }
 
     val categories = remember(notes) { notes.map { it.category }.distinct().sorted() }
     val filters = remember(destination, categories) { when (destination) {
@@ -403,7 +404,9 @@ private fun SettingsContent(
             SettingsPanel("Search & storage") {
                 Text("Database: ${formatStorageSize(databaseBytes)}")
                 Text("Voice memos: ${formatStorageSize(voiceMemoBytes)}")
-                Text("Room FTS4 search is active. Notes and tasks are stored locally on this device.")
+                PreferenceToggle("Fast full-text search (FTS4)", preferences.ftsEnabled) { onChange(preferences.copy(ftsEnabled = it)) }
+                Text(if (preferences.ftsEnabled) "Room FTS4 search is active." else "Standard SQL search is active.") 
+                Text("Notes and tasks are stored locally on this device.")
                 Text("Export backup")
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     TextButton(onClick = { onBackupExport(BackupFormat.MARKDOWN, null) }) { Text("Markdown") }
@@ -416,8 +419,18 @@ private fun SettingsContent(
                     TextButton(onClick = { onBackupImport(BackupFormat.JSON, null) }) { Text("JSON") }
                     TextButton(onClick = { onBackupImport(BackupFormat.ZIP, null) }) { Text("ZIP") }
                 }
-                TextButton(onClick = { encryptedAction = BackupFormat.JSON to true; backupPassphrase = "" }) { Text("Export encrypted JSON…") }
-                TextButton(onClick = { encryptedAction = BackupFormat.JSON to false; backupPassphrase = "" }) { Text("Restore encrypted JSON…") }
+                Text("Encrypted export")
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    listOf(BackupFormat.MARKDOWN, BackupFormat.JSON, BackupFormat.ZIP).forEach { format ->
+                        TextButton(onClick = { encryptedAction = format to true; backupPassphrase = "" }) { Text(format.name) }
+                    }
+                }
+                Text("Encrypted restore")
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    listOf(BackupFormat.MARKDOWN, BackupFormat.JSON, BackupFormat.ZIP).forEach { format ->
+                        TextButton(onClick = { encryptedAction = format to false; backupPassphrase = "" }) { Text(format.name) }
+                    }
+                }
                 Text("Vault policy: Vault notes/ciphertext are excluded from every backup. Only ordinary notes and tasks are included.")
                 backupMessage?.let { Text(it, color = if (it.contains("failed", true)) MaterialTheme.colorScheme.error else LocalThoughtsDraftsColors.current.mutedInk) }
             }

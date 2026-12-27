@@ -32,6 +32,9 @@ interface NotesDao {
     """)
     fun searchNotes(matchQuery: String): Flow<List<NoteEntity>>
 
+    @Query("SELECT * FROM notes WHERE archived = 0 AND (title LIKE '%' || :query || '%' OR body LIKE '%' || :query || '%' OR tags LIKE '%' || :query || '%') ORDER BY updatedAt DESC")
+    fun searchNotesLike(query: String): Flow<List<NoteEntity>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertNote(note: NoteEntity)
 

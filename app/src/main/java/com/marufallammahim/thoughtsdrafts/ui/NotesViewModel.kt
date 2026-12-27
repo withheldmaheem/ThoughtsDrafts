@@ -18,6 +18,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
@@ -40,6 +41,7 @@ class NotesViewModel private constructor(
     private val projectRepository = ProjectRepository(database.projectDao())
     private val vaultRepository = VaultRepository(database.vaultDao(), VaultCrypto(), VaultSession.appSession)
     private val query = MutableStateFlow("")
+    private val ftsEnabled = MutableStateFlow(true)
     private val notesStatusState = MutableStateFlow(ContentStatus())
     private val tasksStatusState = MutableStateFlow(ContentStatus())
     private val projectsStatusState = MutableStateFlow(ContentStatus())
@@ -49,9 +51,14 @@ class NotesViewModel private constructor(
     val tasksStatus = tasksStatusState
     val projectsStatus = projectsStatusState
 
-    val notes = query.flatMapLatest { text ->
-        if (text.isBlank()) repository.observeNotes() else repository.searchNotes(text)
-    }.onStart { notesStatusState.value = ContentStatus(loading = true) }
+    val notes = combine(query, ftsEnabled) { text, enabled -> text to enabled }
+        .flatMapLatest { (text, enabled) ->
+            when {
+                text.isBlank() -> repository.observeNotes()
+                enabled -> repository.searchNotes(text)
+                else -> repository.searchNotesLike(text)
+            }
+        }.onStart { notesStatusState.value = ContentStatus(loading = true) }
         .onEach { notesStatusState.value = ContentStatus(loading = false) }
         .catch { notesStatusState.value = ContentStatus(error = it.message ?: "Notes could not be loaded") }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -72,6 +79,7 @@ class NotesViewModel private constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun setSearchQuery(value: String) { query.value = value }
+    fun setFtsEnabled(enabled: Boolean) { ftsEnabled.value = enabled }
     fun observeNoteById(id: String) = repository.observeNoteById(id)
     fun saveNote(note: NoteEntity) = viewModelScope.launch { repository.saveNote(note) }
 

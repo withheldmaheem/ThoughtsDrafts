@@ -18,6 +18,9 @@ class NotesRepository(
         return dao.searchNotes(matchQuery).flowOn(dispatchers.io)
     }
 
+    fun searchNotesLike(query: String): Flow<List<NoteEntity>> =
+        if (query.isBlank()) flowOf(emptyList()) else dao.searchNotesLike(query.trim()).flowOn(dispatchers.io)
+
     suspend fun saveNote(note: NoteEntity) = withContext(dispatchers.io) { dao.upsertNote(note) }
     suspend fun deleteNote(id: String) = withContext(dispatchers.io) { dao.deleteNote(id) }
     suspend fun updateNoteFlags(id: String, pinned: Boolean, archived: Boolean) =
