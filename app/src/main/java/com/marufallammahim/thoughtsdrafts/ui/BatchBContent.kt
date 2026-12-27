@@ -206,10 +206,10 @@ fun BatchBEditorContent(note: NoteEntity?, category: String, attachments: List<V
             } }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(Modifier.weight(1f), enabled = title.isNotBlank() || body.isNotBlank(), onClick = {
+            Button(onClick = {
                 val now = System.currentTimeMillis()
                 onSave(NoteEntity(note?.id ?: draftId, title.trim().ifBlank { "Untitled" }, body, category, note?.projectId, pinned, archived, note?.createdAt ?: now, now, tags.trim()))
-            }) { Text("Save note") }
+            }, modifier = Modifier.weight(1f), enabled = title.isNotBlank() || body.isNotBlank()) { Text("Save note") }
             if (note != null) TextButton(onClick = { confirmDelete = true }) { Text("Delete") }
         }
     }
