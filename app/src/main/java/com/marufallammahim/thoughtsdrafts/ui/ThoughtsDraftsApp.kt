@@ -499,15 +499,15 @@ private fun SettingsContent(
                     PaperShellChip("ZIP", false) { onBackupImport(BackupFormat.ZIP, null) }
                 }
                 Text("Encrypted export")
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(BackupFormat.MARKDOWN, BackupFormat.JSON, BackupFormat.ZIP).forEach { format ->
-                        TextButton(onClick = { encryptedAction = format to true; backupPassphrase = "" }) { Text(format.name) }
+                        PaperShellChip(format.name, false) { encryptedAction = format to true; backupPassphrase = "" }
                     }
                 }
                 Text("Encrypted restore")
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(BackupFormat.MARKDOWN, BackupFormat.JSON, BackupFormat.ZIP).forEach { format ->
-                        TextButton(onClick = { encryptedAction = format to false; backupPassphrase = "" }) { Text(format.name) }
+                        PaperShellChip(format.name, false) { encryptedAction = format to false; backupPassphrase = "" }
                     }
                 }
                 Text("Vault notes/ciphertext are excluded from every backup. Voice memo audio files remain on this device and are not included in single-file backups.")
