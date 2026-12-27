@@ -99,7 +99,7 @@ fun Modifier.tornPaperHeader(paper: Color = Color(0xFFFAF9F5), ink: Color = Pape
         close()
     }
     onDrawBehind {
-        if (!LocalAmoledGuard.current) {
+        if (!colors.isAmoled) {
             drawPath(path, Color.Black.copy(alpha = .12f), topLeft = Offset(0f, 3.dp.toPx()))
         }
         drawPath(path, paper)
@@ -150,4 +150,3 @@ fun Modifier.halftoneOverlay(color: Color = PaperPalette.Ink.copy(alpha = .08f),
     }
 }
 
-private val LocalAmoledGuard = androidx.compose.runtime.compositionLocalOf { false }
