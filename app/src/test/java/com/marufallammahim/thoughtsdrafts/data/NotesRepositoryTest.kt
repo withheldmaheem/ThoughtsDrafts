@@ -104,6 +104,10 @@ class NotesRepositoryTest {
             emit(notes.toList())
         }
         override suspend fun getNote(id: String): NoteEntity? = notes.firstOrNull { it.id == id }
+        override fun observeNoteById(id: String): Flow<NoteEntity?> = flowOf(notes.firstOrNull { it.id == id })
+        override fun searchNotesLike(query: String): Flow<List<NoteEntity>> = flowOf(
+            notes.filter { it.title.contains(query, ignoreCase = true) || it.body.contains(query, ignoreCase = true) }
+        )
         override fun searchNotes(matchQuery: String): Flow<List<NoteEntity>> = flow {
             lastSearchQuery = matchQuery
             lastFlowDispatcher = coroutineContext[ContinuationInterceptor] as CoroutineDispatcher
