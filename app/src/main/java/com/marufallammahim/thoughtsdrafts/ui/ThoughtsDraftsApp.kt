@@ -90,6 +90,7 @@ import com.marufallammahim.thoughtsdrafts.data.NoteEntity
 import com.marufallammahim.thoughtsdrafts.data.ProjectEntity
 import com.marufallammahim.thoughtsdrafts.data.TaskEntity
 import com.marufallammahim.thoughtsdrafts.media.VoiceMemoPanel
+import com.marufallammahim.thoughtsdrafts.ui.components.MotionSpecs
 import com.marufallammahim.thoughtsdrafts.ui.components.calmSelectionPop
 import com.marufallammahim.thoughtsdrafts.ui.components.paperPress
 import com.marufallammahim.thoughtsdrafts.ui.components.dotGridBackground
@@ -185,8 +186,8 @@ fun ThoughtsDraftsApp(
                 AnimatedContent(
                     targetState = destination,
                     transitionSpec = {
-                        (fadeIn(tween(140)) + slideInHorizontally(tween(170)) { it / 24 }) togetherWith
-                            (fadeOut(tween(100)) + slideOutHorizontally(tween(170)) { -it / 24 })
+                        (fadeIn(tween(MotionSpecs.PageMillis)) + slideInHorizontally(tween(MotionSpecs.PageMillis)) { it / 24 }) togetherWith
+                            (fadeOut(tween(MotionSpecs.SearchMillis)) + slideOutHorizontally(tween(MotionSpecs.PageMillis)) { -it / 24 })
                     },
                     label = "tab-content"
                 ) { activeDestination ->
@@ -617,7 +618,7 @@ private fun BottomNavigation(selected: Destination, onSelect: (Destination) -> U
                 onClick = { onSelect(destination) },
                 icon = {
                     val selectedScale by androidx.compose.animation.core.animateFloatAsState(
-                        targetValue = if (selected == destination) 1.08f else 1f,
+                        targetValue = if (selected == destination) MotionSpecs.NavigationScale else 1f,
                         animationSpec = androidx.compose.animation.core.spring(
                             dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
                             stiffness = androidx.compose.animation.core.Spring.StiffnessMedium
