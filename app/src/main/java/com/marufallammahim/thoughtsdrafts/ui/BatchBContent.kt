@@ -20,9 +20,14 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -175,6 +180,7 @@ fun BatchBProjectContent(
     var name by rememberSaveable { mutableStateOf("") }
     var editing by remember { mutableStateOf<ProjectEntity?>(null) }
     var deleting by remember { mutableStateOf<ProjectEntity?>(null) }
+    var menuProjectId by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             PaperInput(name, { name = it }, Modifier.weight(1f), "Project name")
@@ -184,16 +190,41 @@ fun BatchBProjectContent(
         if (projects.isEmpty() && !status.loading && status.error == null) Text("No projects yet.", color = colors.mutedInk)
         val recentDateFormat = remember { DateFormat.getDateTimeInstance() }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            items(projects, key = { it.id }) { p ->
-                val activeCount by observeActiveNoteCount(p.id).collectAsState(initial = 0)
-                Row(Modifier.animateItem().fillMaxWidth().heightIn(min = 82.dp).background(if (colors.isAmoled) colors.paper else colors.mustard, FolderTabShape).then(if (colors.isAmoled) Modifier else Modifier.maskingTape(widthFraction = .14f, angleDegrees = 14f)).softExtruded(cornerRadius = 8.dp).padding(start = 12.dp, top = 15.dp, end = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f).clickable { onSelectProject(p.id) }.semantics { contentDescription = "Open project ${p.name}" }.heightIn(min = 48.dp).padding(vertical = 5.dp), verticalArrangement = Arrangement.Center) {
-                        Text(p.name, color = colors.ink, fontWeight = FontWeight.Bold)
-                        Text("• $activeCount active notes", color = colors.ink, style = MaterialTheme.typography.labelSmall)
+            item {
+                LazyVerticalGrid(columns = GridCells.Fixed(3), modifier = Modifier.fillMaxWidth().heightIn(max = 270.dp),
+                    userScrollEnabled = false, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    gridItems(projects, key = { it.id }) { p ->
+                        val activeCount by observeActiveNoteCount(p.id).collectAsState(initial = 0)
+                        val folderColor = if (colors.isAmoled) colors.paper else when (Math.floorMod(p.id.hashCode(), 5)) {
+                            0 -> colors.mustard
+                            1 -> colors.coral
+                            2 -> colors.teal
+                            3 -> PaperPalette.WarmIvory
+                            else -> PaperPalette.OliveMustard
+                        }
+                        Box(Modifier.animateItem().fillMaxWidth().height(112.dp)
+                            .background(folderColor, FolderTabShape)
+                            .then(if (colors.isAmoled) Modifier else Modifier.maskingTape(widthFraction = .22f, angleDegrees = 12f))
+                            .softExtruded(cornerRadius = 8.dp).clickable { onSelectProject(p.id) }.padding(start = 9.dp, top = 19.dp, end = 7.dp, bottom = 7.dp)) {
+                            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+                                Text(p.name, color = colors.ink, fontWeight = FontWeight.Bold, maxLines = 1)
+                                Text("• $activeCount notes", color = colors.ink, style = MaterialTheme.typography.labelSmall)
+                                Box(Modifier.fillMaxWidth().height(5.dp).background(Color.Black.copy(alpha = .12f), RoundedCornerShape(50))) {
+                                    Box(Modifier.fillMaxWidth((activeCount / 20f).coerceIn(.04f, 1f)).height(5.dp).background(colors.ink.copy(alpha = .55f), RoundedCornerShape(50)))
+                                }
+                            }
+                            Box(Modifier.align(Alignment.TopEnd)) {
+                                androidx.compose.material3.IconButton(onClick = { menuProjectId = p.id }, modifier = Modifier.size(26.dp)) {
+                                    androidx.compose.material3.Icon(Icons.Outlined.MoreVert, contentDescription = "Project actions", tint = colors.ink, modifier = Modifier.size(17.dp))
+                                }
+                                androidx.compose.material3.DropdownMenu(expanded = menuProjectId == p.id, onDismissRequest = { menuProjectId = null }) {
+                                    androidx.compose.material3.DropdownMenuItem(text = { Text("Rename") }, onClick = { menuProjectId = null; editing = p; name = p.name })
+                                    androidx.compose.material3.DropdownMenuItem(text = { Text("Archive") }, onClick = { menuProjectId = null; onArchive(p.id) })
+                                    androidx.compose.material3.DropdownMenuItem(text = { Text("Delete") }, onClick = { menuProjectId = null; deleting = p })
+                                }
+                            }
+                        }
                     }
-                    TextButton(onClick = { editing = p; name = p.name }, modifier = Modifier.heightIn(min = 40.dp)) { Text("Edit") }
-                    TextButton(onClick = { onArchive(p.id) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Archive") }
-                    TextButton(onClick = { deleting = p }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Delete") }
                 }
             }
             if (archivedProjects.isNotEmpty()) {
@@ -219,7 +250,7 @@ fun BatchBProjectContent(
                     }
                 }
             }
-            item { Text("Recent files", color = colors.ink, fontWeight = FontWeight.Bold) }
+            item { Text("Recent Files", color = colors.ink, fontWeight = FontWeight.Bold) }
             if (recent.isEmpty()) item { Text("No recent notes.", color = colors.mutedInk) }
             items(recent, key = { "recent-" + it.id }) { note ->
                 TextButton(onClick = { onOpen(note) }, modifier = Modifier.fillMaxWidth()) {
@@ -231,7 +262,7 @@ fun BatchBProjectContent(
             }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    OutlinedButton(onClick = onOpenVault) { Text("Open encrypted Vault") }
+                    OutlinedButton(onClick = onOpenVault) { Text("Encrypted Vault") }
                     Text("Vault content remains encrypted and authentication-gated.", color = colors.mutedInk, style = MaterialTheme.typography.bodySmall)
                 }
             }
