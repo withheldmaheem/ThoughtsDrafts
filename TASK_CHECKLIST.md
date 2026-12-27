@@ -49,8 +49,8 @@ Never remove items. Add new items and use [~] only with an explanation.
 34. [/] Tags and category assignment.
 35. [/] Checklist blocks.
 36. [/] Code block support.
-37. [/] Formatting dock actions (bold/italic/heading/list/code).
-38. [/] Undo/redo with real history.
+37. [x] Formatting dock actions (bold/italic/heading/list/code) with EditorFormatting JVM coverage; C2 CI 52043065638 passed.
+38. [x] Undo/redo with bounded EditorTextHistory JVM coverage; C2 CI 52043065638 passed.
 39. [/] Voice memo recording and playback.
 40. [/] Editor accessibility and process-death restoration.
 
@@ -102,10 +102,10 @@ Never remove items. Add new items and use [~] only with an explanation.
 77. [/] SAF document picker abstraction.
 78. [/] Markdown export.
 79. [/] JSON export with versioned schema.
-80. [/] Encrypted backup format and integrity validation (PBKDF2-HMAC-SHA256 + AES-GCM source/tests added; C2 CI pending).
-81. [/] Restore preview, stable-ID conflict summary and explicit transactional confirmation added; C2 CI pending.
-82. [/] Round-trip, wrong-passphrase, tamper and conflict-preview tests added; C2 CI pending.
-83. [/] Explicit Vault exclusion policy shown in Settings and restore preview; C2 CI pending.
+80. [x] Encrypted backup format and integrity validation; PBKDF2-HMAC-SHA256 + AES-GCM round-trip, wrong-passphrase and tamper JVM tests passed in C2 CI 52043065638.
+81. [/] Restore preview, stable-ID conflict summary and explicit transactional confirmation added; JVM conflict-count test passed, Android UI/device acceptance pending.
+82. [x] Encrypted round-trip, wrong-passphrase, tamper and restore conflict-count JVM tests passed in C2 CI 52043065638.
+83. [/] Explicit Vault exclusion policy shown in Settings and restore preview; source compiled in C2 CI, device/backup acceptance test pending.
 
 ## 11. Voice memo
 84. [/] Recorder interface and Android MediaRecorder adapter.
@@ -127,12 +127,12 @@ Never remove items. Add new items and use [~] only with an explanation.
 96. [x] Search sanitizer unit tests (quotes, operators, punctuation, blank input, unicode).
 97. [/] FTS4 indexing/query tests and Vault exclusion test.
 98. [x] Repository coroutine/dispatcher tests.
-99. [/] NotesViewModel instrumentation test added with in-memory Room; C2 CI compilation pending, execution device-only.
+99. [/] NotesViewModel instrumentation test added with in-memory Room; source compilation passed in CI 52043065638, execution device-only.
 100. [/] Vault crypto/key adapter tests.
 101. [/] Task and note persistence tests.
 102. [/] Backup/export/restore tests.
 103. [/] Voice memo coordinator tests.
-104. [/] Five-tab Compose navigation smoke test added; C2 CI compilation pending, execution device-only.
+104. [/] Five-tab Compose navigation smoke test added; source compilation passed in CI 52043065638, execution device-only.
 105. [ ] Light/Paper/AMOLED screenshot regression tests.
 106. [x] Full verification: :app:compileDebugKotlin and :app:testDebugUnitTest.
 107. [ ] Instrumentation suite on emulator/device.
@@ -274,12 +274,14 @@ Sections 2–13 (items 8–108) were audited against the source. The Phase 0 bac
 
 
 ## v2.0 Batch C2 — source implementation (2026-12-27)
-- [/] Remove redundant migration-test non-null assertion; C2 CI must confirm warning-free Kotlin compilation.
-- [/] Add passphrase encrypted backup with PBKDF2-HMAC-SHA256 (210,000 iterations) and AES-256-GCM; encrypted test methods moved inside fixture after run 52042708717 exposed their scope error; rerun CI pending.
+- [x] Remove redundant migration-test non-null assertion; C2 CI 52043065638 passed with no compiler/lint warning lines.
+- [x] Add passphrase encrypted backup with PBKDF2-HMAC-SHA256 (210,000 iterations) and AES-256-GCM; encrypted round-trip, wrong-passphrase and tamper JVM tests passed in CI 52043065638.
 - [/] Wire encrypted SAF export/import and clear transient plaintext buffers; Vault notes/ciphertext remain excluded from all backups.
 - [/] Add stable-ID conflict preview and explicit confirmation before transactional Room merge.
-- [/] Add ProjectRepository fake-DAO JVM tests and ProjectDao in-memory Room instrumentation test.
+- [x] ProjectRepository fake-DAO JVM tests passed; ProjectDao in-memory Room instrumentation test source compiled in CI 52043065638 (device execution pending).
 - [/] Add bounded EditorTextHistory and EditorFormatting helpers with JVM Undo/Redo/formatting tests.
-- [/] Add in-memory Room NotesViewModel instrumentation test and five-tab Compose navigation smoke test.
-- [ ] Re-run C2 CI after correction: debug build, lint, JVM tests, androidTest source compilation, release assembly and Room schema artifact. First C2 run 52042708717 failed at encrypted BackupCodecTest fixture scope; androidTest sources compiled and Room schema artifact uploaded.
+- [/] In-memory Room NotesViewModel instrumentation test and five-tab Compose navigation smoke test compiled in CI 52043065638; execution device-only.
+- [x] Final C2 CI run 52043065638 passed: Debug build, lint, JVM tests, androidTest source compilation, Release assembly and Room schema artifact upload. Initial run 52042708717 failure was corrected in commit 6f71d960.
 - [ ] Execute instrumentation/device checks: ProjectDao, NotesViewModel, five-tab navigation, SAF import/export, wrong-passphrase UI, restore preview/merge, migration and visual/accessibility regression.
+
+- [x] Correct AndroidViewModelFactory compatibility and replace deprecated Compose junit4 rule; C2 CI run 52043065638 compiled all added test sources without compiler/lint warnings.
