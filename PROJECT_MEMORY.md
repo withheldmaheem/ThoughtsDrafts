@@ -146,3 +146,12 @@ Root cause: icon symbol unavailable through the declared Material icons artifact
 - Artifact name is `thoughtsdrafts-debug-apk-${{ github.run_id }}`, source is `app/build/outputs/apk/debug/*.apk`, missing APKs fail the step, retention is 30 days.
 - Dependency fix commit `cab0f013e46c44cbf51e1357f9d4532eee8ced54` passed Android CI run `52029159613` (build, lint, JVM tests, androidTest source compilation and Room schema artifact upload). Instrumentation tests were compiled, not run on a device/emulator.
 - Workflow change is on the feature branch and must pass its own CI before PR merge. Main-only APK is produced only by a successful push run on `main` after merge.
+
+
+## Phase 0 blocker correction (2026-12-27)
+- Main baseline: `74b05becccbea9ad93508688978d42ad766c7f29`.
+- Created blocker branch `fix/v1.0-backup-import-limit` from main before further v2 work.
+- Source audit found `BackupService.import()` still used unbounded `InputStream.readBytes()`, even though ZIP decompression was separately capped. The import stream now has a hard 24 MiB cap for every format, enforced while reading in fixed-size chunks before decoding.
+- Added a JVM test using oversized non-ZIP JSON input to verify the cap is enforced before the decoder.
+- Updated the main-only Debug APK condition to the requested exact `if: github.ref == 'refs/heads/main'`; the artifact remains unavailable on feature refs and PR merge refs.
+- Current Phase 0 commit and CI verification are pending; do not mark this gate complete until the branch's CI run is green.

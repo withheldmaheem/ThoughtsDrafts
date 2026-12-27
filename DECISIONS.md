@@ -161,3 +161,11 @@ Format: Date | Branch Name | Base | Purpose | Status | Key Files Touched
 - Debug APK artifacts are published only from a push event whose ref is exactly `refs/heads/main`; pull requests, feature branches and manual workflow dispatch are intentionally excluded.
 - Upload is a required step on main (`if-no-files-found: error`) and retains the run-specific APK artifact for 30 days. The artifact is not a signed release and does not imply Play Store readiness.
 - Merge is gated on the feature-branch workflow change passing CI. Download readiness is confirmed only after the post-merge main run completes and the APK artifact is listed.
+
+
+## Bounded backup import decision (2026-12-27)
+- Apply the 24 MiB maximum to the complete SAF input stream for JSON, Markdown and ZIP alike, not only to ZIP entries after archive parsing.
+- Read in fixed-size chunks and reject as soon as the next chunk would exceed the cap. Do not call `readBytes()` or allocate an unbounded input buffer.
+- Throw `BackupValidationException` before calling `BackupCodec.decode()`; close the SAF stream through `use` on both success and failure.
+- The JVM regression test uses an oversized non-ZIP JSON stream so the input boundary itself is tested independently of ZIP decompression limits.
+- Main-only Debug APK artifact guard is exactly `if: github.ref == 'refs/heads/main'`, as required. No secrets or signing material are added.
