@@ -3,6 +3,7 @@ package com.marufallammahim.thoughtsdrafts.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -35,6 +37,9 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -165,7 +170,7 @@ fun ThoughtsDraftsApp(
     val recentNotes = remember(notes) { notes.sortedByDescending { it.updatedAt }.take(8) }
     val storageRefreshKey = remember(notes, voiceMemos) { 31 * notes.hashCode() + voiceMemos.hashCode() }
     Surface(color = colors.canvas, modifier = Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().then(if (colors.isAmoled) Modifier else Modifier.dotGridBackground(color = colors.mutedInk.copy(alpha = 0.055f), spacing = 12.dp, radius = 0.5.dp))) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().then(if (colors.isAmoled) Modifier else Modifier.dotGridBackground(color = colors.mutedInk.copy(alpha = 0.14f), spacing = 14.dp, radius = 0.85.dp))) {
             Column(Modifier.weight(1f).padding(horizontal = 14.dp).imePadding()) {
                 BrandHeader()
                 Spacer(Modifier.height(8.dp))
@@ -311,7 +316,7 @@ private fun HomeContent(notes: List<NoteEntity>, cardTilt: Boolean, denseGrid: B
         return
     }
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = if (denseGrid) 100.dp else 124.dp),
+        columns = GridCells.Fixed(if (denseGrid) 4 else 3),
         modifier = Modifier.fillMaxSize(),
         horizontalArrangement = Arrangement.spacedBy(9.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp)
@@ -327,18 +332,18 @@ private fun HomeContent(notes: List<NoteEntity>, cardTilt: Boolean, denseGrid: B
                     .paperPress(hapticsEnabled = hapticsEnabled, onClick = { if (archived) onUnarchive(note) else onOpen(note) })
                     .semantics(mergeDescendants = true) { contentDescription = if (archived) "Unarchive note ${note.title}" else "Open note ${note.title}" }
                     .padding(start = 10.dp, top = if (note.pinned) 18.dp else 10.dp, end = 10.dp, bottom = 10.dp)
-                    .height(112.dp),
+                    .height(124.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Column {
-                    Text(note.title, fontWeight = FontWeight.Bold, color = colors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(note.title, style = ThoughtsDraftsType.CardTitle, color = colors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(4.dp))
-                    Text(note.body, color = colors.mutedInk, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    Text(note.body, style = ThoughtsDraftsType.Body, color = colors.ink.copy(alpha = .88f), maxLines = 3, overflow = TextOverflow.Ellipsis)
                     if (note.tags.isNotBlank()) Text(note.tags, color = colors.mutedInk, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(note.category, color = categoryAccent(note.category, colors), style = MaterialTheme.typography.labelSmall)
+                    Text(note.category, color = colors.ink, style = MaterialTheme.typography.labelSmall, modifier = Modifier.background(notePillColor(note.category), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp))
                     if (note.pinned) {
                         Spacer(Modifier.width(5.dp))
                         Text("Pinned", color = colors.coral, style = MaterialTheme.typography.labelSmall)
@@ -665,4 +670,62 @@ private fun BottomNavigation(selected: Destination, onSelect: (Destination) -> U
             )
         }
     }
+}@Composable
+private fun BottomNavigation(selected: Destination, onSelect: (Destination) -> Unit) {
+    val colors = LocalThoughtsDraftsColors.current
+    Box(Modifier.fillMaxWidth().height(66.dp).background(if (colors.isAmoled) colors.canvas else Color(0xFFEEEDE7)).navigationBarsPadding()) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(18.dp)) {
+            val center = size.width / 2f
+            val path = androidx.compose.ui.graphics.Path().apply {
+                moveTo(0f, 0f); lineTo(center - 42.dp.toPx(), 0f)
+                quadraticTo(center - 30.dp.toPx(), 0f, center - 27.dp.toPx(), 10.dp.toPx())
+                quadraticTo(center, 42.dp.toPx(), center + 27.dp.toPx(), 10.dp.toPx())
+                quadraticTo(center + 30.dp.toPx(), 0f, center + 42.dp.toPx(), 0f)
+                lineTo(size.width, 0f); lineTo(size.width, size.height); lineTo(0f, size.height); close()
+            }
+            drawPath(path, if (colors.isAmoled) colors.canvas else Color(0xFFEEEDE7))
+            if (!colors.isAmoled) drawLine(Color(0xFFD0CEC5), androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(center - 42.dp.toPx(), 0f), 1.dp.toPx())
+        }
+        Row(Modifier.fillMaxSize().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            val destinations = listOf(Destination.HOME, Destination.TODO, Destination.CREATE, Destination.PROJECT, Destination.SETTINGS)
+            destinations.forEach { destination ->
+                val active = selected == destination
+                if (destination == Destination.CREATE) {
+                    Column(Modifier.weight(1f).fillMaxSize().clickable { onSelect(destination) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.size(52.dp).offset(y = (-17).dp).background(colors.coral, CircleShape).softExtruded(cornerRadius = 26.dp), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.Add, contentDescription = "Create", tint = Color(0xFF5E281E), modifier = Modifier.size(26.dp))
+                        }
+                        Text("Create", Modifier.offset(y = (-13).dp), fontSize = 11.sp, color = colors.ink)
+                    }
+                } else {
+                    Column(Modifier.weight(1f).fillMaxSize().clickable { onSelect(destination) }.padding(top = 7.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Box(Modifier.width(32.dp).height(2.5.dp).background(if (active) colors.ink else Color.Transparent, RoundedCornerShape(50)))
+                        val icon = when(destination) {
+                            Destination.HOME -> Icons.Filled.Home
+                            Destination.TODO -> Icons.Filled.CheckBox
+                            Destination.PROJECT -> Icons.Filled.Folder
+                            Destination.SETTINGS -> Icons.Filled.Settings
+                            Destination.CREATE -> Icons.Filled.Home
+                        }
+                        Icon(icon, contentDescription = destination.label, tint = if (destination == Destination.SETTINGS && active) colors.teal else colors.ink, modifier = Modifier.size(24.dp))
+                        Text(destination.label, fontSize = 11.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal, color = colors.ink)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun notePaperColor(category: String, colors: ThoughtsDraftsColors): Color = when {
+    colors.isAmoled -> colors.paper
+    listOf("idea", "reading", "book").any { category.contains(it, true) } -> colors.mustard
+    listOf("work", "to-do", "todo", "pitch").any { category.contains(it, true) } -> colors.coral
+    listOf("code", "story", "meeting").any { category.contains(it, true) } -> colors.teal
+    else -> colors.paper
+}
+private fun notePillColor(category: String): Color = when {
+    category.contains("idea", true) || category.contains("reading", true) -> Color(0xFFDEC06B)
+    category.contains("work", true) || category.contains("todo", true) -> Color(0xFFF3B3A5)
+    category.contains("code", true) -> Color(0xFF9FC4C6)
+    else -> Color(0xFFEAE2CC)
 }
