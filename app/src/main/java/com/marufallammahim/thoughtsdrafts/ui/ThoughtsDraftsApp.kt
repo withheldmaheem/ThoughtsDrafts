@@ -82,6 +82,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import com.marufallammahim.thoughtsdrafts.BuildConfig
 import java.io.File
@@ -171,26 +172,36 @@ fun ThoughtsDraftsApp(
     val storageRefreshKey = remember(notes, voiceMemos) { 31 * notes.hashCode() + voiceMemos.hashCode() }
     Surface(color = colors.canvas, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding().then(if (colors.isAmoled) Modifier else Modifier.dotGridBackground(color = colors.mutedInk.copy(alpha = 0.14f), spacing = 14.dp, radius = 0.85.dp))) {
-            Column(Modifier.weight(1f).padding(horizontal = 14.dp).imePadding()) {
-                BrandHeader()
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it; if (destination != Destination.HOME) { destination = Destination.HOME; filter = "All" } },
-                    modifier = Modifier.fillMaxWidth().height(56.dp).softRecessed(),
-                    singleLine = true,
-                    placeholder = { Text("Search notes...", color = colors.mutedInk) },
-                    trailingIcon = {
-                        if (query.isNotEmpty()) IconButton(onClick = { query = "" }, modifier = Modifier.size(48.dp)) {
-                            Icon(Icons.Default.Close, contentDescription = "Clear search")
+            Column(Modifier.weight(1f).padding(horizontal = 16.dp).imePadding()) {
+                BrandHeader(destination, editorDirty)
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth().height(48.dp)
+                    .background(if (colors.isAmoled) colors.surface else Color(0xFFE8E7E2), RoundedCornerShape(12.dp))
+                    .softRecessed(cornerRadius = 12.dp).padding(start = 12.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.Search, contentDescription = "Search", tint = colors.mutedInk, modifier = Modifier.size(20.dp))
+                    BasicTextField(value = query,
+                        onValueChange = { query = it; if (destination != Destination.HOME) { destination = Destination.HOME; filter = "All" } },
+                        modifier = Modifier.weight(1f).padding(horizontal = 10.dp), singleLine = true,
+                        textStyle = ThoughtsDraftsType.Body.copy(fontSize = 15.sp, color = colors.ink),
+                        decorationBox = { inner -> Box { if (query.isEmpty()) Text("Search notes...", color = colors.mutedInk, fontSize = 15.sp); inner() } })
+                    androidx.compose.animation.AnimatedVisibility(visible = query.isNotEmpty(), enter = fadeIn(tween(120)), exit = fadeOut(tween(120))) {
+                        IconButton(onClick = { query = "" }, modifier = Modifier.size(40.dp)) {
+                            Icon(Icons.Rounded.Close, contentDescription = "Clear search", modifier = Modifier.size(18.dp))
                         }
-                    },
-                    shape = RoundedCornerShape(12.dp)
-                )
-                Spacer(Modifier.height(7.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(filters) { item ->
-                        FilterChip(selected = filter == item, onClick = { filter = item }, modifier = Modifier.calmSelectionPop(filter == item), label = { Text(item, maxLines = 1, color = categoryAccent(item, colors)) })
+                        val selected = filter == item
+                        Box(Modifier.height(34.dp)
+                            .background(if (selected) Color(0xFFEFE6D4) else Color(0xFFF3F2ED), RoundedCornerShape(50))
+                            .border(1.dp, if (selected) Color(0xFFCFC5B2) else Color(0xFFD8D6CE), RoundedCornerShape(50))
+                            .calmSelectionPop(selected).clickable { filter = item }.padding(horizontal = 14.dp),
+                            contentAlignment = Alignment.Center) {
+                            Text(item, style = ThoughtsDraftsType.Chip, color = colors.ink, maxLines = 1)
+                        }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -296,14 +307,22 @@ fun ThoughtsDraftsApp(
 }
 
 @Composable
-private fun BrandHeader() {
+private fun BrandHeader(destination: Destination, dirty: Boolean) {
     val colors = LocalThoughtsDraftsColors.current
-    Box(
-        Modifier.fillMaxWidth().padding(top = 22.dp).height(58.dp)
-            .tornPaperHeader(paper = colors.paper, ink = colors.ink),
-        contentAlignment = Alignment.Center
-    ) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 4.dp).height(62.dp)
+        .tornPaperHeader(paper = if (colors.isAmoled) colors.surface else Color(0xFFFAF9F5), ink = colors.ink),
+        contentAlignment = Alignment.Center) {
         Text("ThoughtsDrafts", style = ThoughtsDraftsType.Brand, color = colors.ink)
+        if (destination == Destination.TODO && !colors.isAmoled) {
+            Box(Modifier.align(Alignment.TopCenter).padding(top = 1.dp).width(48.dp).height(14.dp).rotate(-2f).background(Color(0x9EE9DFC4)))
+        }
+        if (destination == Destination.CREATE) {
+            if (!colors.isAmoled) Box(Modifier.align(Alignment.TopEnd).padding(top = 1.dp, end = 26.dp).width(44.dp).height(14.dp).rotate(28f).background(Color(0x9EE9DFC4)))
+            Row(Modifier.align(Alignment.BottomCenter), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Box(Modifier.size(6.dp).background(if (dirty) colors.coral else Color(0xFF2D9D62), CircleShape))
+                Text(if (dirty) "Unsaved" else "Saved", fontSize = 12.sp, color = colors.mutedInk)
+            }
+        }
     }
 }
 
