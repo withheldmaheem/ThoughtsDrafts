@@ -15,6 +15,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.marufallammahim.thoughtsdrafts.data.NoteEntity
@@ -143,7 +145,8 @@ fun BatchBEditorContent(note: NoteEntity?, category: String, attachments: List<V
     val colors = LocalThoughtsDraftsColors.current
     var title by rememberSaveable(note?.id) { mutableStateOf(note?.title.orEmpty()) }
     var tags by rememberSaveable(note?.id) { mutableStateOf(note?.tags.orEmpty()) }
-    var body by rememberSaveable(note?.id) { mutableStateOf(note?.body.orEmpty()) }
+    var bodyValue by remember(note?.id) { mutableStateOf(TextFieldValue(note?.body.orEmpty(), TextRange(note?.body.orEmpty().length))) }
+    val body = bodyValue.text
     var draftId by rememberSaveable(note?.id) { mutableStateOf(note?.id ?: UUID.randomUUID().toString()) }
     var pinned by rememberSaveable(note?.id) { mutableStateOf(note?.pinned ?: false) }
     var archived by rememberSaveable(note?.id) { mutableStateOf(note?.archived ?: false) }
@@ -154,13 +157,13 @@ fun BatchBEditorContent(note: NoteEntity?, category: String, attachments: List<V
     var historyIndex by remember(note?.id) { mutableIntStateOf(0) }
     val history = EditorTextHistory(historyEntries, historyIndex)
     val dirty = title != note?.title.orEmpty() || tags != note?.tags.orEmpty() || body != note?.body.orEmpty() || pinned != (note?.pinned ?: false) || archived != (note?.archived ?: false)
-    fun updateBody(value: String) {
-        body = value
-        val next = history.push(value)
+    fun updateBody(value: TextFieldValue) {
+        bodyValue = value
+        val next = history.push(value.text)
         historyEntries = next.entries
         historyIndex = next.index
     }
-    fun format(mark: String) { updateBody(EditorFormatting.apply(body, mark)) }
+    fun format(mark: String) { updateBody(EditorFormatting.apply(bodyValue, mark)) }
     LaunchedEffect(dirty) { onDirty(dirty) }
     BackHandler(dirty) { confirmDiscard = true }
     LaunchedEffect(title, tags, body, pinned, archived, category, note?.id) {
@@ -184,8 +187,8 @@ fun BatchBEditorContent(note: NoteEntity?, category: String, attachments: List<V
         OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text("Title") }, singleLine = true)
         OutlinedTextField(tags, { tags = it }, Modifier.fillMaxWidth(), label = { Text("Tags (comma separated)") }, singleLine = true)
         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            TextButton(enabled = history.canUndo, onClick = { val previous = history.undo(); historyEntries = previous.entries; historyIndex = previous.index; body = previous.current }) { Text("Undo") }
-            TextButton(enabled = history.canRedo, onClick = { val next = history.redo(); historyEntries = next.entries; historyIndex = next.index; body = next.current }) { Text("Redo") }
+            TextButton(enabled = history.canUndo, onClick = { val previous = history.undo(); historyEntries = previous.entries; historyIndex = previous.index; bodyValue = TextFieldValue(previous.current, TextRange(previous.current.length)) }) { Text("Undo") }
+            TextButton(enabled = history.canRedo, onClick = { val next = history.redo(); historyEntries = next.entries; historyIndex = next.index; bodyValue = TextFieldValue(next.current, TextRange(next.current.length)) }) { Text("Redo") }
             TextButton(onClick = { format("**") }) { Text("Bold") }
             TextButton(onClick = { format("_") }) { Text("Italic") }
         }
@@ -195,7 +198,7 @@ fun BatchBEditorContent(note: NoteEntity?, category: String, attachments: List<V
             TextButton(onClick = { format("- [ ] ") }) { Text("Checklist") }
             TextButton(onClick = { format("CODE") }) { Text("Code") }
         }
-        OutlinedTextField(body, ::updateBody, Modifier.fillMaxWidth().heightIn(min = 160.dp), minLines = 5, maxLines = Int.MAX_VALUE, label = { Text("Write your thought…") })
+        OutlinedTextField(value = bodyValue, onValueChange = ::updateBody, modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp), minLines = 5, maxLines = Int.MAX_VALUE, label = { Text("Write your thought…") })
         VoiceMemoPanel(onSaved = { path ->
             val now = System.currentTimeMillis()
             val ownerId = note?.id ?: draftId
