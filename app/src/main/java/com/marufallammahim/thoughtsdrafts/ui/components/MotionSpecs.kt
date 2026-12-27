@@ -17,12 +17,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 
-/**
- * Shared motion timings for the paper-cutout interaction language.
- * Compose animations automatically honor the system animator duration scale.
- */
+/** Compose's animator-duration-scale integration is inherited by these specs. */
 object MotionSpecs {
-    const val PressMillis = 100
+    const val PressMillis = 110
     const val ChipMillis = 150
     const val SearchMillis = 120
     const val WaveformMillis = 90
@@ -32,40 +29,26 @@ object MotionSpecs {
     const val SecurityHideMillis = 0
     const val PressScale = 0.97f
     const val SelectedScale = 1.03f
-    const val NavigationScale = 1.08f
+    const val NavigationScale = 1.06f
 }
-
-/** A quiet physical press with a short haptic tick, gated by the persisted preference. */
 @Composable
-fun Modifier.paperPress(
-    hapticsEnabled: Boolean = true,
-    onClick: () -> Unit
-): Modifier {
+fun Modifier.paperPress(hapticsEnabled: Boolean = true, onClick: () -> Unit): Modifier {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) MotionSpecs.PressScale else 1f,
+    val scale by animateFloatAsState(if (pressed) MotionSpecs.PressScale else 1f,
         animationSpec = if (pressed) tween(MotionSpecs.PressMillis) else spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
-        label = "paper-press-scale"
-    )
+            dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "paper-press")
     val haptics = LocalHapticFeedback.current
     LaunchedEffect(pressed, hapticsEnabled) {
-        if (pressed && hapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        if (pressed && hapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
     }
-    return this.graphicsLayer { scaleX = scale; scaleY = scale }
-        .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+    return graphicsLayer { scaleX = scale; scaleY = scale }.clickable(
+        interactionSource = interaction, indication = null, onClick = onClick)
 }
-
-/** A restrained 1.03x pop for selected filter/priority chips. */
 @Composable
 fun Modifier.calmSelectionPop(selected: Boolean): Modifier {
-    val scale by animateFloatAsState(
-        targetValue = if (selected) MotionSpecs.SelectedScale else 1f,
-        animationSpec = tween(MotionSpecs.ChipMillis),
-        label = "paper-selection-pop"
-    )
+    val scale by animateFloatAsState(if (selected) MotionSpecs.SelectedScale else 1f,
+        animationSpec = tween(MotionSpecs.ChipMillis), label = "chip-pop")
     return graphicsLayer { scaleX = scale; scaleY = scale }
 }

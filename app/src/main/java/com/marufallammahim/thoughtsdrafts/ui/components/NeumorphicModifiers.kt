@@ -1,6 +1,16 @@
 package com.marufallammahim.thoughtsdrafts.ui.components
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
@@ -8,142 +18,197 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Density
 import com.marufallammahim.thoughtsdrafts.ui.theme.LocalThoughtsDraftsColors
 import com.marufallammahim.thoughtsdrafts.ui.theme.PaperPalette
 
+/** Manila folder silhouette with a raised tab and subtly layered flap. */
+object FolderTabShape : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val tab = with(density) { 8.dp.toPx() }
+        val radius = with(density) { 8.dp.toPx() }
+        val path = Path().apply {
+            moveTo(0f, tab + radius)
+            quadraticTo(0f, tab, radius, tab)
+            lineTo(size.width * .38f, tab)
+            quadraticTo(size.width * .42f, tab, size.width * .45f, tab * .45f)
+            quadraticTo(size.width * .48f, 0f, size.width * .53f, 0f)
+            lineTo(size.width * .78f, 0f)
+            quadraticTo(size.width * .82f, 0f, size.width * .82f, tab)
+            lineTo(size.width - radius, tab)
+            quadraticTo(size.width, tab, size.width, tab + radius)
+            lineTo(size.width, size.height - radius)
+            quadraticTo(size.width, size.height, size.width - radius, size.height)
+            lineTo(radius, size.height)
+            quadraticTo(0f, size.height, 0f, size.height - radius)
+            close()
+        }
+        return Outline.Generic(path)
+    }
+}
+
 @Composable
-fun Modifier.softExtruded(
-    enabled: Boolean = true,
-    cornerRadius: Dp = 8.dp
-): Modifier {
+fun Modifier.softExtruded(enabled: Boolean = true, cornerRadius: Dp = 3.dp): Modifier {
     val colors = LocalThoughtsDraftsColors.current
     if (!enabled) return this
     return drawWithCache {
         val radius = CornerRadius(cornerRadius.toPx())
-        val offset = 2.dp.toPx()
-        val rectSize = Size(size.width, size.height)
+        val dx = 2.dp.toPx()
+        val dy = 3.dp.toPx()
         onDrawBehind {
-            if (colors.isAmoled) drawRoundRect(color = colors.border, cornerRadius = radius, style = Stroke(width = 1.dp.toPx()))
-            else {
-                drawRoundRect(color = colors.shadowDark.copy(alpha = 0.12f), topLeft = Offset(offset * 1.5f, offset * 1.5f), size = rectSize, cornerRadius = radius)
-                drawRoundRect(color = colors.shadowDark.copy(alpha = 0.10f), topLeft = Offset(offset, offset), size = rectSize, cornerRadius = radius)
-                drawRoundRect(color = colors.shadowLight.copy(alpha = 0.55f), topLeft = Offset(-offset, -offset), size = rectSize, cornerRadius = radius)
+            if (colors.isAmoled) {
+                drawRoundRect(colors.border, cornerRadius = radius, style = Stroke(1.dp.toPx()))
+            } else {
+                drawRoundRect(colors.shadowDark.copy(alpha = if (colors.canvas == PaperPalette.LightCanvas) .22f else .38f),
+                    topLeft = Offset(dx, dy), size = Size(size.width, size.height), cornerRadius = radius)
+                drawRoundRect(colors.shadowLight.copy(alpha = if (colors.canvas == PaperPalette.LightCanvas) .38f else .65f),
+                    topLeft = Offset(-1.5.dp.toPx(), -1.5.dp.toPx()),
+                    size = Size(size.width, size.height), cornerRadius = radius)
             }
         }
     }
 }
 
 @Composable
-fun Modifier.softRecessed(
-    enabled: Boolean = true,
-    cornerRadius: Dp = 10.dp
-): Modifier {
+fun Modifier.softRecessed(enabled: Boolean = true, cornerRadius: Dp = 12.dp): Modifier {
     val colors = LocalThoughtsDraftsColors.current
     if (!enabled) return this
     return drawWithCache {
         val radius = CornerRadius(cornerRadius.toPx())
-        val inset = 1.dp.toPx()
-        val fullSize = Size(size.width, size.height)
-        val insetSize = Size((size.width - inset * 2).coerceAtLeast(0f), (size.height - inset * 2).coerceAtLeast(0f))
         onDrawBehind {
-            if (colors.isAmoled) drawRoundRect(color = colors.border, cornerRadius = radius, style = Stroke(width = 1.dp.toPx()))
+            if (colors.isAmoled) drawRoundRect(colors.border, cornerRadius = radius, style = Stroke(1.dp.toPx()))
             else {
-                drawRoundRect(color = colors.shadowDark.copy(alpha = 0.22f), topLeft = Offset(inset, inset), size = insetSize, cornerRadius = radius)
-                drawRoundRect(color = colors.shadowLight.copy(alpha = 0.48f), topLeft = Offset(-inset, -inset), size = fullSize, cornerRadius = radius)
+                drawRoundRect(Color(0xFFB8B7B0).copy(alpha = .45f), topLeft = Offset(1.dp.toPx(), 1.dp.toPx()),
+                    size = Size(size.width - 2.dp.toPx(), size.height - 2.dp.toPx()), cornerRadius = radius)
+                drawRoundRect(Color.White.copy(alpha = .78f), topLeft = Offset.Zero,
+                    size = Size(size.width, size.height), cornerRadius = radius, style = Stroke(1.dp.toPx()))
             }
         }
     }
 }
 
-fun Modifier.tornPaperHeader(
-    paper: Color = Color(0xFFFFFEF8),
-    ink: Color = PaperPalette.Ink
-): Modifier = drawWithCache {
-    val headerPath = Path().apply {
-        moveTo(0f, size.height * 0.08f)
-        lineTo(size.width * 0.12f, 0f)
-        lineTo(size.width * 0.29f, size.height * 0.035f)
-        lineTo(size.width * 0.48f, 0f)
-        lineTo(size.width * 0.68f, size.height * 0.045f)
-        lineTo(size.width * 0.87f, 0f)
-        lineTo(size.width, size.height * 0.08f)
-        lineTo(size.width * 0.985f, size.height * 0.88f)
-        lineTo(size.width * 0.78f, size.height)
-        lineTo(size.width * 0.56f, size.height * 0.96f)
-        lineTo(size.width * 0.34f, size.height)
-        lineTo(size.width * 0.13f, size.height * 0.95f)
-        lineTo(size.width * 0.02f, size.height)
-        close()
-    }
-    onDrawBehind {
-        drawPath(headerPath, paper)
-        drawPath(
-            headerPath,
-            color = ink.copy(alpha = 0.08f),
-            style = Stroke(width = 1.dp.toPx())
-        )
+@Composable
+fun Modifier.tornPaperHeader(paper: Color = Color(0xFFFAF9F5), ink: Color = PaperPalette.Ink): Modifier {
+    val colors = LocalThoughtsDraftsColors.current
+    return drawWithCache {
+        val path = Path().apply {
+            moveTo(0f, size.height * .08f)
+            var x = 0f
+            while (x < size.width) {
+                x += size.width / 24f
+                lineTo(x, (if ((x / (size.width / 24f)).toInt() % 2 == 0) .02f else .065f) * size.height)
+            }
+            lineTo(size.width, size.height * .12f)
+            var y = size.height * .12f
+            while (y < size.height) {
+                y += size.height / 18f
+                lineTo(size.width - (if ((y / (size.height / 18f)).toInt() % 2 == 0) 0f else size.width * .018f), y)
+            }
+            var bx = size.width
+            while (bx > 0f) {
+                bx -= size.width / 24f
+                lineTo(bx, size.height * (if ((bx / (size.width / 24f)).toInt() % 2 == 0) .94f else .985f))
+            }
+            lineTo(0f, size.height * .9f)
+            close()
+        }
+        onDrawBehind {
+            if (!colors.isAmoled) translate(top = 3.dp.toPx()) { drawPath(path, Color.Black.copy(alpha = .12f)) }
+            drawPath(path, paper)
+            drawPath(path, ink.copy(alpha = .08f), style = Stroke(1.dp.toPx()))
+        }
     }
 }
+
+enum class TapeAnchor { TopStart, TopCenter, TopEnd, BottomEnd }
 
 fun Modifier.maskingTape(
     color: Color = PaperPalette.Tape,
     angleDegrees: Float = -7f,
-    widthFraction: Float = 0.25f
+    widthFraction: Float = .25f,
+    anchor: TapeAnchor = TapeAnchor.TopCenter
 ): Modifier = drawWithCache {
-    val tapeWidth = size.width * widthFraction.coerceIn(0.08f, 0.8f)
+    val tapeWidth = size.width * widthFraction.coerceIn(.08f, .8f)
     val tapeHeight = 13.dp.toPx()
+    val tape = Path().apply {
+        moveTo(0f, tapeHeight * .08f)
+        var x = 0f
+        while (x < tapeWidth) {
+            x += 3.dp.toPx()
+            lineTo(x, if ((x / (3.dp.toPx())).toInt() % 2 == 0) 0f else tapeHeight * .08f)
+        }
+        lineTo(tapeWidth, tapeHeight * .92f)
+        var bx = tapeWidth
+        while (bx > 0f) {
+            bx -= 3.dp.toPx()
+            lineTo(bx, if ((bx / (3.dp.toPx())).toInt() % 2 == 0) tapeHeight else tapeHeight * .92f)
+        }
+        close()
+    }
+    val left = when (anchor) {
+        TapeAnchor.TopStart -> -tapeWidth * .18f
+        TapeAnchor.TopCenter -> (size.width - tapeWidth) / 2f
+        TapeAnchor.TopEnd, TapeAnchor.BottomEnd -> size.width - tapeWidth * .82f
+    }
+    val top = when (anchor) {
+        TapeAnchor.TopStart, TapeAnchor.TopEnd -> -tapeHeight * .25f
+        TapeAnchor.TopCenter -> -tapeHeight * .35f
+        TapeAnchor.BottomEnd -> size.height - tapeHeight * .75f
+    }
+    val pivot = Offset(left + tapeWidth / 2f, top + tapeHeight / 2f)
     onDrawBehind {
-        rotate(angleDegrees, pivot = Offset(size.width / 2f, tapeHeight / 2f)) {
-            drawRect(
-                color = color,
-                topLeft = Offset((size.width - tapeWidth) / 2f, 0f),
-                size = Size(tapeWidth, tapeHeight)
-            )
+        rotate(angleDegrees, pivot = pivot) {
+            translate(left = left, top = top) {
+                drawPath(tape, color)
+                drawPath(tape, Color.White.copy(alpha = .35f), style = Stroke(.5.dp.toPx()))
+            }
         }
     }
 }
 
-fun Modifier.dotGridBackground(
-    color: Color = PaperPalette.MutedInk.copy(alpha = 0.22f),
-    spacing: Dp = 14.dp,
-    radius: Dp = 0.5.dp
-): Modifier = drawWithCache {
+fun Modifier.dotGridBackground(color: Color = Color(0x2462625D), spacing: Dp = 14.dp, radius: Dp = .85.dp): Modifier = drawWithCache {
     val step = spacing.toPx().coerceAtLeast(2.dp.toPx())
-    val dotRadius = radius.toPx()
+    val dot = radius.toPx()
     onDrawBehind {
         var y = step / 2f
-        while (y < size.height) {
-            var x = step / 2f
-            while (x < size.width) {
-                drawCircle(color, dotRadius, Offset(x, y))
-                x += step
-            }
-            y += step
-        }
+        while (y < size.height) { var x = step / 2f; while (x < size.width) { drawCircle(color, dot, Offset(x, y)); x += step }; y += step }
     }
 }
 
-fun Modifier.halftoneOverlay(
-    color: Color = PaperPalette.Ink.copy(alpha = 0.035f),
-    spacing: Dp = 5.dp,
-    radius: Dp = 0.55.dp
-): Modifier = drawWithCache {
-    val step = spacing.toPx().coerceAtLeast(2.dp.toPx())
-    val dotRadius = radius.toPx()
+fun Modifier.halftoneOverlay(color: Color = PaperPalette.Ink.copy(alpha = .08f), spacing: Dp = 5.dp, radius: Dp = .55.dp): Modifier = drawWithCache {
+    val step = spacing.toPx()
+    val dot = radius.toPx()
+    val corner = Path().apply { moveTo(size.width * .58f, size.height); lineTo(size.width, size.height); lineTo(size.width, size.height * .55f); close() }
     onDrawWithContent {
         drawContent()
-        var y = step / 2f
-        while (y < size.height) {
-            var x = step / 2f
-            while (x < size.width) {
-                drawCircle(color, dotRadius, Offset(x, y))
-                x += step
-            }
-            y += step
+        clipPath(corner) {
+            var y = size.height * .58f
+            while (y < size.height) { var x = size.width * .58f; while (x < size.width) { drawCircle(color, dot, Offset(x, y)); x += step }; y += step }
         }
+    }
+}
+
+
+
+@Composable
+fun PaperPillToggle(checked: Boolean, onChecked: (Boolean) -> Unit) {
+    val colors = LocalThoughtsDraftsColors.current
+    val offset by animateDpAsState(if (checked) 22.dp else 3.dp, animationSpec = spring(), label = "paper-pill-toggle")
+    Box(
+        Modifier.size(42.dp, 22.dp)
+            .background(if (checked) colors.teal else Color(0xFFB9B29E), RoundedCornerShape(50))
+            .clickable { onChecked(!checked) },
+        contentAlignment = androidx.compose.ui.Alignment.CenterStart
+    ) {
+        Box(Modifier.padding(start = offset).size(16.dp).background(Color(0xFFFAF9F5), CircleShape))
     }
 }

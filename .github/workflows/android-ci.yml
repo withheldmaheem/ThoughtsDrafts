@@ -8,6 +8,7 @@ on:
       - main
       - feat/production-local-first-compose-app
       - feat/v2-motion-and-checklist-complete
+      - feat/v2-pixel-ui-redesign
       - verify/batch-b-room-v3
       - fix/v1-stability-and-feature-completion
   workflow_dispatch:
