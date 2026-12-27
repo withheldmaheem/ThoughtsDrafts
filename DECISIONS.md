@@ -1,0 +1,163 @@
+# ThoughtsDrafts — Decisions and Branch Log
+
+Last updated: 2026-12-27
+
+## Locked decisions (do not reverse without owner approval)
+1. Project identity: ThoughtsDrafts; codename MindVaultArchive.
+2. Android package and application ID: com.marufallammahim.thoughtsdrafts.
+3. Display name: ThoughtsDrafts.
+4. Shared screen order: torn-paper ThoughtsDrafts strip → recessed Search notes... → horizontal Category chips → compact high-density content → exactly five tabs (Home | To-Do | Create (+) | Project | Settings).
+5. No duplicate search, no header search icon, no extra FAB plus.
+6. Design: Paper Cutout Zine + Neumorphism.
+7. Themes: Light, Paper, AMOLED; AMOLED background #000000 with visible 1.dp borders.
+8. Search: official Room FTS4 via @Fts4(contentEntity = NoteEntity::class); do not implement custom SQLite FTS5.
+9. Sanitize search input.
+10. Vault storage boundary: encrypted Vault notes live in a separate `vault_notes` table/entity; the table stores ciphertext only and is never an FTS4 content or index source. Searchable `NoteEntity` rows are non-Vault only. Migration must preserve existing encrypted payloads byte-for-byte and must not decrypt/re-encrypt them during schema migration.
+11. Inject IO dispatcher; isolate Android-only Keystore, BiometricPrompt, MediaRecorder and ContentResolver/SAF behind interfaces.
+12. No fake data/counts, empty handlers, TODO placeholders, ignored tests, silent catches or fabricated verification.
+13. Do not merge to main or deploy without explicit owner approval.
+
+## Toolchain snapshot (baseline CI verified; current batch pending)
+- JDK 17
+- Android SDK platform: platforms;android-36
+- Android build-tools: 36.0.0
+- Gradle: 9.6.0
+- Version catalog: AGP 9.4.0; Kotlin 2.5.0; KSP 2.3.15; Compose BOM 2026.06.00; Core KTX 1.17.0; Activity Compose 1.13.0; Lifecycle 2.10.0; Navigation Compose 2.9.7; Room 2.8.5; DataStore 1.3.0; Biometric 1.1.0; Coroutines 1.11.0; JUnit 4.13.2; AndroidX JUnit 1.3.0.
+- Baseline compatibility verified by CI run 52018031376: biometric 1.1.0 resolved and existing assembleDebug/testDebugUnitTest passed. Newly added coroutine-test dependency and tests await the next run.
+
+## Git Branch Log
+Format: Date | Branch Name | Base | Purpose | Status | Key Files Touched
+
+| Date | Branch Name | Base | Purpose | Status | Key Files Touched |
+|---|---|---|---|---|---|
+| 2026-12-26 | feat/production-local-first-compose-app | d065efc18019663e72dfe7322f6b450f18137a0a (observed parent of API 36.1 platform adjustment commit) | Build and implement local-first Compose Android app; resolve CI setup/build issues | Active; latest baseline before preflight f3538184726f4c8b24d2765c99540d58b62265dc; preflight 22fa23c3f9e1070bc4bb760a0a85e207934e7677; pure-Kotlin batch committed; corrected batch head pending CI | app/build.gradle.kts, gradle/libs.versions.toml, .github/workflows/android-ci.yml |
+| 2026-12-27 | feat/production-local-first-compose-app | b12c9bfec471b3776ea6ffa0b911fceb4b7c75c7 | Establish four permanent repository memory ledgers and record CI failure/status | Complete; no branch switch or merge | PROJECT_MEMORY.md, TASK_CHECKLIST.md, DECISIONS.md, BUG_FIX_LOG.md |
+| 2026-12-27 | feat/production-local-first-compose-app | 18755f29e86f17071259bed0bfae0be2bf49de26 | Replace unresolved Briefcase icon with Folder; fix first Kotlin compile blocker | Committed; not yet green-build verified | app/src/main/java/com/marufallammahim/thoughtsdrafts/ui/ThoughtsDraftsApp.kt |
+| 2026-12-27 | feat/production-local-first-compose-app | c7f208cf45a8742095d76914b156f36466d79f69 | Remove compileSdkMinor=1 to align with API 36 CI platform | Committed; CI run 52015013723 failed later at AAR metadata | app/build.gradle.kts |
+| 2026-12-27 | feat/production-local-first-compose-app | c7f208cf45a8742095d76914b156f36466d79f69 | Pin Biometric 1.1.0 after CI proved 1.4.0 requires API 36.1 and 1.3.0 cannot be resolved | Committed in f3538184726f4c8b24d2765c99540d58b62265dc; verification pending | gradle/libs.versions.toml |
+
+## Branch guardrails
+- Active branch: feat/production-local-first-compose-app.
+- Do not switch branches unless necessary; log each event immediately.
+- Do not merge into main; no approval has been given.
+- Keep development and CI fixes on this feature branch.
+- Update all four ledgers after branch events and requirement changes.
+
+
+## Vault schema decision record
+- Locked on 2026-12-27: create a dedicated `vault_notes` table/entity containing encrypted ciphertext only. Do not place Vault plaintext in `NoteEntity`; do not attach FTS4 to `vault_notes`; do not include Vault rows in Home, Recent, or search queries.
+- Migration constraint: copy existing encrypted payloads byte-for-byte into `vault_notes`; never decrypt or re-encrypt during migration. Implementation and migration tests remain pending.
+- FTS4 remains the official Room `@Fts4(contentEntity = NoteEntity::class)` index for non-Vault notes only.
+
+
+## Engineering review — Slice 1 (2026-12-27)
+
+### Vault migration: fail closed, preserve legacy data
+- The current v1 schema has `NoteEntity.inVault: Boolean`, but it has no ciphertext column and no dedicated Vault entity/table. The current DAO reads all notes and its search uses LIKE. `VaultCrypto` encrypts a byte array to a Base64 string (12-byte GCM IV prepended to authenticated ciphertext), but there is no evidence in the schema that legacy `inVault = 1` rows contain that format. Therefore the proposed unconditional SQL copy of those rows into a ciphertext-only table would be unsafe: title/body may be plaintext.
+- Chosen migration policy: add a versioned Room `MIGRATION_1_2` and commit the generated v1/v2 schema exports. Migration must be transactional and must refuse to complete if any legacy `inVault = 1` rows exist until an explicit, separately designed recovery/reencryption flow can classify and protect them. A failed migration must leave v1 intact; never copy plaintext into `vault_notes`, silently encrypt/decrypt, drop, or reinterpret legacy content. For a clean v1 database with zero Vault rows, migrate non-Vault notes and create an empty ciphertext-only `vault_notes` table. Add a migration test for both zero-row success and nonzero-row fail-closed/data-preservation. Do not use destructive fallback.
+- Historical preflight note: at the time of the initial review, no Room schema export was committed. The generated v1 schema was subsequently captured from CI artifact room-schemas-52018911267 and committed; the v2 schema is generated by the current CI run.
+
+### FTS tokenizer and query contract
+- Choose Room FTS4 `FtsOptions.TOKENIZER_UNICODE61` for Bengali and other Unicode-script tokenization. The existing database does not yet have FTS4. The `simple` tokenizer is ASCII-oriented and is a weaker default for Bengali text.
+- `unicode61` still treats punctuation such as underscore and hyphen as token boundaries by default; it does not preserve an identifier such as `db_sync_handler.kt` as one token. Normalize punctuation into token boundaries in the sanitizer and use AND-combined quoted terms with optional prefix matching on the final token. Keep a narrowly scoped literal substring fallback only for punctuation-heavy code identifiers if UX tests demonstrate the need; do not run broad LIKE over all note bodies on every query.
+- Sanitizer contract: trim; split on Unicode punctuation/symbol/whitespace boundaries; discard empty tokens; quote each token by constructing FTS-safe quoted terms (never pass raw operators/quotes); combine terms with AND; apply prefix wildcard only to the final token; blank/punctuation-only input returns an empty result without issuing FTS SQL. Test Bengali words, mixed Bengali/Latin, emoji-only, quotes, OR/NOT/NEAR, parentheses, hyphenated identifiers, underscore identifiers, periods, and trailing partial terms.
+
+### Slice boundaries and ergonomics
+- Dispatcher injection is accepted; prefer a small `DispatcherProvider` interface (main/io/default) or a single injected IO dispatcher if only repository IO is required. JVM tests should use kotlinx-coroutines-test and a deterministic test dispatcher.
+- Keep Keystore, BiometricPrompt, MediaRecorder and SAF platform adapters behind interfaces, but do not widen Slice 1 into unrelated adapter implementations unless the current code requires them.
+- Theme/FLAG_SECURE wiring, branding, modifiers, grid/dock ergonomics and frame-rate profiling are later slices. For compact devices prefer adaptive grids only if measured cell sizing still preserves the intended 3-column layout; minimum 44–48dp touch target is a hard accessibility constraint. Do not add hit-slop by shrinking visible content or stacking redundant padding.
+- This initial review was superseded by the Slice 1 implementation record below; the migration and FTS source/tests are now committed and awaiting CI/device verification.
+
+
+## Batch execution protocol (2026-12-27)
+- Prefer one complete, self-audited vertical batch per atomic push, followed by one CI run. Do not trigger CI for each individual source or ledger file.
+- Exception: a schema-capture preflight is required because the Room v1 schema is not committed. The preflight used `app/schemas/*.json`; run 52018031376 passed baseline compile/tests and biometric 1.1.0 resolution but produced no artifact. The current batch changes the upload path to `app/schemas/`.
+- Do not guess the v1 schema. Pure Kotlin sanitizer/dispatcher foundations are now implemented separately; Vault migration and Room FTS4 registration remain gated on the actual v1 schema artifact.
+
+
+## Pure Kotlin foundations batch (2026-12-27)
+- FTS sanitizer: split on Unicode punctuation, symbols and whitespace; quote each term, AND terms, prefix the final term, and return null for empty/punctuation-only input.
+- Repository dispatcher injection: DAO flows use flowOn(dispatchers.io); suspend writes use withContext(dispatchers.io). Default uses Dispatchers.IO; tests inject a deterministic dispatcher.
+- Added kotlinx-coroutines-test at the shared Coroutines version and JVM tests for sanitizer and repository dispatching.
+- No Room entity registration, database version change, Vault migration or FTS4 table is included. Preflight run 52018031376 returned no schema artifact.
+- Current batch commit requires CI verification; no local Gradle execution was available.
+
+
+## Slice 1 database implementation record (2026-12-27)
+- Exact generated v1 Room schema was supplied and inspected from artifact room-schemas-52018911267; the generated JSON is committed at the package-qualified app/schemas path.
+- v2 NoteEntity excludes inVault. NotesFtsEntity is Room FTS4 external-content over only title/body from NoteEntity with unicode61 tokenizer. VaultNoteEntity stores ciphertext plus opaque id/timestamps only and is not related to FTS.
+- MIGRATION_1_2 first counts legacy inVault=1 rows. Nonzero count throws before any DDL/DML. Zero count rebuilds notes without inVault, creates an empty vault_notes table, leaves tasks untouched, installs Room-compatible FTS sync triggers and rebuilds the index.
+- Repository search sanitizes input and queries FTS MATCH; punctuation-only input returns empty flow without SQL. No LIKE fallback.
+- Instrumentation tests cover clean migration, FTS indexing, Vault exclusion and preservation on fail-closed migration. CI compiles instrumentation test sources; running them still requires an emulator/device.
+
+
+
+## Slice 1 final verification and SQL contract
+- CI runs 52020302151 and 52020296588 passed for commit 1efa74e9227297b932df717e249128ea5245a747. Both uploaded Room schema artifacts. The first artifact was downloaded; 2.json identityHash is 76e6b94369c3309deff35d7160f92901.
+- FTS4 canonical createSql and all four contentSyncTriggers in MIGRATION_1_2 were aligned exactly to the generated Room 2.8.5 schema, including tokenizer/content argument order, backticks and trigger SQL.
+- Search contract: exclude archived notes (notes.archived = 0) from FTS results, matching the active Home list. Archive visibility can be added as an explicit search scope if/when an Archive screen is implemented.
+- flatMapLatest is annotated with @OptIn(ExperimentalCoroutinesApi::class) to address the compiler opt-in warning.
+
+## Batch 2 decisions
+- MainActivity observes DataStore preferences as lifecycle-aware state; theme selection drives PaperTheme.LIGHT/PAPER/AMOLED. hidePreviews toggles FLAG_SECURE on the activity window.
+- Do not expose inert settings toggles: biometric lock and haptics controls are omitted until their real platform implementations exist. Persisted preferences fields remain for later integration.
+- Notes/tasks shown in Compose are database-backed. Project/category grouping derives from actual note categories; no invented counts or sample rows.
+- Batch 2 is an atomic branch commit; CI and device-level visual/security verification remain pending.
+
+
+## Batch 3 decisions (2026-12-27)
+- Ordinary backups contain only non-Vault notes and tasks. Vault ciphertext is excluded rather than silently exported; no plaintext is ever included in backup files.
+- JSON backup has an explicit format identifier and schema version. Markdown exports embed a base64-encoded structured metadata payload in a marker so restore is lossless while the remainder stays human-readable. ZIP includes JSON and Markdown members; restore validates the structured JSON member before any database write.
+- Restore merges by stable IDs with Room REPLACE inside a DAO transaction; malformed/unsupported/duplicate records fail validation before persistence.
+- Voice memos are app-private local .m4a files. RECORD_AUDIO permission is requested at recording time; amplitude uses MediaRecorder.maxAmplitude and playback uses MediaPlayer, not generated waveform data.
+- BiometricPrompt is hosted by FragmentActivity. ProcessLifecycleOwner onStop locks the Vault session. VaultRepository requires an unlocked session, encrypts bytes before persistence, and decrypts only after unlock; temporary plaintext byte arrays are zeroed after use.
+- Keep biometric pinned to 1.1.0 for compileSdk 36 compatibility. Batch 3 CI and device validation are pending.
+
+
+## Batch 3 CI correction decision (2026-12-27)
+- Run 52023930779 reached app assembly and Android instrumentation-source compilation successfully, but the JVM test task failed during JUnit initialization of VaultRepositoryTest.
+- The two test functions must return Unit/void. Convert them to block-bodied functions rather than weakening assertions or suppressing the failing test.
+- Do not begin Batch 4 until the correction commit receives a green CI run. Batch 4 remains limited to bounded ZIP decompression, StateFlow.update, Gradle Wrapper, README/release/lint QA and honest device-validation notes.
+
+## Batch 4 decisions (2026-12-27)
+- ZIP restore accepts only thoughtsdrafts.json and thoughtsdrafts.md. It rejects directories, unknown names and duplicate members. Each member is capped at 16 MiB and total decompressed archive data at 24 MiB. Declared sizes are checked before streaming; actual bytes are counted in bounded chunks, including entries with unknown declared size. No ZIP entry is read with unbounded readBytes().
+- VoiceMemoController updates StateFlow through update{} only. The meter mutates state only while recording remains true; stop marks recording false before cancelling the meter to prevent a late sample from reviving recording state.
+- Gradle 9.6.0 is the wrapper version because that is the established CI toolchain. Wrapper distribution URL is the official services.gradle.org binary distribution and distributionSha256Sum is the published Gradle checksum. Official wrapper JAR is sourced from the gradle/gradle v9.6.0 tag; setup-gradle v4+ validates wrapper JAR integrity in CI.
+- CI tasks: :app:assembleDebug, :app:testDebugUnitTest, :app:compileDebugAndroidTestKotlin, :app:lintDebug and :app:assembleRelease. Release assembly is unsigned; signing/store readiness is not claimed.
+- CI compilation of androidTest sources does not execute instrumentation. NotesDatabaseMigrationTest, BiometricPrompt, FLAG_SECURE, SAF, microphone/MediaRecorder/MediaPlayer and screenshot/accessibility checks remain emulator/physical-device acceptance items.
+
+## Batch 4 source-review correction
+- Keep VaultCipher.decrypt's parameter name ciphertext. The Android adapter's local byte slice is named encryptedBytes to avoid a same-scope redeclaration; no crypto behavior changes.
+
+
+## Expanded Batch 4 UI decisions (2026-12-27)
+- Vault list is decrypted only inside an unlock-scoped Flow. When VaultSession.locked changes, flatMapLatest switches to an empty list; decrypted output is checked against the current session again before emission. UI composer text and transient messages reset on lock. The UI offers create, view and delete only while unlocked.
+- Vault note plaintext remains transient UI state; the Room row continues to store ciphertext only. Ordinary backup remains intentionally unaware of Vault rows.
+- Reuse the existing Zine tokens/modifiers rather than introducing a second design system: dot grid only in Light/Paper, tape on pinned cards only outside AMOLED, semantic accent mapping for category/project cards, and mustard/teal/coral waveform bars.
+- `.m4a` memo files are currently local and independent of note entities. A note-to-memo relation requires a deliberate Room schema v3 migration and is deferred; no implicit attachment mapping is added.
+
+
+## UI smoothness pass decisions (2026-12-27)
+- System-bar icon appearance is theme-driven: isAppearanceLightStatusBars and isAppearanceLightNavigationBars are true for Light/Paper (dark icons) and false for AMOLED (light icons).
+- Keep SAF restore format, selected tab, search query and category filter in rememberSaveable state so configuration changes do not reset an in-progress picker flow or navigation context.
+- Use a short 150 ms Crossfade for the five destination content surfaces; do not animate the persistent header/search/chip/bottom-navigation shell.
+- Apply IME padding to the content viewport and vertical scrolling to the editor. Keep editor body height bounded so Save note and VoiceMemoPanel can scroll into view on compact devices; the To-Do input remains at the top.
+- Deletion of ordinary notes and Vault notes is destructive and requires explicit AlertDialog confirmation. Confirmation does not change repository/DAO deletion contracts.
+- Add androidx.compose.animation:animation explicitly for Crossfade. Device validation remains required for rotation/SAF, keyboard insets, theme-specific system bars and dialog UX.
+
+
+## rememberSaveable import correction (2026-12-27)
+- rememberSaveable is provided by androidx.compose.runtime.saveable, not androidx.compose.runtime. Both app entry/UI source imports must use the saveable package.
+- Treat the remaining diagnostics from run 52027736762 as potentially cascading from the unresolved import; only address any diagnostics that persist in the fresh compiler output.
+
+
+## rememberSaveable dependency decision (2026-12-27)
+- Keep both source imports as androidx.compose.runtime.saveable.rememberSaveable; they were already correct at branch head 80bbccb.
+- Declare androidx.compose.runtime:runtime-saveable explicitly through the Compose BOM version catalog alias androidx-compose-runtime-saveable and app dependency libs.androidx.compose.runtime.saveable. Do not add an independent version while the Compose BOM is applied.
+- Treat CI run 52027736762's unresolved symbol as a missing runtime-saveable module; fresh CI must determine whether any other diagnostics remain.
+
+
+## Main-only Debug APK distribution (2026-12-27)
+- Debug APK artifacts are published only from a push event whose ref is exactly `refs/heads/main`; pull requests, feature branches and manual workflow dispatch are intentionally excluded.
+- Upload is a required step on main (`if-no-files-found: error`) and retains the run-specific APK artifact for 30 days. The artifact is not a signed release and does not imply Play Store readiness.
+- Merge is gated on the feature-branch workflow change passing CI. Download readiness is confirmed only after the post-merge main run completes and the APK artifact is listed.
