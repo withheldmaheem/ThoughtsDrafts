@@ -107,6 +107,11 @@ class NotesRepositoryTest {
             notes.removeAll { it.id == id }
         }
         override fun observeTasks(): Flow<List<TaskEntity>> = flowOf(tasks.toList())
+        override suspend fun getTask(id: String): TaskEntity? = tasks.firstOrNull { it.id == id }
+        override suspend fun deleteTask(id: String) {
+            lastWriteDispatcher = coroutineContext[ContinuationInterceptor] as CoroutineDispatcher
+            tasks.removeAll { it.id == id }
+        }
         override suspend fun upsertTask(task: TaskEntity) {
             lastWriteDispatcher = coroutineContext[ContinuationInterceptor] as CoroutineDispatcher
             tasks.removeAll { it.id == task.id }

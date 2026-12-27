@@ -1,5 +1,6 @@
 package com.marufallammahim.thoughtsdrafts.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Fts4
 import androidx.room.FtsOptions
@@ -17,7 +18,7 @@ data class NoteEntity(
     val archived: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
-    val tags: String = ""
+    @ColumnInfo(defaultValue = "''") val tags: String = ""
 )
 
 @Fts4(contentEntity = NoteEntity::class, tokenizer = FtsOptions.TOKENIZER_UNICODE61)
