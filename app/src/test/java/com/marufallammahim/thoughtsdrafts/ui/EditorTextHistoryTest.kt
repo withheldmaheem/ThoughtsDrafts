@@ -3,6 +3,8 @@ package com.marufallammahim.thoughtsdrafts.ui
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import org.junit.Test
 
 class EditorTextHistoryTest {
