@@ -10,6 +10,7 @@ class NotesRepository(
     private val dispatchers: DispatcherProvider = DefaultDispatcherProvider
 ) {
     fun observeNotes(): Flow<List<NoteEntity>> = dao.observeNotes().flowOn(dispatchers.io)
+    fun observeNoteById(id: String): Flow<NoteEntity?> = dao.observeNoteById(id).flowOn(dispatchers.io)
     fun observeTasks(): Flow<List<TaskEntity>> = dao.observeTasks().flowOn(dispatchers.io)
 
     fun searchNotes(query: String): Flow<List<NoteEntity>> {

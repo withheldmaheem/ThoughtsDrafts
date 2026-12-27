@@ -21,6 +21,9 @@ interface NotesDao {
     @Query("SELECT * FROM notes WHERE id = :id LIMIT 1")
     suspend fun getNote(id: String): NoteEntity?
 
+    @Query("SELECT * FROM notes WHERE id = :id LIMIT 1")
+    fun observeNoteById(id: String): Flow<NoteEntity?>
+
     @Query("""
         SELECT notes.* FROM notes
         INNER JOIN notes_fts ON notes.rowid = notes_fts.docid

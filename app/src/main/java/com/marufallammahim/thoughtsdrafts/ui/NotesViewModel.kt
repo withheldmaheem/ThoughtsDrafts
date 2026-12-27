@@ -72,6 +72,7 @@ class NotesViewModel private constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun setSearchQuery(value: String) { query.value = value }
+    fun observeNoteById(id: String) = repository.observeNoteById(id)
     fun saveNote(note: NoteEntity) = viewModelScope.launch { repository.saveNote(note) }
 
     fun deleteNote(id: String) = viewModelScope.launch {

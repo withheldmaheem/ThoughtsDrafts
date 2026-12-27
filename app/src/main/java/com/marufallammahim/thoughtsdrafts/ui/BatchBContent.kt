@@ -46,6 +46,8 @@ fun BatchBTodoContent(tasks: List<TaskEntity>, status: ContentStatus, onToggle: 
     var editing by remember { mutableStateOf<TaskEntity?>(null) }
     var deleting by remember { mutableStateOf<TaskEntity?>(null) }
     var dateDialog by remember { mutableStateOf(false) }
+    val todayStartMillis = remember { todayStart() }
+    val dateFormatter = remember { DateFormat.getDateInstance() }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedTextField(title, { title = it }, Modifier.weight(1f), singleLine = true, label = { Text("Task title") })
@@ -57,7 +59,7 @@ fun BatchBTodoContent(tasks: List<TaskEntity>, status: ContentStatus, onToggle: 
         }
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
             (0..3).forEach { p -> FilterChip(selected = priority == p, onClick = { priority = p }, label = { Text("P" + p) }) }
-            OutlinedButton(onClick = { dateDialog = true }) { Text(dueAt?.let { DateFormat.getDateInstance().format(Date(it)) } ?: "Due date") }
+            OutlinedButton(onClick = { dateDialog = true }) { Text(dueAt?.let { dateFormatter.format(Date(it)) } ?: "Due date") }
             if (dueAt != null) TextButton(onClick = { dueAt = null }) { Text("Clear") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -67,7 +69,7 @@ fun BatchBTodoContent(tasks: List<TaskEntity>, status: ContentStatus, onToggle: 
         if (tasks.isEmpty() && !status.loading && status.error == null) Text("No tasks yet. Add one above.", color = colors.mutedInk)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(tasks, key = { it.id }) { task ->
-                val overdue = !task.completed && task.dueAt?.let { it < todayStart() } == true
+                val overdue = !task.completed && task.dueAt?.let { it < todayStartMillis } == true
                 Row(Modifier.fillMaxWidth().background(colors.surface, RoundedCornerShape(5.dp)).border(1.dp, if (overdue) colors.coral else colors.border, RoundedCornerShape(5.dp)).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(task.completed, { onToggle(task, it) })
                     Column(Modifier.weight(1f)) {
@@ -104,7 +106,8 @@ fun BatchBProjectContent(projects: List<ProjectEntity>, recent: List<NoteEntity>
         }
         BatchBStatus(status)
         if (projects.isEmpty() && !status.loading && status.error == null) Text("No projects yet.", color = colors.mutedInk)
-        LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        val recentDateFormat = remember { DateFormat.getDateTimeInstance() }
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             items(projects, key = { it.id }) { p ->
                 Row(Modifier.fillMaxWidth().background(colors.paper, RoundedCornerShape(5.dp)).border(1.dp, colors.border, RoundedCornerShape(5.dp)).padding(5.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(p.name, Modifier.weight(1f), color = colors.ink, fontWeight = FontWeight.Bold)
@@ -113,19 +116,23 @@ fun BatchBProjectContent(projects: List<ProjectEntity>, recent: List<NoteEntity>
                     TextButton(onClick = { deleting = p }) { Text("Delete") }
                 }
             }
-        }
-        Text("Recent files", color = colors.ink, fontWeight = FontWeight.Bold)
-        if (recent.isEmpty()) Text("No recent notes.", color = colors.mutedInk)
-        recent.forEach { note ->
-            TextButton(onClick = { onOpen(note) }, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.fillMaxWidth()) {
-                    Text(note.title.ifBlank { "Untitled" }, color = colors.ink)
-                    Text(DateFormat.getDateTimeInstance().format(Date(note.updatedAt)), color = colors.mutedInk, style = MaterialTheme.typography.labelSmall)
+            item { Text("Recent files", color = colors.ink, fontWeight = FontWeight.Bold) }
+            if (recent.isEmpty()) item { Text("No recent notes.", color = colors.mutedInk) }
+            items(recent, key = { "recent-" + it.id }) { note ->
+                TextButton(onClick = { onOpen(note) }, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth()) {
+                        Text(note.title.ifBlank { "Untitled" }, color = colors.ink)
+                        Text(recentDateFormat.format(Date(note.updatedAt)), color = colors.mutedInk, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    OutlinedButton(onClick = onOpenVault) { Text("Open encrypted Vault") }
+                    Text("Vault content remains encrypted and authentication-gated.", color = colors.mutedInk, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
-        OutlinedButton(onClick = onOpenVault) { Text("Open encrypted Vault") }
-        Text("Vault content remains encrypted and authentication-gated.", color = colors.mutedInk, style = MaterialTheme.typography.bodySmall)
     }
     deleting?.let { p -> AlertDialog(onDismissRequest = { deleting = null }, title = { Text("Delete project?") }, text = { Text("Notes will be kept and detached from this project.") }, confirmButton = { TextButton(onClick = { deleting = null; onDelete(p.id) }) { Text("Delete") } }, dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } }) }
 }
@@ -142,8 +149,8 @@ fun BatchBEditorContent(note: NoteEntity?, category: String, attachments: List<V
     var savedLabel by rememberSaveable(note?.id) { mutableStateOf("Saved") }
     var confirmDelete by remember { mutableStateOf(false) }
     var confirmDiscard by remember { mutableStateOf(false) }
-    var historyEntries by rememberSaveable(note?.id) { mutableStateOf(listOf(body)) }
-    var historyIndex by rememberSaveable(note?.id) { mutableIntStateOf(0) }
+    var historyEntries by remember(note?.id) { mutableStateOf(listOf(body)) }
+    var historyIndex by remember(note?.id) { mutableIntStateOf(0) }
     val history = EditorTextHistory(historyEntries, historyIndex)
     val dirty = title != note?.title.orEmpty() || tags != note?.tags.orEmpty() || body != note?.body.orEmpty() || pinned != (note?.pinned ?: false) || archived != (note?.archived ?: false)
     fun updateBody(value: String) {
@@ -156,6 +163,7 @@ fun BatchBEditorContent(note: NoteEntity?, category: String, attachments: List<V
     LaunchedEffect(dirty) { onDirty(dirty) }
     BackHandler(dirty) { confirmDiscard = true }
     LaunchedEffect(title, tags, body, pinned, archived, category, note?.id) {
+        if (!dirty) return@LaunchedEffect
         if (title.isBlank() && body.isBlank()) { savedLabel = "Draft"; return@LaunchedEffect }
         savedLabel = "Saving…"
         delay(650)
@@ -186,7 +194,7 @@ fun BatchBEditorContent(note: NoteEntity?, category: String, attachments: List<V
             TextButton(onClick = { format("- [ ] ") }) { Text("Checklist") }
             TextButton(onClick = { format("CODE") }) { Text("Code") }
         }
-        OutlinedTextField(body, ::updateBody, Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 420.dp), minLines = 5, maxLines = 18, label = { Text("Write your thought…") })
+        OutlinedTextField(body, ::updateBody, Modifier.fillMaxWidth().heightIn(min = 160.dp), minLines = 5, maxLines = Int.MAX_VALUE, label = { Text("Write your thought…") })
         VoiceMemoPanel(onSaved = { path ->
             val now = System.currentTimeMillis()
             val ownerId = note?.id ?: draftId
