@@ -97,6 +97,8 @@ import com.marufallammahim.thoughtsdrafts.ui.components.calmSelectionPop
 import com.marufallammahim.thoughtsdrafts.ui.components.paperPress
 import com.marufallammahim.thoughtsdrafts.ui.components.dotGridBackground
 import com.marufallammahim.thoughtsdrafts.ui.components.maskingTape
+import com.marufallammahim.thoughtsdrafts.ui.components.TapeAnchor
+import com.marufallammahim.thoughtsdrafts.ui.components.PaperPillToggle
 import com.marufallammahim.thoughtsdrafts.ui.components.softExtruded
 import com.marufallammahim.thoughtsdrafts.ui.components.softRecessed
 import com.marufallammahim.thoughtsdrafts.ui.components.tornPaperHeader
@@ -267,7 +269,9 @@ fun ThoughtsDraftsApp(
                             onSelectProject = { selectedProjectId = it },
                             onClearProject = { selectedProjectId = null },
                             onOpen = { editingNoteId = it.id; destination = Destination.CREATE; filter = it.category },
-                            onOpenVault = { destination = Destination.SETTINGS; filter = "Privacy" }
+                            onOpenVault = { destination = Destination.SETTINGS; filter = "Privacy" },
+                            vaultNoteCount = vaultNotes.size,
+                            vaultUnlocked = vaultUnlocked
                         )
                         Destination.SETTINGS -> SettingsContent(preferences, filter, onPreferencesChange, vaultUnlocked, vaultMessage, onVaultUnlock, backupMessage, onBackupExport, onBackupImport, vaultNotes, viewModel::saveVaultNote, viewModel::deleteVaultNote, viewModel::lockVault, storageRefreshKey)
                     }
@@ -618,7 +622,7 @@ private fun SettingsPanel(title: String, content: @Composable () -> Unit) {
     }
     Column(Modifier.fillMaxWidth().background(if (colors.isAmoled) colors.paper else tint, RoundedCornerShape(3.dp))
         .border(1.dp, colors.border.copy(alpha = if (colors.isAmoled) 1f else .18f), RoundedCornerShape(3.dp))
-        .then(if (colors.isAmoled) Modifier else Modifier.maskingTape(widthFraction = .18f, angleDegrees = -24f).maskingTape(widthFraction = .16f, angleDegrees = 22f))
+        .then(if (colors.isAmoled) Modifier else Modifier.maskingTape(widthFraction = .18f, angleDegrees = -24f, anchor = TapeAnchor.TopStart).maskingTape(widthFraction = .16f, angleDegrees = 22f, anchor = TapeAnchor.TopEnd))
         .softExtruded(cornerRadius = 3.dp).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Text(title, color = if (colors.isAmoled) colors.ink else PaperPalette.Ink, fontWeight = FontWeight.Bold)
@@ -627,25 +631,11 @@ private fun SettingsPanel(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun PillToggle(checked: Boolean, onChecked: (Boolean) -> Unit) {
-    val colors = LocalThoughtsDraftsColors.current
-    val offset by androidx.compose.animation.core.animateDpAsState(if (checked) 22.dp else 3.dp,
-        animationSpec = androidx.compose.animation.core.spring(dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy),
-        label = "pill-toggle-offset")
-    val track by androidx.compose.animation.animateColorAsState(if (checked) colors.teal else Color(0xFFB9B29E),
-        animationSpec = tween(150), label = "pill-toggle-track")
-    Box(Modifier.size(width = 42.dp, height = 22.dp).background(if (colors.isAmoled) Color(0xFF343434) else track, RoundedCornerShape(50))
-        .clickable { onChecked(!checked) }, contentAlignment = Alignment.CenterStart) {
-        Box(Modifier.padding(start = offset).size(16.dp).background(Color(0xFFFAF9F5), CircleShape).softExtruded(cornerRadius = 8.dp))
-    }
-}
-
-@Composable
 private fun PreferenceToggle(label: String, checked: Boolean, onChecked: (Boolean) -> Unit) {
     val colors = LocalThoughtsDraftsColors.current
     Row(Modifier.fillMaxWidth().height(38.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f), color = colors.ink)
-        PillToggle(checked, onChecked)
+        PaperPillToggle(checked, onChecked)
     }
 }
 

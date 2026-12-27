@@ -1,6 +1,16 @@
 package com.marufallammahim.thoughtsdrafts.ui.components
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
@@ -119,7 +129,14 @@ fun Modifier.tornPaperHeader(paper: Color = Color(0xFFFAF9F5), ink: Color = Pape
     }
 }
 
-fun Modifier.maskingTape(color: Color = PaperPalette.Tape, angleDegrees: Float = -7f, widthFraction: Float = .25f): Modifier = drawWithCache {
+enum class TapeAnchor { TopStart, TopCenter, TopEnd, BottomEnd }
+
+fun Modifier.maskingTape(
+    color: Color = PaperPalette.Tape,
+    angleDegrees: Float = -7f,
+    widthFraction: Float = .25f,
+    anchor: TapeAnchor = TapeAnchor.TopCenter
+): Modifier = drawWithCache {
     val tapeWidth = size.width * widthFraction.coerceIn(.08f, .8f)
     val tapeHeight = 13.dp.toPx()
     val tape = Path().apply {
@@ -137,9 +154,20 @@ fun Modifier.maskingTape(color: Color = PaperPalette.Tape, angleDegrees: Float =
         }
         close()
     }
+    val left = when (anchor) {
+        TapeAnchor.TopStart -> -tapeWidth * .18f
+        TapeAnchor.TopCenter -> (size.width - tapeWidth) / 2f
+        TapeAnchor.TopEnd, TapeAnchor.BottomEnd -> size.width - tapeWidth * .82f
+    }
+    val top = when (anchor) {
+        TapeAnchor.TopStart, TapeAnchor.TopEnd -> -tapeHeight * .25f
+        TapeAnchor.TopCenter -> -tapeHeight * .35f
+        TapeAnchor.BottomEnd -> size.height - tapeHeight * .75f
+    }
+    val pivot = Offset(left + tapeWidth / 2f, top + tapeHeight / 2f)
     onDrawBehind {
-        rotate(angleDegrees, pivot = Offset(size.width / 2f, tapeHeight / 2f)) {
-            translate(left = (size.width - tapeWidth) / 2f, top = 0f) {
+        rotate(angleDegrees, pivot = pivot) {
+            translate(left = left, top = top) {
                 drawPath(tape, color)
                 drawPath(tape, Color.White.copy(alpha = .35f), style = Stroke(.5.dp.toPx()))
             }
@@ -169,3 +197,18 @@ fun Modifier.halftoneOverlay(color: Color = PaperPalette.Ink.copy(alpha = .08f),
     }
 }
 
+
+
+@Composable
+fun PaperPillToggle(checked: Boolean, onChecked: (Boolean) -> Unit) {
+    val colors = LocalThoughtsDraftsColors.current
+    val offset by animateDpAsState(if (checked) 22.dp else 3.dp, animationSpec = spring(), label = "paper-pill-toggle")
+    Box(
+        Modifier.size(42.dp, 22.dp)
+            .background(if (checked) colors.teal else Color(0xFFB9B29E), RoundedCornerShape(50))
+            .clickable { onChecked(!checked) },
+        contentAlignment = androidx.compose.ui.Alignment.CenterStart
+    ) {
+        Box(Modifier.padding(start = offset).size(16.dp).background(Color(0xFFFAF9F5), CircleShape))
+    }
+}

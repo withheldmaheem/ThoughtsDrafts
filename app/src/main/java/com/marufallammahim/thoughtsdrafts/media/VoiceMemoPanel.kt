@@ -14,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -67,6 +68,7 @@ fun VoiceMemoPanel(onSaved: (String) -> Unit = {}) {
         if (granted) controller.start(File(context.filesDir, "voice-memos/${UUID.randomUUID()}.m4a"))
     }
     DisposableEffect(controller) { onDispose { controller.release() } }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
     Row(
         Modifier.fillMaxWidth().height(46.dp)
             .background(if (colors.isAmoled) colors.paper else androidx.compose.ui.graphics.Color(0xFFF2EBDA), RoundedCornerShape(4.dp))
@@ -103,10 +105,11 @@ fun VoiceMemoPanel(onSaved: (String) -> Unit = {}) {
             color = colors.ink, fontSize = 12.sp, fontWeight = FontWeight.Medium)
         if (state.recording) {
             IconButton(onClick = if (state.paused) controller::resume else controller::pause, modifier = Modifier.size(30.dp)) {
-                Icon(Icons.Rounded.Pause, contentDescription = if (state.paused) "Resume recording" else "Pause recording", tint = colors.ink)
+                Icon(if (state.paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, contentDescription = if (state.paused) "Resume recording" else "Pause recording", tint = colors.ink)
             }
         }
     }
     if (permissionDenied) Text("Microphone permission was denied. Allow microphone access in app settings to record a memo.", color = androidx.compose.material3.MaterialTheme.colorScheme.error)
     state.error?.let { Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.error) }
+    }
 }
