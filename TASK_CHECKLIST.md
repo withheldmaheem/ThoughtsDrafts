@@ -234,3 +234,12 @@ Never remove items. Add new items and use [~] only with an explanation.
 - [ ] Verify workflow-change CI on the feature branch; feature/PR runs must not upload APK.
 - [ ] Merge approved PR after green CI and verify the main push run publishes `thoughtsdrafts-debug-apk-...`.
 - [ ] Download artifact and confirm it contains the Debug APK.
+
+
+## v2.0 Batch A — calm tactile motion (2026-12-27)
+- [/] Create shared `MotionSpecs.kt` with calm press, selection, page, waveform and security timing constants; Compose motion follows system Animator duration scale.
+- [/] Integrate press-scale + preference-gated haptic feedback, selected-chip pop, animated page fade/slide, lazy item placement, completed-task opacity/strike, selected navigation icon scale/indicator, and unlock-only Vault panel reveal.
+- [ ] Complete remaining detailed motion polish: press shadow-depth collapse, card straighten/lift, animated tape entry/exit, focus-sensitive search recess + clear affordance, drawn checkmark/strike progression, priority-pill entry, waveform interpolation/recording pulse, save-state morph and animated Vault lock test.
+- [ ] Run the single Batch A CI on `feat/v2-motion-and-checklist-complete`; verify build, JVM tests, androidTest source compilation, lint, release assembly and schema artifact.
+- [ ] Device QA: animator scale 0/1/10, haptics preference, AMOLED no-shadow behavior, navigation/press feel, Vault lock instant hide and visual regressions.
+- [ ] Keep the Debug APK upload guarded by exact `push` + `refs/heads/main`; feature/PR runs must not upload APKs.

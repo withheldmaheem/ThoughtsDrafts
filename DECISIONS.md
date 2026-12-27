@@ -161,3 +161,11 @@ Format: Date | Branch Name | Base | Purpose | Status | Key Files Touched
 - Debug APK artifacts are published only from a push event whose ref is exactly `refs/heads/main`; pull requests, feature branches and manual workflow dispatch are intentionally excluded.
 - Upload is a required step on main (`if-no-files-found: error`) and retains the run-specific APK artifact for 30 days. The artifact is not a signed release and does not imply Play Store readiness.
 - Merge is gated on the feature-branch workflow change passing CI. Download readiness is confirmed only after the post-merge main run completes and the APK artifact is listed.
+
+
+## v2.0 Batch A — calm tactile motion (2026-12-27)
+- Centralize timing and interaction scales in `ui/components/MotionSpecs.kt`; do not scatter motion constants across screens. Compose animation APIs are used so platform Animator duration scaling is respected.
+- Keep haptic feedback preference-gated through persisted `AppPreferences.haptics`. The current shared paper press uses a short Compose haptic tick and a 100 ms 0.97x press followed by a spring release.
+- Destination content uses a small fade + horizontal slide; lazy content uses placement animation. AMOLED remains governed by existing border-based Neumorphic modifiers; do not add elevation shadows in the motion layer.
+- Vault panel entrance is animated only while unlocked; its exit timing is zero so lock/background state does not intentionally fade plaintext out. Verify actual composition removal and FLAG_SECURE on device.
+- Add the v2 branch to CI push triggers, but retain the exact main-only APK artifact guard without broadening it.

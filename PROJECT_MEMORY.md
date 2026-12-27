@@ -146,3 +146,10 @@ Root cause: icon symbol unavailable through the declared Material icons artifact
 - Artifact name is `thoughtsdrafts-debug-apk-${{ github.run_id }}`, source is `app/build/outputs/apk/debug/*.apk`, missing APKs fail the step, retention is 30 days.
 - Dependency fix commit `cab0f013e46c44cbf51e1357f9d4532eee8ced54` passed Android CI run `52029159613` (build, lint, JVM tests, androidTest source compilation and Room schema artifact upload). Instrumentation tests were compiled, not run on a device/emulator.
 - Workflow change is on the feature branch and must pass its own CI before PR merge. Main-only APK is produced only by a successful push run on `main` after merge.
+
+
+## v2.0 Batch A — calm tactile motion (2026-12-27)
+- Created `feat/v2-motion-and-checklist-complete` from `main` commit `74b05becccbea9ad93508688978d42ad766c7f29`.
+- Batch A adds reusable `ui/components/MotionSpecs.kt` and integrates press-scale/haptic feedback (respecting `AppPreferences.haptics`), chip selection pop, fade/slide destination transitions, lazy item placement animation, task completion opacity/strike, navigation icon pop/indicator, and animated Vault reveal. These changes are committed together with all four root ledgers.
+- Remaining motion details are explicitly pending in TASK_CHECKLIST.md; no claim of full tactile animation completion or CI verification until the single Batch A run finishes. Physical-device behavior remains unverified.
+- Android CI push trigger now includes this feature branch. Debug APK upload condition remains exactly `github.event_name == 'push' && github.ref == 'refs/heads/main'` and is therefore excluded from this branch and PR events.

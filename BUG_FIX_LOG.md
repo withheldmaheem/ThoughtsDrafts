@@ -59,3 +59,7 @@ Format: ID | Date | Branch | File/Component | Error/Mismatch | Root Cause | Exac
 
 
 | OBS-027 | 2026-12-27 | feat/production-local-first-compose-app | .github/workflows/android-ci.yml | No downloadable Debug APK artifact was published for main builds | CI uploaded Room schemas only | Added upload-artifact@v4 for app/build/outputs/apk/debug/*.apk with exact `github.event_name == 'push' && github.ref == 'refs/heads/main'` guard, run-specific artifact name, fail-on-missing and 30-day retention | Dependency fix CI run 52029159613 is green; workflow change awaits its own CI, then main push artifact verification. |
+
+
+## v2.0 Batch A — calm tactile motion (2026-12-27)
+| OBS-028 | 2026-12-27 | feat/v2-motion-and-checklist-complete | Compose motion / Android CI workflow | Main CI workflow did not trigger for the newly created v2 feature branch; the UI used a plain tab Crossfade and had no shared tactile interaction spec | Workflow push allowlist and motion primitives predated the v2 branch | Added the v2 branch to the push trigger; introduced MotionSpecs and wired press/haptic feedback, chip pop, fade/slide page transitions, lazy placement animation, task completion visual state, navigation icon pop/indicator and Vault entrance/instant exit timing. Main-only APK condition was not changed | One feature-branch CI run is required; device animation/haptic/security QA remains pending. Detailed animation items remain explicitly open in TASK_CHECKLIST.md. |

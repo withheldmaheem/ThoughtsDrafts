@@ -22,17 +22,28 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.animateItem
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.grid.animateItem
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.NoteAdd
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -57,6 +68,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -68,6 +80,8 @@ import com.marufallammahim.thoughtsdrafts.data.BackupFormat
 import com.marufallammahim.thoughtsdrafts.data.NoteEntity
 import com.marufallammahim.thoughtsdrafts.data.TaskEntity
 import com.marufallammahim.thoughtsdrafts.media.VoiceMemoPanel
+import com.marufallammahim.thoughtsdrafts.ui.components.calmSelectionPop
+import com.marufallammahim.thoughtsdrafts.ui.components.paperPress
 import com.marufallammahim.thoughtsdrafts.ui.components.dotGridBackground
 import com.marufallammahim.thoughtsdrafts.ui.components.maskingTape
 import com.marufallammahim.thoughtsdrafts.ui.components.softExtruded
@@ -129,17 +143,21 @@ fun ThoughtsDraftsApp(
                 Spacer(Modifier.height(7.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(filters) { item ->
-                        FilterChip(selected = filter == item, onClick = { filter = item }, label = { Text(item, maxLines = 1, color = categoryAccent(item, colors)) })
+                        FilterChip(selected = filter == item, onClick = { filter = item }, modifier = Modifier.calmSelectionPop(filter == item), label = { Text(item, maxLines = 1, color = categoryAccent(item, colors)) })
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                Crossfade(
+                AnimatedContent(
                     targetState = destination,
-                    animationSpec = tween(durationMillis = 150),
+                    transitionSpec = {
+                        (fadeIn(tween(140)) + slideInHorizontally(tween(170)) { it / 24 }) togetherWith
+                            (fadeOut(tween(100)) + slideOutHorizontally(tween(170)) { -it / 24 })
+                    },
                     label = "tab-content"
                 ) { activeDestination ->
                     when (activeDestination) {
                         Destination.HOME -> HomeContent(
+                            hapticsEnabled = preferences.haptics,
                             notes = notes.filter { filter == "All" || (filter == "Pinned" && it.pinned) || it.category == filter },
                             cardTilt = preferences.cardTilt,
                             denseGrid = preferences.denseGrid,
@@ -187,7 +205,7 @@ private fun BrandHeader() {
 }
 
 @Composable
-private fun HomeContent(notes: List<NoteEntity>, cardTilt: Boolean, denseGrid: Boolean, onOpen: (NoteEntity) -> Unit) {
+private fun HomeContent(notes: List<NoteEntity>, cardTilt: Boolean, denseGrid: Boolean, hapticsEnabled: Boolean, onOpen: (NoteEntity) -> Unit) {
     val colors = LocalThoughtsDraftsColors.current
     if (notes.isEmpty()) {
         EmptyState("No notes yet", "Create a note to start collecting your thoughts.")
@@ -201,12 +219,13 @@ private fun HomeContent(notes: List<NoteEntity>, cardTilt: Boolean, denseGrid: B
     ) {
         gridItems(notes, key = { it.id }) { note ->
             Column(
-                Modifier.rotate(if (!cardTilt) 0f else if (note.title.length % 2 == 0) -.35f else .35f)
+                Modifier.animateItem()
+                    .rotate(if (!cardTilt) 0f else if (note.title.length % 2 == 0) -.35f else .35f)
                     .background(colors.paper, RoundedCornerShape(4.dp))
                     .border(1.dp, colors.border, RoundedCornerShape(4.dp))
                     .softExtruded()
                     .then(if (note.pinned && !colors.isAmoled) Modifier.maskingTape(color = colors.mustard.copy(alpha = 0.58f)) else Modifier)
-                    .clickable { onOpen(note) }
+                    .paperPress(hapticsEnabled = hapticsEnabled, onClick = { onOpen(note) })
                     .padding(start = 10.dp, top = if (note.pinned) 18.dp else 10.dp, end = 10.dp, bottom = 10.dp)
                     .height(112.dp),
                 verticalArrangement = Arrangement.SpaceBetween
@@ -240,16 +259,22 @@ private fun TodoContent(tasks: List<TaskEntity>, onToggle: (TaskEntity, Boolean)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Priority", color = colors.mutedInk)
-            (0..3).forEach { value -> FilterChip(selected = priority == value, onClick = { priority = value }, label = { Text("P$value") }) }
+            (0..3).forEach { value -> FilterChip(selected = priority == value, onClick = { priority = value }, modifier = Modifier.calmSelectionPop(priority == value), label = { Text("P$value") }) }
         }
         if (tasks.isEmpty()) {
             EmptyState("No tasks", "Add a task above to keep track of what needs doing.")
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 items(tasks, key = { it.id }) { task ->
-                    Row(Modifier.fillMaxWidth().height(52.dp).background(colors.surface, RoundedCornerShape(5.dp)).softExtruded().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val taskAlpha by androidx.compose.animation.core.animateFloatAsState(
+                        targetValue = if (task.completed) 0.6f else 1f,
+                        animationSpec = tween(180),
+                        label = "task-completion-alpha"
+                    )
+                    Row(Modifier.animateItem().graphicsLayer { alpha = taskAlpha }.fillMaxWidth().height(52.dp).background(colors.surface, RoundedCornerShape(5.dp)).softExtruded().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = task.completed, onCheckedChange = { onToggle(task, it) })
-                        Text(task.title, Modifier.weight(1f), color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(task.title, Modifier.weight(1f), color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            textDecoration = if (task.completed) androidx.compose.ui.text.style.TextDecoration.LineThrough else androidx.compose.ui.text.style.TextDecoration.None)
                         Text("P" + task.priority, color = colors.mutedInk, style = MaterialTheme.typography.labelSmall)
                     }
                 }
@@ -353,7 +378,7 @@ private fun ProjectContent(notes: List<NoteEntity>, onSelectCategory: (String) -
     ) {
         gridItems(groups, key = { it.key }) { group ->
             Column(
-                Modifier.fillMaxWidth().height(92.dp).background(colors.paper, RoundedCornerShape(5.dp))
+                Modifier.animateItem().fillMaxWidth().height(92.dp).background(colors.paper, RoundedCornerShape(5.dp))
                      .border(1.dp, categoryAccent(group.key, colors).copy(alpha = 0.78f), RoundedCornerShape(5.dp)).softExtruded()
                     .clickable { onSelectCategory(group.key) }.padding(10.dp),
                 verticalArrangement = Arrangement.SpaceBetween
@@ -392,7 +417,11 @@ private fun SettingsContent(
                 if (vaultUnlocked) {
                     Text("Vault unlocked · encrypted notes stay on this device.")
                     TextButton(onClick = onVaultLock) { Text("Lock Vault") }
-                    VaultNotesPanel(vaultNotes, onVaultSave, onVaultDelete)
+                    AnimatedVisibility(
+                        visible = true,
+                        enter = expandVertically(tween(220)) + fadeIn(tween(180)),
+                        exit = shrinkVertically(tween(0)) + fadeOut(tween(0))
+                    ) { VaultNotesPanel(vaultNotes, onVaultSave, onVaultDelete) }
                 } else {
                     Text("Vault is locked. Authenticate to view or create private notes.")
                     Button(onClick = onVaultUnlock) { Text("Unlock Vault") }
@@ -562,12 +591,29 @@ private fun BottomNavigation(selected: Destination, onSelect: (Destination) -> U
                 selected = selected == destination,
                 onClick = { onSelect(destination) },
                 icon = {
-                    when (destination) {
-                        Destination.HOME -> Icon(Icons.Default.Home, contentDescription = "Home")
-                        Destination.TODO -> Icon(Icons.Default.CheckBox, contentDescription = "To-Do")
-                        Destination.CREATE -> Icon(Icons.AutoMirrored.Filled.NoteAdd, contentDescription = "Create")
-                        Destination.PROJECT -> Icon(Icons.Default.Folder, contentDescription = "Project")
-                        Destination.SETTINGS -> Icon(Icons.Default.Settings, contentDescription = "Settings")
+                    val selectedScale by androidx.compose.animation.core.animateFloatAsState(
+                        targetValue = if (selected == destination) 1.08f else 1f,
+                        animationSpec = androidx.compose.animation.core.spring(
+                            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
+                            stiffness = androidx.compose.animation.core.Spring.StiffnessMedium
+                        ),
+                        label = "navigation-icon-scale"
+                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Box(Modifier.graphicsLayer { scaleX = selectedScale; scaleY = selectedScale }) {
+                            when (destination) {
+                                Destination.HOME -> Icon(Icons.Default.Home, contentDescription = "Home")
+                                Destination.TODO -> Icon(Icons.Default.CheckBox, contentDescription = "To-Do")
+                                Destination.CREATE -> Icon(Icons.AutoMirrored.Filled.NoteAdd, contentDescription = "Create")
+                                Destination.PROJECT -> Icon(Icons.Default.Folder, contentDescription = "Project")
+                                Destination.SETTINGS -> Icon(Icons.Default.Settings, contentDescription = "Settings")
+                            }
+                        }
+                        Box(
+                            Modifier.width(if (selected == destination) 18.dp else 0.dp)
+                                .height(3.dp)
+                                .background(if (selected == destination) colors.mustard else Color.Transparent, CircleShape)
+                        )
                     }
                 },
                 label = { Text(destination.label) },
