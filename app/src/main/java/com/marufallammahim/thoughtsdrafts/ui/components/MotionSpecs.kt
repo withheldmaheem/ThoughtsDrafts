@@ -32,7 +32,7 @@ object MotionSpecs {
     const val NavigationScale = 1.06f
 }
 @Composable
-fun Modifier.paperPress(hapticsEnabled: Boolean = true, onClick: () -> Unit, onPressState: ((Boolean) -> Unit)? = null): Modifier {
+fun Modifier.paperPress(hapticsEnabled: Boolean = true, onPressState: ((Boolean) -> Unit)? = null, onClick: () -> Unit): Modifier {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) MotionSpecs.PressScale else 1f,

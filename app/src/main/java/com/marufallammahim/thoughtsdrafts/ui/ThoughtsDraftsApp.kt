@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
@@ -50,7 +51,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.animateColorAsState
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -106,6 +107,7 @@ import com.marufallammahim.thoughtsdrafts.ui.components.calmSelectionPop
 import com.marufallammahim.thoughtsdrafts.ui.components.paperPress
 import com.marufallammahim.thoughtsdrafts.ui.components.navSelectionScale
 import com.marufallammahim.thoughtsdrafts.ui.components.dotGridBackground
+import com.marufallammahim.thoughtsdrafts.ui.components.halftoneOverlay
 import com.marufallammahim.thoughtsdrafts.ui.components.maskingTape
 import com.marufallammahim.thoughtsdrafts.ui.components.TapeAnchor
 import com.marufallammahim.thoughtsdrafts.ui.components.PaperPillToggle
@@ -465,7 +467,7 @@ private fun SettingsContent(
                 AnimatedVisibility(visible = vaultUnlocked,
                     enter = expandVertically(tween(MotionSpecs.VaultRevealMillis)) + fadeIn(tween(MotionSpecs.VaultRevealMillis)),
                     exit = shrinkVertically(tween(MotionSpecs.SecurityHideMillis)) + fadeOut(tween(0))
-                ) { if (vaultUnlocked) VaultNotesPanel(vaultNotes, onVaultSave, onVaultDelete) }
+                ) { VaultNotesPanel(vaultNotes, onVaultSave, onVaultDelete) }
                 vaultMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         }

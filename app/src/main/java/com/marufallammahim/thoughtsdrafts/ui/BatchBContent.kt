@@ -16,6 +16,7 @@ import com.marufallammahim.thoughtsdrafts.ui.components.tornPaperHeader
 import com.marufallammahim.thoughtsdrafts.ui.components.softExtruded
 import com.marufallammahim.thoughtsdrafts.ui.components.dotGridBackground
 import com.marufallammahim.thoughtsdrafts.ui.components.halftoneOverlay
+import com.marufallammahim.thoughtsdrafts.ui.components.paperPress
 import com.marufallammahim.thoughtsdrafts.ui.theme.PaperPalette
 
 import androidx.compose.foundation.border

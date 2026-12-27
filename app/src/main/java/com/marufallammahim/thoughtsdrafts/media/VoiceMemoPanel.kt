@@ -78,13 +78,12 @@ fun VoiceMemoPanel(onSaved: (String) -> Unit = {}) {
     ) {
         IconButton(onClick = {
             when {
-                state.recording -> controller.stop()
                 state.file != null && state.playing -> controller.stopPlayback()
                 state.file != null -> controller.play()
             }
-        }, enabled = state.recording || state.file != null, modifier = Modifier.size(48.dp)) {
-            val playbackIcon = if (state.recording || state.playing) Icons.Rounded.Stop else if (state.file != null) Icons.Rounded.PlayArrow else Icons.Outlined.Mic
-            Icon(playbackIcon, contentDescription = if (state.recording || state.playing) "Stop voice memo" else if (state.file != null) "Play voice memo" else "No recording to play", tint = colors.ink, modifier = Modifier.size(23.dp))
+        }, enabled = state.file != null && !state.recording, modifier = Modifier.size(48.dp)) {
+            val playbackIcon = if (state.file != null && state.playing) Icons.Rounded.Stop else if (state.file != null) Icons.Rounded.PlayArrow else Icons.Outlined.Mic
+            Icon(playbackIcon, contentDescription = if (state.file != null && state.playing) "Stop playback" else if (state.file != null) "Play voice memo" else "No recording to play", tint = colors.ink, modifier = Modifier.size(23.dp))
         }
         Row(Modifier.weight(1f).height(30.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
             val samples = state.amplitudeSamples.takeLast(32)
