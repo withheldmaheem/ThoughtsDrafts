@@ -94,6 +94,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.marufallammahim.thoughtsdrafts.BuildConfig
 import java.io.File
 import java.util.Locale
+import java.util.UUID
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay

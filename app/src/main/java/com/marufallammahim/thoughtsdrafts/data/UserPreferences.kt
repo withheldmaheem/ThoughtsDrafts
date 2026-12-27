@@ -15,7 +15,7 @@ data class AppPreferences(
     val cardTilt: Boolean = true,
     val denseGrid: Boolean = false,
     val haptics: Boolean = true,
-    val biometricLock: Boolean = false,
+    val biometricLock: Boolean = true,
     val hidePreviews: Boolean = false,
     val autoLockMinutes: Int = 1,
     val ftsEnabled: Boolean = true
@@ -39,7 +39,7 @@ class UserPreferences(private val context: Context) {
             cardTilt = values[Keys.cardTilt] ?: true,
             denseGrid = values[Keys.denseGrid] ?: false,
             haptics = values[Keys.haptics] ?: true,
-            biometricLock = values[Keys.biometricLock] ?: false,
+            biometricLock = values[Keys.biometricLock] ?: true,
             hidePreviews = values[Keys.hidePreviews] ?: false,
             autoLockMinutes = values[Keys.autoLockMinutes] ?: 1,
             ftsEnabled = values[Keys.ftsEnabled] ?: true
