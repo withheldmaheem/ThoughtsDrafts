@@ -9,7 +9,7 @@ import java.util.zip.ZipOutputStream
 
 class BackupCodecTest{
  private val snapshot=BackupSnapshot(
-  notes=listOf(NoteEntity("n1","বাংলা note","line 1\nline 2","Idea",pinned=true,createdAt=10,updatedAt=20)),
+  notes=listOf(NoteEntity("n1","বাংলা note","line 1\nline 2","Idea",pinned=true,createdAt=10,updatedAt=20,tags="journal, personal")),
   tasks=listOf(TaskEntity("t1","Finish backup",completed=true,priority=3,category="Work",updatedAt=30))
  )
  @Test fun jsonRoundTripPreservesNotesAndTasks(){
@@ -53,4 +53,23 @@ class BackupCodecTest{
   };out.toByteArray()}
   assertThrows(BackupValidationException::class.java){BackupCodec.decode(archive,BackupFormat.ZIP)}
  }
+
+
+    @Test fun encryptedJsonRoundTripPreservesSnapshot() {
+        val encrypted = EncryptedBackupCodec.encrypt(BackupCodec.encode(snapshot, BackupFormat.JSON), "correct horse battery".toCharArray())
+        val plain = EncryptedBackupCodec.decrypt(encrypted, "correct horse battery".toCharArray())
+        assertEquals(snapshot, BackupCodec.decode(plain, BackupFormat.JSON))
+    }
+
+    @Test fun encryptedBackupRejectsWrongPassphraseAndTampering() {
+        val encrypted = EncryptedBackupCodec.encrypt(BackupCodec.encode(snapshot, BackupFormat.JSON), "correct horse battery".toCharArray())
+        assertThrows(BackupValidationException::class.java) { EncryptedBackupCodec.decrypt(encrypted, "incorrect passphrase".toCharArray()) }
+        val tampered = encrypted.copyOf().also { it[it.lastIndex] = (it.last().toInt() xor 1).toByte() }
+        assertThrows(BackupValidationException::class.java) { EncryptedBackupCodec.decrypt(tampered, "correct horse battery".toCharArray()) }
+    }
+
+    @Test fun encryptedBackupRejectsShortPassphrase() {
+        assertThrows(BackupValidationException::class.java) { EncryptedBackupCodec.encrypt(byteArrayOf(1, 2), "short".toCharArray()) }
+    }
+
 }

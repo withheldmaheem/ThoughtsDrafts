@@ -26,13 +26,22 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.NoteAdd
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -53,21 +62,32 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import com.marufallammahim.thoughtsdrafts.BuildConfig
+import java.io.File
+import java.util.Locale
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import com.marufallammahim.thoughtsdrafts.data.AppPreferences
 import com.marufallammahim.thoughtsdrafts.data.BackupFormat
+import com.marufallammahim.thoughtsdrafts.data.BackupRestorePreview
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.marufallammahim.thoughtsdrafts.data.NoteEntity
+import com.marufallammahim.thoughtsdrafts.data.ProjectEntity
 import com.marufallammahim.thoughtsdrafts.data.TaskEntity
 import com.marufallammahim.thoughtsdrafts.media.VoiceMemoPanel
+import com.marufallammahim.thoughtsdrafts.ui.components.calmSelectionPop
+import com.marufallammahim.thoughtsdrafts.ui.components.paperPress
 import com.marufallammahim.thoughtsdrafts.ui.components.dotGridBackground
 import com.marufallammahim.thoughtsdrafts.ui.components.maskingTape
 import com.marufallammahim.thoughtsdrafts.ui.components.softExtruded
@@ -92,17 +112,30 @@ fun ThoughtsDraftsApp(
     vaultMessage: String?,
     onVaultUnlock: () -> Unit,
     backupMessage: String?,
-    onBackupExport: (BackupFormat) -> Unit,
-    onBackupImport: (BackupFormat) -> Unit
+    onBackupExport: (BackupFormat, String?) -> Unit,
+    onBackupImport: (BackupFormat, String?) -> Unit,
+    restorePreview: BackupRestorePreview?,
+    onConfirmRestore: () -> Unit,
+    onDismissRestore: () -> Unit
 ) {
     val colors = LocalThoughtsDraftsColors.current
     val notes by viewModel.notes.collectAsStateWithLifecycle()
     val tasks by viewModel.tasks.collectAsStateWithLifecycle()
+    val projects by viewModel.projects.collectAsStateWithLifecycle()
+    val notesStatus by viewModel.notesStatus.collectAsStateWithLifecycle()
+    val tasksStatus by viewModel.tasksStatus.collectAsStateWithLifecycle()
+    val projectsStatus by viewModel.projectsStatus.collectAsStateWithLifecycle()
     val vaultNotes by viewModel.vaultNotes.collectAsStateWithLifecycle()
+    val saveableStateHolder = rememberSaveableStateHolder()
     var destination by rememberSaveable { mutableStateOf(Destination.HOME) }
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf("All") }
-    var editingNote by remember { mutableStateOf<NoteEntity?>(null) }
+    var editingNoteId by rememberSaveable { mutableStateOf<String?>(null) }
+    val editingNote = notes.firstOrNull { it.id == editingNoteId }
+    val voiceMemosFlow = remember(editingNoteId) { editingNoteId?.let(viewModel::observeVoiceMemos) }
+    val voiceMemos = voiceMemosFlow?.collectAsStateWithLifecycle(initialValue = emptyList())?.value ?: emptyList()
+    var editorDirty by rememberSaveable { mutableStateOf(false) }
+    var confirmLeaveEditor by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(query) { viewModel.setSearchQuery(query) }
 
     val categories = remember(notes) { notes.map { it.category }.distinct().sorted() }
@@ -111,7 +144,7 @@ fun ThoughtsDraftsApp(
         Destination.TODO -> listOf("All", "Open", "Done")
         Destination.CREATE -> listOf("All", "Note", "Idea", "Work", "Code", "Personal")
         Destination.PROJECT -> listOf("All") + categories
-        Destination.SETTINGS -> listOf("All", "Appearance", "Privacy", "Storage")
+        Destination.SETTINGS -> listOf("All", "Appearance", "Privacy", "Storage", "About")
     }
     Surface(color = colors.canvas, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().then(if (colors.isAmoled) Modifier else Modifier.dotGridBackground(color = colors.mutedInk.copy(alpha = 0.055f), spacing = 12.dp, radius = 0.5.dp))) {
@@ -129,47 +162,97 @@ fun ThoughtsDraftsApp(
                 Spacer(Modifier.height(7.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(filters) { item ->
-                        FilterChip(selected = filter == item, onClick = { filter = item }, label = { Text(item, maxLines = 1, color = categoryAccent(item, colors)) })
+                        FilterChip(selected = filter == item, onClick = { filter = item }, modifier = Modifier.calmSelectionPop(filter == item), label = { Text(item, maxLines = 1, color = categoryAccent(item, colors)) })
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                Crossfade(
+                AnimatedContent(
                     targetState = destination,
-                    animationSpec = tween(durationMillis = 150),
+                    transitionSpec = {
+                        (fadeIn(tween(140)) + slideInHorizontally(tween(170)) { it / 24 }) togetherWith
+                            (fadeOut(tween(100)) + slideOutHorizontally(tween(170)) { -it / 24 })
+                    },
                     label = "tab-content"
                 ) { activeDestination ->
+                    saveableStateHolder.SaveableStateProvider(activeDestination.name) {
                     when (activeDestination) {
-                        Destination.HOME -> HomeContent(
+                        Destination.HOME -> Column {
+                            BatchBStatus(notesStatus)
+                            HomeContent(
+                            hapticsEnabled = preferences.haptics,
                             notes = notes.filter { filter == "All" || (filter == "Pinned" && it.pinned) || it.category == filter },
                             cardTilt = preferences.cardTilt,
                             denseGrid = preferences.denseGrid,
-                            onOpen = { editingNote = it; filter = it.category; destination = Destination.CREATE }
-                        )
-                        Destination.TODO -> TodoContent(
-                            tasks.filter { filter == "All" || (filter == "Open" && !it.completed) || (filter == "Done" && it.completed) },
+                            onOpen = { editingNoteId = it.id; filter = it.category; destination = Destination.CREATE }
+                            )
+                        }
+                        Destination.TODO -> BatchBTodoContent(
+                            tasks = tasks.filter { filter == "All" || (filter == "Open" && !it.completed) || (filter == "Done" && it.completed) },
+                            status = tasksStatus,
                             onToggle = { task, checked -> viewModel.setTaskCompleted(task.id, checked) },
-                            onAdd = { title, priority -> viewModel.saveTask(TaskEntity(UUID.randomUUID().toString(), title, priority = priority)) }
+                            onSave = { viewModel.saveTask(it) },
+                            onDelete = { viewModel.deleteTask(it) }
                         )
-                        Destination.CREATE -> EditorContent(
+                        Destination.CREATE -> BatchBEditorContent(
                             note = editingNote,
                             category = filter.takeIf { it != "All" } ?: editingNote?.category ?: "Note",
-                            onSave = { viewModel.saveNote(it); editingNote = it; destination = Destination.HOME; filter = "All" },
-                            onDelete = { note -> viewModel.deleteNote(note.id); editingNote = null; destination = Destination.HOME; filter = "All" },
-                            onFlagsChange = { pinned, archived -> editingNote?.let { viewModel.updateNoteFlags(it.id, pinned, archived) } }
+                            attachments = voiceMemos,
+                            onSave = { viewModel.saveNote(it); editingNoteId = it.id; editorDirty = false; destination = Destination.HOME; filter = "All" },
+                            onAutosave = { viewModel.saveNote(it); editingNoteId = it.id },
+                            onDelete = { note -> viewModel.deleteNote(note.id); editingNoteId = null; editorDirty = false; destination = Destination.HOME; filter = "All" },
+                            onDirty = { editorDirty = it },
+                            onAttach = { noteId, path -> viewModel.saveVoiceMemo(noteId, path) },
+                            onDeleteAttachment = { viewModel.deleteVoiceMemo(it) },
+                            onDiscard = { editorDirty = false; destination = Destination.HOME; filter = "All" }
                         )
-                        Destination.PROJECT -> ProjectContent(
-                            notes.filter { filter == "All" || it.category == filter },
-                            onSelectCategory = { category -> filter = category; destination = Destination.HOME }
+                        Destination.PROJECT -> BatchBProjectContent(
+                            projects = projects,
+                            recent = notes.sortedByDescending { it.updatedAt }.take(8),
+                            status = projectsStatus,
+                            onCreate = { viewModel.createProject(it) },
+                            onRename = { projectId, name -> viewModel.renameProject(projectId, name) },
+                            onArchive = { viewModel.archiveProject(it) },
+                            onDelete = { viewModel.deleteProject(it) },
+                            onOpen = { editingNoteId = it.id; destination = Destination.CREATE; filter = it.category },
+                            onOpenVault = { destination = Destination.SETTINGS; filter = "Privacy" }
                         )
                         Destination.SETTINGS -> SettingsContent(preferences, filter, onPreferencesChange, vaultUnlocked, vaultMessage, onVaultUnlock, backupMessage, onBackupExport, onBackupImport, vaultNotes, viewModel::saveVaultNote, viewModel::deleteVaultNote, viewModel::lockVault)
+                    }
                     }
                 }
             }
             BottomNavigation(destination) {
-                if (it == Destination.CREATE) editingNote = null
-                destination = it
-                filter = "All"
+                if (destination == Destination.CREATE && editorDirty && it != Destination.CREATE) confirmLeaveEditor = true
+                else {
+                    if (it == Destination.CREATE) editingNoteId = null
+                    destination = it
+                    filter = "All"
+                }
             }
+            restorePreview?.let { preview ->
+                AlertDialog(
+                    onDismissRequest = onDismissRestore,
+                    title = { Text("Review backup restore") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text("Incoming: ${preview.incomingNotes} notes and ${preview.incomingTasks} tasks.")
+                            Text("New: ${preview.newNotes} notes and ${preview.newTasks} tasks.")
+                            Text("Conflicts to replace: ${preview.noteConflicts} notes and ${preview.taskConflicts} tasks.")
+                            Text("Vault notes and ciphertext are excluded from backups.")
+                            Text("Applying this restore merges records in one database transaction. Matching IDs are replaced.")
+                        }
+                    },
+                    confirmButton = { TextButton(onClick = onConfirmRestore) { Text("Apply restore") } },
+                    dismissButton = { TextButton(onClick = onDismissRestore) { Text("Cancel") } }
+                )
+            }
+            if (confirmLeaveEditor) AlertDialog(
+                onDismissRequest = { confirmLeaveEditor = false },
+                title = { Text("Discard this draft?") },
+                text = { Text("Unsaved editor changes will be lost.") },
+                confirmButton = { TextButton(onClick = { confirmLeaveEditor = false; editorDirty = false; destination = Destination.HOME; filter = "All" }) { Text("Discard") } },
+                dismissButton = { TextButton(onClick = { confirmLeaveEditor = false }) { Text("Keep editing") } }
+            )
         }
     }
 }
@@ -187,7 +270,7 @@ private fun BrandHeader() {
 }
 
 @Composable
-private fun HomeContent(notes: List<NoteEntity>, cardTilt: Boolean, denseGrid: Boolean, onOpen: (NoteEntity) -> Unit) {
+private fun HomeContent(notes: List<NoteEntity>, cardTilt: Boolean, denseGrid: Boolean, hapticsEnabled: Boolean, onOpen: (NoteEntity) -> Unit) {
     val colors = LocalThoughtsDraftsColors.current
     if (notes.isEmpty()) {
         EmptyState("No notes yet", "Create a note to start collecting your thoughts.")
@@ -201,12 +284,13 @@ private fun HomeContent(notes: List<NoteEntity>, cardTilt: Boolean, denseGrid: B
     ) {
         gridItems(notes, key = { it.id }) { note ->
             Column(
-                Modifier.rotate(if (!cardTilt) 0f else if (note.title.length % 2 == 0) -.35f else .35f)
+                Modifier.animateItem()
+                    .rotate(if (!cardTilt) 0f else if (note.title.length % 2 == 0) -.35f else .35f)
                     .background(colors.paper, RoundedCornerShape(4.dp))
                     .border(1.dp, colors.border, RoundedCornerShape(4.dp))
                     .softExtruded()
                     .then(if (note.pinned && !colors.isAmoled) Modifier.maskingTape(color = colors.mustard.copy(alpha = 0.58f)) else Modifier)
-                    .clickable { onOpen(note) }
+                    .paperPress(hapticsEnabled = hapticsEnabled, onClick = { onOpen(note) })
                     .padding(start = 10.dp, top = if (note.pinned) 18.dp else 10.dp, end = 10.dp, bottom = 10.dp)
                     .height(112.dp),
                 verticalArrangement = Arrangement.SpaceBetween
@@ -215,13 +299,17 @@ private fun HomeContent(notes: List<NoteEntity>, cardTilt: Boolean, denseGrid: B
                     Text(note.title, fontWeight = FontWeight.Bold, color = colors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(4.dp))
                     Text(note.body, color = colors.mutedInk, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    if (note.tags.isNotBlank()) Text(note.tags, color = colors.mutedInk, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(note.category, color = categoryAccent(note.category, colors), style = MaterialTheme.typography.labelSmall)
                     if (note.pinned) {
                         Spacer(Modifier.width(5.dp))
                         Text("Pinned", color = colors.coral, style = MaterialTheme.typography.labelSmall)
                     }
+                }
+                Text(java.text.DateFormat.getDateInstance().format(java.util.Date(note.updatedAt)), color = colors.mutedInk, style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
@@ -240,16 +328,22 @@ private fun TodoContent(tasks: List<TaskEntity>, onToggle: (TaskEntity, Boolean)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Priority", color = colors.mutedInk)
-            (0..3).forEach { value -> FilterChip(selected = priority == value, onClick = { priority = value }, label = { Text("P$value") }) }
+            (0..3).forEach { value -> FilterChip(selected = priority == value, onClick = { priority = value }, modifier = Modifier.calmSelectionPop(priority == value), label = { Text("P$value") }) }
         }
         if (tasks.isEmpty()) {
             EmptyState("No tasks", "Add a task above to keep track of what needs doing.")
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 items(tasks, key = { it.id }) { task ->
-                    Row(Modifier.fillMaxWidth().height(52.dp).background(colors.surface, RoundedCornerShape(5.dp)).softExtruded().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val taskAlpha by androidx.compose.animation.core.animateFloatAsState(
+                        targetValue = if (task.completed) 0.6f else 1f,
+                        animationSpec = tween(180),
+                        label = "task-completion-alpha"
+                    )
+                    Row(Modifier.animateItem().graphicsLayer { alpha = taskAlpha }.fillMaxWidth().height(52.dp).background(colors.surface, RoundedCornerShape(5.dp)).softExtruded().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = task.completed, onCheckedChange = { onToggle(task, it) })
-                        Text(task.title, Modifier.weight(1f), color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(task.title, Modifier.weight(1f), color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            textDecoration = if (task.completed) androidx.compose.ui.text.style.TextDecoration.LineThrough else androidx.compose.ui.text.style.TextDecoration.None)
                         Text("P" + task.priority, color = colors.mutedInk, style = MaterialTheme.typography.labelSmall)
                     }
                 }
@@ -353,7 +447,7 @@ private fun ProjectContent(notes: List<NoteEntity>, onSelectCategory: (String) -
     ) {
         gridItems(groups, key = { it.key }) { group ->
             Column(
-                Modifier.fillMaxWidth().height(92.dp).background(colors.paper, RoundedCornerShape(5.dp))
+                Modifier.animateItem().fillMaxWidth().height(92.dp).background(colors.paper, RoundedCornerShape(5.dp))
                      .border(1.dp, categoryAccent(group.key, colors).copy(alpha = 0.78f), RoundedCornerShape(5.dp)).softExtruded()
                     .clickable { onSelectCategory(group.key) }.padding(10.dp),
                 verticalArrangement = Arrangement.SpaceBetween
@@ -369,10 +463,23 @@ private fun ProjectContent(notes: List<NoteEntity>, onSelectCategory: (String) -
 private fun SettingsContent(
     preferences: AppPreferences, section: String, onChange: (AppPreferences) -> Unit,
     vaultUnlocked: Boolean, vaultMessage: String?, onVaultUnlock: () -> Unit,
-    backupMessage: String?, onBackupExport: (BackupFormat) -> Unit, onBackupImport: (BackupFormat) -> Unit,
+    backupMessage: String?, onBackupExport: (BackupFormat, String?) -> Unit, onBackupImport: (BackupFormat, String?) -> Unit,
     vaultNotes: List<VaultNoteContent>, onVaultSave: suspend (String) -> Unit,
     onVaultDelete: suspend (String) -> Unit, onVaultLock: () -> Unit
 ) {
+    val context = LocalContext.current
+    var encryptedAction by remember { mutableStateOf<Pair<BackupFormat, Boolean>?>(null) }
+    var backupPassphrase by rememberSaveable { mutableStateOf("") }
+    val databaseBytes = remember(context) {
+        val database = context.getDatabasePath("thoughtsdrafts.db")
+        listOf(database, File(database.path + "-wal"), File(database.path + "-shm"))
+            .sumOf { if (it.isFile) it.length() else 0L }
+    }
+    val voiceMemoBytes = remember(context) {
+        File(context.filesDir, "voice-memos").takeIf { it.exists() }
+            ?.walkTopDown()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L
+    }
+    Box {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (section == "All" || section == "Appearance") item {
             SettingsPanel("Appearance") {
@@ -389,10 +496,22 @@ private fun SettingsContent(
         if (section == "All" || section == "Privacy") item {
             SettingsPanel("Privacy & Vault") {
                 PreferenceToggle("Hide previews (secure screen)", preferences.hidePreviews) { onChange(preferences.copy(hidePreviews = it)) }
+                Text("Vault auto-lock")
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(0 to "Immediate", 1 to "1 min", 5 to "5 min").forEach { (minutes, label) ->
+                        FilterChip(selected = preferences.autoLockMinutes == minutes,
+                            onClick = { onChange(preferences.copy(autoLockMinutes = minutes)) },
+                            label = { Text(label) })
+                    }
+                }
                 if (vaultUnlocked) {
                     Text("Vault unlocked · encrypted notes stay on this device.")
                     TextButton(onClick = onVaultLock) { Text("Lock Vault") }
-                    VaultNotesPanel(vaultNotes, onVaultSave, onVaultDelete)
+                    AnimatedVisibility(
+                        visible = true,
+                        enter = expandVertically(tween(220)) + fadeIn(tween(180)),
+                        exit = shrinkVertically(tween(0)) + fadeOut(tween(0))
+                    ) { VaultNotesPanel(vaultNotes, onVaultSave, onVaultDelete) }
                 } else {
                     Text("Vault is locked. Authenticate to view or create private notes.")
                     Button(onClick = onVaultUnlock) { Text("Unlock Vault") }
@@ -402,23 +521,65 @@ private fun SettingsContent(
         }
         if (section == "All" || section == "Storage") item {
             SettingsPanel("Search & storage") {
+                Text("Database: ${formatStorageSize(databaseBytes)}")
+                Text("Voice memos: ${formatStorageSize(voiceMemoBytes)}")
                 Text("Room FTS4 search is active. Notes and tasks are stored locally on this device.")
                 Text("Export backup")
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    TextButton(onClick = { onBackupExport(BackupFormat.MARKDOWN) }) { Text("Markdown") }
-                    TextButton(onClick = { onBackupExport(BackupFormat.JSON) }) { Text("JSON") }
-                    TextButton(onClick = { onBackupExport(BackupFormat.ZIP) }) { Text("ZIP") }
+                    TextButton(onClick = { onBackupExport(BackupFormat.MARKDOWN, null) }) { Text("Markdown") }
+                    TextButton(onClick = { onBackupExport(BackupFormat.JSON, null) }) { Text("JSON") }
+                    TextButton(onClick = { onBackupExport(BackupFormat.ZIP, null) }) { Text("ZIP") }
                 }
                 Text("Restore backup")
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    TextButton(onClick = { onBackupImport(BackupFormat.MARKDOWN) }) { Text("Markdown") }
-                    TextButton(onClick = { onBackupImport(BackupFormat.JSON) }) { Text("JSON") }
-                    TextButton(onClick = { onBackupImport(BackupFormat.ZIP) }) { Text("ZIP") }
+                    TextButton(onClick = { onBackupImport(BackupFormat.MARKDOWN, null) }) { Text("Markdown") }
+                    TextButton(onClick = { onBackupImport(BackupFormat.JSON, null) }) { Text("JSON") }
+                    TextButton(onClick = { onBackupImport(BackupFormat.ZIP, null) }) { Text("ZIP") }
                 }
+                TextButton(onClick = { encryptedAction = BackupFormat.JSON to true; backupPassphrase = "" }) { Text("Export encrypted JSON…") }
+                TextButton(onClick = { encryptedAction = BackupFormat.JSON to false; backupPassphrase = "" }) { Text("Restore encrypted JSON…") }
+                Text("Vault policy: Vault notes/ciphertext are excluded from every backup. Only ordinary notes and tasks are included.")
                 backupMessage?.let { Text(it, color = if (it.contains("failed", true)) MaterialTheme.colorScheme.error else LocalThoughtsDraftsColors.current.mutedInk) }
             }
         }
+        if (section == "All" || section == "About") item {
+            SettingsPanel("About ThoughtsDrafts") {
+                Text("Version ${BuildConfig.VERSION_NAME}")
+                Text("Build ${BuildConfig.VERSION_CODE}")
+                Text("Stored locally on this device.")
+            }
+        }
     }
+            encryptedAction?.let { (format, exporting) ->
+            AlertDialog(
+                onDismissRequest = { encryptedAction = null; backupPassphrase = "" },
+                title = { Text(if (exporting) "Encrypt backup" else "Unlock encrypted backup") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Use at least 8 characters. This passphrase cannot be recovered.")
+                        OutlinedTextField(value = backupPassphrase, onValueChange = { backupPassphrase = it },
+                            singleLine = true, label = { Text("Backup passphrase") },
+                            visualTransformation = PasswordVisualTransformation())
+                    }
+                },
+                confirmButton = {
+                    TextButton(enabled = backupPassphrase.length >= 8, onClick = {
+                        val passphrase = backupPassphrase
+                        encryptedAction = null
+                        backupPassphrase = ""
+                        if (exporting) onBackupExport(format, passphrase) else onBackupImport(format, passphrase)
+                    }) { Text(if (exporting) "Continue" else "Choose backup") }
+                },
+                dismissButton = { TextButton(onClick = { encryptedAction = null; backupPassphrase = "" }) { Text("Cancel") } }
+            )
+        }
+    }
+}
+
+private fun formatStorageSize(bytes: Long): String = when {
+    bytes < 1024L -> "$bytes B"
+    bytes < 1024L * 1024L -> String.format(Locale.getDefault(), "%.1f KB", bytes / 1024.0)
+    else -> String.format(Locale.getDefault(), "%.1f MB", bytes / (1024.0 * 1024.0))
 }
 
 @Composable
@@ -562,12 +723,29 @@ private fun BottomNavigation(selected: Destination, onSelect: (Destination) -> U
                 selected = selected == destination,
                 onClick = { onSelect(destination) },
                 icon = {
-                    when (destination) {
-                        Destination.HOME -> Icon(Icons.Default.Home, contentDescription = "Home")
-                        Destination.TODO -> Icon(Icons.Default.CheckBox, contentDescription = "To-Do")
-                        Destination.CREATE -> Icon(Icons.AutoMirrored.Filled.NoteAdd, contentDescription = "Create")
-                        Destination.PROJECT -> Icon(Icons.Default.Folder, contentDescription = "Project")
-                        Destination.SETTINGS -> Icon(Icons.Default.Settings, contentDescription = "Settings")
+                    val selectedScale by androidx.compose.animation.core.animateFloatAsState(
+                        targetValue = if (selected == destination) 1.08f else 1f,
+                        animationSpec = androidx.compose.animation.core.spring(
+                            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
+                            stiffness = androidx.compose.animation.core.Spring.StiffnessMedium
+                        ),
+                        label = "navigation-icon-scale"
+                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Box(Modifier.graphicsLayer { scaleX = selectedScale; scaleY = selectedScale }) {
+                            when (destination) {
+                                Destination.HOME -> Icon(Icons.Default.Home, contentDescription = "Home")
+                                Destination.TODO -> Icon(Icons.Default.CheckBox, contentDescription = "To-Do")
+                                Destination.CREATE -> Icon(Icons.AutoMirrored.Filled.NoteAdd, contentDescription = "Create")
+                                Destination.PROJECT -> Icon(Icons.Default.Folder, contentDescription = "Project")
+                                Destination.SETTINGS -> Icon(Icons.Default.Settings, contentDescription = "Settings")
+                            }
+                        }
+                        Box(
+                            Modifier.width(if (selected == destination) 18.dp else 0.dp)
+                                .height(3.dp)
+                                .background(if (selected == destination) colors.mustard else Color.Transparent, CircleShape)
+                        )
                     }
                 },
                 label = { Text(destination.label) },

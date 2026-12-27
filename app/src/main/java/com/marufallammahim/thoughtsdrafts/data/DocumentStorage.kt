@@ -29,6 +29,22 @@ class BackupService(private val storage: DocumentStorage) {
             BackupCodec.decode(input.readBounded(MAX_BACKUP_INPUT_BYTES), format)
         }
 
+    fun exportEncrypted(uri: String, snapshot: BackupSnapshot, format: BackupFormat, passphrase: CharArray) {
+        val plain = BackupCodec.encode(snapshot, format)
+        try {
+            val encrypted = EncryptedBackupCodec.encrypt(plain, passphrase)
+            storage.openWrite(uri).use { it.write(encrypted) }
+        } finally {
+            plain.fill(0)
+        }
+    }
+
+    fun importEncrypted(uri: String, format: BackupFormat, passphrase: CharArray): BackupSnapshot =
+        storage.openRead(uri).use { input ->
+            val plain = EncryptedBackupCodec.decrypt(input.readBounded(MAX_BACKUP_INPUT_BYTES), passphrase)
+            try { BackupCodec.decode(plain, format) } finally { plain.fill(0) }
+        }
+
     private companion object {
         const val MAX_BACKUP_INPUT_BYTES = 24 * 1024 * 1024
     }

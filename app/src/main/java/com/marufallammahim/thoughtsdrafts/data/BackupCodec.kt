@@ -75,7 +75,7 @@ object BackupCodec{
  private fun toJson(s:BackupSnapshot):String{
   val root=JSONObject().put("format","thoughtsdrafts").put("version",VERSION)
   val ns=JSONArray()
-  s.notes.forEach{n->ns.put(JSONObject().put("id",n.id).put("title",n.title).put("body",n.body).put("category",n.category).put("projectId",n.projectId?:JSONObject.NULL).put("pinned",n.pinned).put("archived",n.archived).put("createdAt",n.createdAt).put("updatedAt",n.updatedAt))}
+  s.notes.forEach{n->ns.put(JSONObject().put("id",n.id).put("title",n.title).put("body",n.body).put("category",n.category).put("projectId",n.projectId?:JSONObject.NULL).put("pinned",n.pinned).put("archived",n.archived).put("createdAt",n.createdAt).put("updatedAt",n.updatedAt).put("tags",n.tags))}
   val ts=JSONArray()
   s.tasks.forEach{t->ts.put(JSONObject().put("id",t.id).put("title",t.title).put("completed",t.completed).put("priority",t.priority).put("dueAt",t.dueAt?:JSONObject.NULL).put("category",t.category).put("updatedAt",t.updatedAt))}
   return root.put("notes",ns).put("tasks",ts).toString()
@@ -84,7 +84,7 @@ object BackupCodec{
   val root=JSONObject(raw)
   if(root.getString("format")!="thoughtsdrafts"||root.getInt("version")!=VERSION)throw BackupValidationException("Unsupported backup format or version")
   val ns=root.getJSONArray("notes");val ts=root.getJSONArray("tasks")
-  val notes=(0 until ns.length()).map{i->val n=ns.getJSONObject(i);NoteEntity(n.getString("id"),n.getString("title"),n.getString("body"),n.getString("category"),if(n.isNull("projectId"))null else n.getString("projectId"),n.getBoolean("pinned"),n.getBoolean("archived"),n.getLong("createdAt"),n.getLong("updatedAt"))}
+  val notes=(0 until ns.length()).map{i->val n=ns.getJSONObject(i);NoteEntity(n.getString("id"),n.getString("title"),n.getString("body"),n.getString("category"),if(n.isNull("projectId"))null else n.getString("projectId"),n.getBoolean("pinned"),n.getBoolean("archived"),n.getLong("createdAt"),n.getLong("updatedAt"),n.optString("tags", ""))}
   val tasks=(0 until ts.length()).map{i->val t=ts.getJSONObject(i);TaskEntity(t.getString("id"),t.getString("title"),t.getBoolean("completed"),t.getInt("priority"),if(t.isNull("dueAt"))null else t.getLong("dueAt"),t.getString("category"),t.getLong("updatedAt"))}
   BackupSnapshot(notes,tasks)
  }catch(e:BackupValidationException){throw e}catch(e:Exception){throw BackupValidationException("Invalid backup data: required fields are missing or malformed")}
@@ -106,4 +106,70 @@ object BackupCodec{
   if(s.notes.map{it.id}.distinct().size!=s.notes.size||s.tasks.map{it.id}.distinct().size!=s.tasks.size)
    throw BackupValidationException("Backup contains duplicate record identifiers")
  }
+}
+
+
+/** Versioned authenticated envelope for ordinary backups. Vault rows are not represented by BackupSnapshot. */
+object EncryptedBackupCodec {
+    private val magic = byteArrayOf(0x54, 0x44, 0x42, 0x4b)
+    private const val VERSION: Byte = 1
+    private const val ITERATIONS = 210_000
+    private const val SALT_BYTES = 16
+    private const val NONCE_BYTES = 12
+    private const val TAG_BITS = 128
+
+    fun encrypt(plainText: ByteArray, passphrase: CharArray): ByteArray {
+        requirePassphrase(passphrase)
+        val salt = ByteArray(SALT_BYTES).also { java.security.SecureRandom().nextBytes(it) }
+        val nonce = ByteArray(NONCE_BYTES).also { java.security.SecureRandom().nextBytes(it) }
+        try {
+            val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, deriveKey(passphrase, salt), javax.crypto.spec.GCMParameterSpec(TAG_BITS, nonce))
+            cipher.updateAAD(magic + byteArrayOf(VERSION))
+            return magic + byteArrayOf(VERSION) + salt + nonce + cipher.doFinal(plainText)
+        } finally {
+            passphrase.fill('\u0000')
+        }
+    }
+
+    fun decrypt(envelope: ByteArray, passphrase: CharArray): ByteArray {
+        requirePassphrase(passphrase)
+        try {
+            val headerSize = magic.size + 1 + SALT_BYTES + NONCE_BYTES
+            if (envelope.size < headerSize + TAG_BITS / 8 ||
+                !envelope.copyOfRange(0, magic.size).contentEquals(magic) ||
+                envelope[magic.size] != VERSION
+            ) throw BackupValidationException("Unsupported or malformed encrypted backup")
+            var offset = magic.size + 1
+            val salt = envelope.copyOfRange(offset, offset + SALT_BYTES)
+            offset += SALT_BYTES
+            val nonce = envelope.copyOfRange(offset, offset + NONCE_BYTES)
+            offset += NONCE_BYTES
+            val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(javax.crypto.Cipher.DECRYPT_MODE, deriveKey(passphrase, salt), javax.crypto.spec.GCMParameterSpec(TAG_BITS, nonce))
+            cipher.updateAAD(magic + byteArrayOf(VERSION))
+            return try {
+                cipher.doFinal(envelope.copyOfRange(offset, envelope.size))
+            } catch (_: javax.crypto.AEADBadTagException) {
+                throw BackupValidationException("Passphrase is incorrect or encrypted backup integrity check failed")
+            }
+        } finally {
+            passphrase.fill('\u0000')
+        }
+    }
+
+    private fun deriveKey(passphrase: CharArray, salt: ByteArray): javax.crypto.SecretKey {
+        val spec = javax.crypto.spec.PBEKeySpec(passphrase, salt, ITERATIONS, 256)
+        return try {
+            val raw = javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+            try { javax.crypto.spec.SecretKeySpec(raw, "AES") } finally { raw.fill(0) }
+        } finally { spec.clearPassword() }
+    }
+
+    private fun requirePassphrase(passphrase: CharArray) {
+        if (passphrase.size < 8) {
+            passphrase.fill('\u0000')
+            throw BackupValidationException("Passphrase must contain at least 8 characters")
+        }
+    }
 }

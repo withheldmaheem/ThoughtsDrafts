@@ -138,6 +138,59 @@ class NotesDatabaseMigrationTest {
         }
     }
 
+
+    @Test fun versionTwoMigratesToThreeWithoutLosingNotesTasksFtsOrVault() = runBlocking {
+        helper.createDatabase(TEST_DATABASE, 2).apply {
+            execSQL("""
+                INSERT INTO notes (id, title, body, category, projectId, pinned, archived, createdAt, updatedAt)
+                VALUES ('kept-note', 'migration keyword', 'body remains searchable', 'Work', NULL, 1, 0, 300, 301)
+            """.trimIndent())
+            execSQL("""
+                INSERT INTO tasks (id, title, completed, priority, dueAt, category, updatedAt)
+                VALUES ('kept-task', 'Existing task', 0, 2, 999999999999, 'Study', 302)
+            """.trimIndent())
+            execSQL("""
+                INSERT INTO vault_notes (id, ciphertext, createdAt, updatedAt)
+                VALUES ('kept-vault', 'opaque-ciphertext', 303, 304)
+            """.trimIndent())
+            close()
+        }
+
+        helper.runMigrationsAndValidate(TEST_DATABASE, 3, true, NotesDatabase.MIGRATION_2_3).close()
+
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val database = Room.databaseBuilder(context, NotesDatabase::class.java, TEST_DATABASE)
+            .addMigrations(NotesDatabase.MIGRATION_1_2, NotesDatabase.MIGRATION_2_3).build()
+        try {
+            val migratedNote = database.notesDao().getNote("kept-note")
+                ?: error("Migrated note was not found")
+            assertEquals("migration keyword", migratedNote.title)
+            assertEquals("", migratedNote.tags)
+            assertEquals(listOf("kept-note"), database.notesDao().searchNotes("\"migration\"*").first().map { it.id })
+
+            database.openHelper.readableDatabase.query("SELECT title, dueAt, category FROM tasks WHERE id = 'kept-task'").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("Existing task", cursor.getString(0))
+                assertEquals(999999999999L, cursor.getLong(1))
+                assertEquals("Study", cursor.getString(2))
+            }
+            assertEquals("opaque-ciphertext", database.vaultDao().getVaultNote("kept-vault")?.ciphertext)
+
+            database.projectDao().upsertProject(ProjectEntity("project-1", "Migration project"))
+            database.notesDao().upsertNote(migratedNote.copy(projectId = "project-1"))
+            database.voiceMemoDao().upsert(VoiceMemoEntity("memo-1", "kept-note", "/data/user/0/app/files/memo.m4a"))
+            assertEquals(1, database.projectDao().activeNoteCount("project-1"))
+            assertEquals(1, database.voiceMemoDao().observeForNote("kept-note").first().size)
+
+            database.notesDao().upsertNote(migratedNote.copy(title = "updated migration keyword"))
+            assertTrue(database.notesDao().searchNotes("\"migration\"*").first().isEmpty())
+            assertEquals(listOf("kept-note"), database.notesDao().searchNotes("\"updated\"*").first().map { it.id })
+        } finally {
+            database.close()
+            context.deleteDatabase(TEST_DATABASE)
+        }
+    }
+
     private companion object {
         const val TEST_DATABASE = "thoughtsdrafts-migration-test.db"
     }

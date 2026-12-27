@@ -17,7 +17,7 @@ Last updated: 2026-12-27
 12. No fake data/counts, empty handlers, TODO placeholders, ignored tests, silent catches or fabricated verification.
 13. Do not merge to main or deploy without explicit owner approval.
 
-## Toolchain snapshot (baseline CI verified; current batch pending)
+## Toolchain snapshot (Batch C1 CI verified; Batch C2 pending)
 - JDK 17
 - Android SDK platform: platforms;android-36
 - Android build-tools: 36.0.0
@@ -37,7 +37,7 @@ Format: Date | Branch Name | Base | Purpose | Status | Key Files Touched
 | 2026-12-27 | feat/production-local-first-compose-app | c7f208cf45a8742095d76914b156f36466d79f69 | Pin Biometric 1.1.0 after CI proved 1.4.0 requires API 36.1 and 1.3.0 cannot be resolved | Committed in f3538184726f4c8b24d2765c99540d58b62265dc; verification pending | gradle/libs.versions.toml |
 
 ## Branch guardrails
-- Active branch: feat/production-local-first-compose-app.
+- Active branch: feat/v2-motion-and-checklist-complete (single authorized development branch; main remains untouched).
 - Do not switch branches unless necessary; log each event immediately.
 - Do not merge into main; no approval has been given.
 - Keep development and CI fixes on this feature branch.
@@ -163,9 +163,54 @@ Format: Date | Branch Name | Base | Purpose | Status | Key Files Touched
 - Merge is gated on the feature-branch workflow change passing CI. Download readiness is confirmed only after the post-merge main run completes and the APK artifact is listed.
 
 
+## v2.0 Batch A — calm tactile motion (2026-12-27)
+- Centralize timing and interaction scales in `ui/components/MotionSpecs.kt`; do not scatter motion constants across screens. Compose animation APIs are used so platform Animator duration scaling is respected.
+- Keep haptic feedback preference-gated through persisted `AppPreferences.haptics`. The current shared paper press uses a short Compose haptic tick and a 100 ms 0.97x press followed by a spring release.
+- Destination content uses a small fade + horizontal slide; lazy content uses placement animation. AMOLED remains governed by existing border-based Neumorphic modifiers; do not add elevation shadows in the motion layer.
+- Vault panel entrance is animated only while unlocked; its exit timing is zero so lock/background state does not intentionally fade plaintext out. Verify actual composition removal and FLAG_SECURE on device.
+- Add the v2 branch to CI push triggers, but retain the exact main-only APK artifact guard without broadening it.
+
+
+## Lazy item animation API correction (2026-12-27)
+- Call `Modifier.animateItem()` inside LazyColumn/LazyVerticalGrid item content using the implicit LazyItemScope/LazyGridItemScope receiver; do not import `animateItem` from lazy package paths. CI run 52032587737 confirmed those imports are unresolved with the repository's Compose BOM.
+
+
 ## Bounded backup import decision (2026-12-27)
 - Apply the 24 MiB maximum to the complete SAF input stream for JSON, Markdown and ZIP alike, not only to ZIP entries after archive parsing.
-- Read in fixed-size chunks and reject as soon as the next chunk would exceed the cap. Do not call `readBytes()` or allocate an unbounded input buffer.
-- Throw `BackupValidationException` before calling `BackupCodec.decode()`; close the SAF stream through `use` on both success and failure.
-- The JVM regression test uses an oversized non-ZIP JSON stream so the input boundary itself is tested independently of ZIP decompression limits.
-- Main-only Debug APK artifact guard is exactly `if: github.ref == 'refs/heads/main'`, as required. No secrets or signing material are added.
+- Read in fixed-size chunks and reject as soon as the next chunk would exceed the cap. Do not call readBytes() or allocate an unbounded input buffer.
+- Throw BackupValidationException before calling BackupCodec.decode(); close the SAF stream through use on both success and failure.
+- The JVM regression test uses oversized non-ZIP JSON input so the input boundary itself is tested independently of ZIP decompression limits.
+- Main-only Debug APK artifact guard is exactly if: github.ref == 'refs/heads/main'. No secrets or signing material are added.
+
+## Room v2→v3 and Batch B persistence decision (2026-12-27)
+- Version 3 adds `tags` to existing notes plus dedicated `projects` and `voice_memos` tables. Existing notes/tasks retain their rows and primary keys.
+- MIGRATION_2_3 performs `ALTER TABLE notes ADD COLUMN tags TEXT NOT NULL DEFAULT ''` and creates the new tables/index only. It does not drop/recreate notes, notes_fts, FTS4 sync triggers, or vault_notes.
+- Voice memo audio remains an app-private `.m4a` file; Room stores its ID, owning note ID, file path and timestamp. Note deletion removes its associated audio files and metadata.
+- Recent files are derived from real persisted notes ordered by updatedAt. Project deletion detaches notes rather than deleting their content; archive hides the project from the active list.
+- The exact `3.json` must be generated by KSP in CI, downloaded and inspected before it is committed; never hand-author schema identity hashes.
+
+## KSP and Room default-value verification (2026-12-27)
+- `NoteEntity.tags` uses `@ColumnInfo(defaultValue = "''")` to match the migration SQL `ALTER TABLE notes ADD COLUMN tags TEXT NOT NULL DEFAULT ''` and the KSP-generated v3 schema. Keep the annotation and migration default synchronized.
+- CI runs Debug KSP/build/test/lint first and Release assembly in a second Gradle invocation. This serializes schema writes and avoids the parallel variant KSP JSON EOF race observed on run #157.
+- KSP-generated schema 3.json is committed only after CI artifact generation and inspection. Identity hash currently generated: `4d9a804382f9e963900b051ef6fffe47`.
+
+
+## DEC-0XX — Batch C1 settings, release signing and voice memo behavior (2026-12-27)
+- Vault auto-lock uses persisted minute values 0/1/5. A process foreground transition cancels a pending timer; backgrounding schedules the selected delay, and zero locks immediately.
+- Release signing is optional and enabled only when store file, store password, key alias and key password are all supplied by environment variables or an untracked root keystore.properties file. Otherwise release output remains unsigned.
+- Voice memo pause/resume is exposed through the recorder contract; Android's MediaRecorder adapter checks API 26+ and the controller measures active segments with a monotonic clock so paused time is excluded.
+- Storage figures report the actual database plus WAL/SHM files and app-private voice-memos directory.
+
+
+## v2.0 Batch C1 verification
+- Commit e9594238175c36340215fc7031eab378c7b2128a passed Android CI run 52041272455 (run #167): Debug build/lint/JVM tests/androidTest source compilation passed; Release assembly passed; Room schema artifact uploaded. Feature branch produced no APK artifact, matching the exact main-push-only condition.
+- Physical-device checks remain open: Vault lifecycle auto-lock, real storage figures, microphone pause/resume/interruption, and platform behavior.
+
+## v2.0 Batch C2 decisions
+- Encrypted ordinary backups use PBKDF2-HMAC-SHA256 with 210,000 iterations, random 16-byte salt, AES-256-GCM, random 12-byte nonce and 128-bit authentication tag. The fixed envelope version defines KDF parameters; GCM authentication rejects wrong passphrases and modified ciphertext before payload decoding.
+- Encrypted backup passphrases require at least eight characters, are transient, are not persisted, and char buffers are cleared after use. Plaintext encoded/decrypted byte arrays are cleared by BackupService after encryption/decode.
+- Vault rows/ciphertext are always excluded. BackupSnapshot includes only ordinary notes and tasks; this is a fixed security boundary, not a selectable inclusion setting.
+- Restore preview counts incoming/new/conflicting note/task IDs. The user must confirm; then DAO restoreSnapshot applies one Room transaction with REPLACE semantics for matching stable IDs.
+- Editor history is a bounded 80-entry pure Kotlin value model; formatting transformations are isolated for deterministic JVM tests.
+- ProjectDao, NotesViewModel and five-tab Compose tests are instrumentation tests. CI compiles these sources only; emulator/device execution remains mandatory before marking them verified.
+- CI run 52042708717 failed because encrypted BackupCodecTest methods were outside the test class. Commit 6f71d960 corrected the fixture scope, switched to the Compose junit4.v2 rule, and preserved NotesViewModel's public one-Application constructor alongside the injected-database constructor. Follow-up CI run 52043065638 passed Debug build/lint/JVM tests/androidTest compilation and Release assembly; no compiler/lint warning lines were reported. Instrumentation execution remains device-only.

@@ -31,7 +31,7 @@ This file and the three companion root files are the durable project record. Upd
 10. No fake/sample production content, fabricated counts, empty handlers, TODO stubs, silent catches, ignored tests or unsupported verification claims.
 
 ## Live status snapshot
-- Active branch: feat/production-local-first-compose-app.
+- Active branch: feat/v2-motion-and-checklist-complete (single active development branch; main remains untouched).
 - Baseline source/dependency commit: f3538184726f4c8b24d2765c99540d58b62265dc. Schema preflight commit: 22fa23c3f9e1070bc4bb760a0a85e207934e7677. Pure-Kotlin batch commit: 880d1172d36e26bcb3e4bc6cc06120fafc9744b2 (corrected head pending CI).
 - Latest API 36.1 platform adjustment commit base: 6bae7ff9b55cdff824dba4870e530f0a46f8c3be; its earlier parent: d065efc18019663e72dfe7322f6b450f18137a0a.
 - Done & verified: Android SDK/Gradle setup, biometric 1.1.0 resolution, baseline debug assembly and baseline JVM tests passed in Actions run 52018031376.
@@ -148,10 +148,59 @@ Root cause: icon symbol unavailable through the declared Material icons artifact
 - Workflow change is on the feature branch and must pass its own CI before PR merge. Main-only APK is produced only by a successful push run on `main` after merge.
 
 
+## v2.0 Batch A — calm tactile motion (2026-12-27)
+- Created `feat/v2-motion-and-checklist-complete` from `main` commit `74b05becccbea9ad93508688978d42ad766c7f29`.
+- Batch A adds reusable `ui/components/MotionSpecs.kt` and integrates press-scale/haptic feedback (respecting `AppPreferences.haptics`), chip selection pop, fade/slide destination transitions, lazy item placement animation, task completion opacity/strike, navigation icon pop/indicator, and animated Vault reveal. These changes are committed together with all four root ledgers.
+- Remaining motion details are explicitly pending in TASK_CHECKLIST.md; no claim of full tactile animation completion or CI verification until the single Batch A run finishes. Physical-device behavior remains unverified.
+- Android CI push trigger now includes this feature branch. Debug APK upload condition remains exactly `github.event_name == 'push' && github.ref == 'refs/heads/main'` and is therefore excluded from this branch and PR events.
+
+
+## Batch A compile correction (2026-12-27)
+- CI run `52032587737` failed in Kotlin compilation because `androidx.compose.foundation.lazy.animateItem` and `androidx.compose.foundation.lazy.grid.animateItem` were imported as top-level functions. In this Compose API the `animateItem()` extension is supplied by the implicit lazy item scope, so explicit imports are invalid and were removed.
+- The first run's schema artifact uploaded, but build/lint/tests did not complete successfully. A fresh CI run against the correction commit is required. No Batch A green status is claimed.
+
+
 ## Phase 0 blocker correction (2026-12-27)
-- Main baseline: `74b05becccbea9ad93508688978d42ad766c7f29`.
-- Created blocker branch `fix/v1.0-backup-import-limit` from main before further v2 work.
-- Source audit found `BackupService.import()` still used unbounded `InputStream.readBytes()`, even though ZIP decompression was separately capped. The import stream now has a hard 24 MiB cap for every format, enforced while reading in fixed-size chunks before decoding.
-- Added a JVM test using oversized non-ZIP JSON input to verify the cap is enforced before the decoder.
-- Updated the main-only Debug APK condition to the requested exact `if: github.ref == 'refs/heads/main'`; the artifact remains unavailable on feature refs and PR merge refs.
-- Current Phase 0 commit and CI verification are pending; do not mark this gate complete until the branch's CI run is green.
+- Main baseline: 74b05becccbea9ad93508688978d42ad766c7f29.
+- Created blocker branch fix/v1.0-backup-import-limit from main before further v2 work.
+- BackupService.import() previously used unbounded InputStream.readBytes(); it now enforces a 24 MiB hard cap for every format using fixed-size streaming reads before decoding.
+- Added a JVM test using oversized non-ZIP JSON input to verify the cap before decoder invocation.
+- Updated the main-only Debug APK condition to the exact if: github.ref == 'refs/heads/main'.
+- Commit 8c414764c97ff9a82bfbf6bf52e60337435cedd3 was merged after green CI run 52034245943.
+
+## Batch B implementation (2026-12-27)
+- Sync commit 901d3c3e75ffb760c62ffb8947143f76885f3e27 includes the two-parent main→v2 merge. Sync CI run 52034980070 passed on commit dcf5b1a7466e35111c0f247a6163ab7c92e9d244.
+- PR #2 audited status markers for checklist items 8–108 are restored directly from commit 8c414764c97ff9a82bfbf6bf52e60337435cedd3; Batch A execution notes remain intact.
+- Batch B source adds note tags, ProjectEntity/ProjectDao/ProjectRepository, VoiceMemoEntity/DAO, task edit/delete/due-date flows, editor saveable state/autosave/history/formatting, persisted .m4a metadata and Room MIGRATION_2_3.
+- Do not claim Batch B CI success or physical-device verification until the generated schema artifact is inspected, exact 3.json is committed, and final target-branch CI completes.
+
+## Batch B verification results (2026-12-27)
+- PR #2 merged as 8c414764c97ff9a82bfbf6bf52e60337435cedd3; main→v2 two-parent sync commit 901d3c3e75ffb760c62ffb8947143f76885f3e27; sync CI #156 (52034980070) green.
+- PR #2 audited statuses for numbered checklist items 8–108 were restored from the merge commit. The 154-item ledger is now 42 [x], 84 [/], 28 [ ], 0 [~]. Batch A notes remain preserved.
+- Batch B staging CI #160 (52036792149) and schema-commit CI #161 (52037175864) passed. Debug build, JVM unit tests, Android-test source compilation, lint and release assembly all passed; #161 also committed the exact KSP-generated Room 3.json to the staging branch.
+- KSP schema v3 identity hash: 4d9a804382f9e963900b051ef6fffe47. Schema contains notes.tags defaultValue '', the original FTS4 unicode61 table with all four sync triggers, unchanged vault_notes ciphertext table, tasks, projects and voice_memos.
+- Batch B code is assembled for the target branch; target-branch CI must still pass before it is called fully verified. Device/emulator migration execution, process-death restore, audio playback/attachment lifecycle, and UI/accessibility regression remain pending.
+
+
+## Batch B target verification (2026-12-27)
+- Target feature-branch CI run 52037580385 passed on commit 418293a674b7171b76d083ea343a999739a7cc55: Debug build, JVM unit tests, Android-test source compilation, lint, sequential Release assembly and Room schema artifact upload succeeded. Debug APK correctly skipped off main.
+- The KSP-generated schema 3.json committed to the branch has identity hash 4d9a804382f9e963900b051ef6fffe47. The migration test source compiles, but MigrationTestHelper instrumentation was not executed on a device/emulator.
+- Batch A motion source remains present and has green CI runs 52032882356 and 52034980070. Detailed motion polish and device-level checks remain open.
+- No emulator/physical-device tests were run by this workflow; biometric, FLAG_SECURE, process-death, audio playback/attachment, SAF and Light/Paper/AMOLED visual acceptance remain pending.
+
+
+## Batch C1 — Settings, signing, lifecycle and voice memo (2026-12-27)
+- Implemented persisted Vault auto-lock choices (Immediate / 1 min / 5 min), a main-thread delayed lock, foreground cancellation and observer disposal.
+- Added on-disk database/WAL/SHM and app-private voice-memo size reporting, plus BuildConfig version/build display.
+- Added optional release signing from environment variables or an untracked root keystore.properties; incomplete signing material leaves release unsigned. No credentials are stored in source.
+- Added recorder/controller pause-resume state and monotonic elapsed-time accounting with deterministic JVM coverage; Android MediaRecorder pause/resume is guarded at API 26+.
+- Tightened APK publication to require push + refs/heads/main. Batch C1 CI run 52041272455 passed debug build/lint/JVM tests/androidTest compilation, unsigned release assembly and Room schema upload; feature branch published no APK. Physical-device lifecycle/microphone checks remain pending.
+
+
+## Current branch state — v2.0 (2026-12-27)
+- Active development branch: withheldmaheem/ThoughtsDrafts:feat/v2-motion-and-checklist-complete. This is the only authorized work target; no additional branch is to be created without owner approval. Production main is not modified or merged.
+- Batch C1 commit e9594238175c36340215fc7031eab378c7b2128a is green: Android CI run 52041272455 (run #167) completed successfully. Debug build/lint/JVM tests/androidTest source compilation, unsigned release assembly and Room schema artifact upload passed. No APK artifact was published from this feature branch, as intended by the main-only upload guard.
+- Batch C2 is implemented on the active branch: PBKDF2-HMAC-SHA256 + AES-GCM encrypted ordinary backup, bounded encrypted SAF import/export, Vault exclusion policy, restore conflict preview/transaction confirmation, project DAO/repository tests, ViewModel and five-tab Compose instrumentation tests, and pure JVM editor history/formatting tests.
+- C2 run #168 (52042708717) exposed an encrypted test fixture-scope error and a deprecated Compose rule. Both were fixed in commit 6f71d960299c933f56c88510f97cad86bf623f48. C2 run #169 (52043065638) is green: Debug build, lint, JVM tests, androidTest source compilation, Release assembly and Room schema artifact upload all passed. The feature-branch APK upload was skipped as intended. The successful run reported no compiler/lint warning lines.
+- NotesViewModel now retains a public Application-only constructor for AndroidViewModelFactory while exposing an injectable database constructor for instrumentation tests.
+- C2 device/instrumentation execution remains pending. CI compiles androidTest but does not run it; ProjectDao, NotesViewModel, five-tab Compose navigation, real SAF encrypted import/export, restore dialog/merge and physical-device acceptance still require emulator/device execution.

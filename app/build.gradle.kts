@@ -1,3 +1,18 @@
+import java.util.Properties
+
+val releaseSigningProperties = Properties().apply {
+    val propertiesFile = rootProject.file("keystore.properties")
+    if (propertiesFile.isFile) propertiesFile.inputStream().use { load(it) }
+}
+fun releaseSigningValue(property: String, environmentVariable: String): String? =
+    System.getenv(environmentVariable)?.takeIf { it.isNotBlank() }
+        ?: releaseSigningProperties.getProperty(property)?.takeIf { it.isNotBlank() }
+val releaseStoreFile = releaseSigningValue("storeFile", "THOUGHTSDRAFTS_STORE_FILE")
+val releaseStorePassword = releaseSigningValue("storePassword", "THOUGHTSDRAFTS_STORE_PASSWORD")
+val releaseKeyAlias = releaseSigningValue("keyAlias", "THOUGHTSDRAFTS_KEY_ALIAS")
+val releaseKeyPassword = releaseSigningValue("keyPassword", "THOUGHTSDRAFTS_KEY_PASSWORD")
+val hasReleaseSigning = listOf(releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword).all { it != null }
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -14,6 +29,19 @@ android {
         versionCode = 1
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+    signingConfigs {
+        if (hasReleaseSigning) create("release") {
+            storeFile = rootProject.file(releaseStoreFile!!)
+            storePassword = releaseStorePassword
+            keyAlias = releaseKeyAlias
+            keyPassword = releaseKeyPassword
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -65,3 +93,9 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
+
+
+// Optional release signing: set THOUGHTSDRAFTS_STORE_FILE,
+// THOUGHTSDRAFTS_STORE_PASSWORD, THOUGHTSDRAFTS_KEY_ALIAS and
+// THOUGHTSDRAFTS_KEY_PASSWORD, or place the same keys in an untracked
+// root keystore.properties file. Without all four values, release stays unsigned.

@@ -1,43 +1,113 @@
 package com.marufallammahim.thoughtsdrafts.ui
+
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.marufallammahim.thoughtsdrafts.data.BackupSnapshot
+import com.marufallammahim.thoughtsdrafts.data.BackupRestorePreview
 import com.marufallammahim.thoughtsdrafts.data.NoteEntity
 import com.marufallammahim.thoughtsdrafts.data.NotesDatabase
 import com.marufallammahim.thoughtsdrafts.data.NotesRepository
+import com.marufallammahim.thoughtsdrafts.data.ProjectRepository
 import com.marufallammahim.thoughtsdrafts.data.TaskEntity
+import com.marufallammahim.thoughtsdrafts.data.VoiceMemoEntity
 import com.marufallammahim.thoughtsdrafts.security.VaultCrypto
 import com.marufallammahim.thoughtsdrafts.security.VaultRepository
 import com.marufallammahim.thoughtsdrafts.security.VaultSession
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.io.File
+
+data class ContentStatus(val loading: Boolean = true, val error: String? = null)
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class NotesViewModel(application: Application) : AndroidViewModel(application) {
-    private val database = NotesDatabase.get(application)
+class NotesViewModel private constructor(
+    application: Application,
+    private val database: NotesDatabase,
+    @Suppress("UNUSED_PARAMETER") marker: Unit
+) : AndroidViewModel(application) {
+    constructor(application: Application) : this(application, NotesDatabase.get(application), Unit)
+    constructor(application: Application, database: NotesDatabase) : this(application, database, Unit)
     private val repository = NotesRepository(database.notesDao())
+    private val projectRepository = ProjectRepository(database.projectDao())
     private val vaultRepository = VaultRepository(database.vaultDao(), VaultCrypto(), VaultSession.appSession)
     private val query = MutableStateFlow("")
+    private val notesStatusState = MutableStateFlow(ContentStatus())
+    private val tasksStatusState = MutableStateFlow(ContentStatus())
+    private val projectsStatusState = MutableStateFlow(ContentStatus())
+
     val searchQuery = query
+    val notesStatus = notesStatusState
+    val tasksStatus = tasksStatusState
+    val projectsStatus = projectsStatusState
+
     val notes = query.flatMapLatest { text ->
         if (text.isBlank()) repository.observeNotes() else repository.searchNotes(text)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-    val tasks = repository.observeTasks().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-    val vaultNotes = vaultRepository.observeDecryptedNotes().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    }.onStart { notesStatusState.value = ContentStatus(loading = true) }
+        .onEach { notesStatusState.value = ContentStatus(loading = false) }
+        .catch { notesStatusState.value = ContentStatus(error = it.message ?: "Notes could not be loaded") }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val tasks = repository.observeTasks()
+        .onStart { tasksStatusState.value = ContentStatus(loading = true) }
+        .onEach { tasksStatusState.value = ContentStatus(loading = false) }
+        .catch { tasksStatusState.value = ContentStatus(error = it.message ?: "Tasks could not be loaded") }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val projects = projectRepository.observeProjects()
+        .onStart { projectsStatusState.value = ContentStatus(loading = true) }
+        .onEach { projectsStatusState.value = ContentStatus(loading = false) }
+        .catch { projectsStatusState.value = ContentStatus(error = it.message ?: "Projects could not be loaded") }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val vaultNotes = vaultRepository.observeDecryptedNotes()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     fun setSearchQuery(value: String) { query.value = value }
     fun saveNote(note: NoteEntity) = viewModelScope.launch { repository.saveNote(note) }
-    fun deleteNote(id: String) = viewModelScope.launch { repository.deleteNote(id) }
-    fun updateNoteFlags(id: String, pinned: Boolean, archived: Boolean) = viewModelScope.launch { repository.updateNoteFlags(id, pinned, archived) }
+
+    fun deleteNote(id: String) = viewModelScope.launch {
+        database.voiceMemoDao().observeForNote(id).first().forEach { memo ->
+            File(memo.filePath).delete()
+            database.voiceMemoDao().delete(memo.id)
+        }
+        repository.deleteNote(id)
+    }
+
+    fun updateNoteFlags(id: String, pinned: Boolean, archived: Boolean) =
+        viewModelScope.launch { repository.updateNoteFlags(id, pinned, archived) }
+
     suspend fun exportSnapshot(): BackupSnapshot = repository.exportSnapshot()
+    suspend fun previewRestore(snapshot: BackupSnapshot): BackupRestorePreview = repository.previewRestore(snapshot)
     suspend fun restoreSnapshot(snapshot: BackupSnapshot) = repository.restoreSnapshot(snapshot)
     suspend fun saveVaultNote(text: String) = vaultRepository.save(text)
     suspend fun deleteVaultNote(id: String) = vaultRepository.delete(id)
     fun lockVault() = VaultSession.appSession.lock()
+
     fun saveTask(task: TaskEntity) = viewModelScope.launch { repository.saveTask(task) }
-    fun setTaskCompleted(id: String, completed: Boolean) = viewModelScope.launch { repository.setTaskCompleted(id, completed) }
+    fun deleteTask(id: String) = viewModelScope.launch { repository.deleteTask(id) }
+    fun setTaskCompleted(id: String, completed: Boolean) =
+        viewModelScope.launch { repository.setTaskCompleted(id, completed) }
+
+    fun createProject(name: String) = viewModelScope.launch { projectRepository.create(name) }
+    fun renameProject(id: String, name: String) = viewModelScope.launch { projectRepository.rename(id, name) }
+    fun archiveProject(id: String) = viewModelScope.launch { projectRepository.archive(id) }
+    fun deleteProject(id: String) = viewModelScope.launch { projectRepository.delete(id) }
+
+    fun observeVoiceMemos(noteId: String) = database.voiceMemoDao().observeForNote(noteId)
+    fun saveVoiceMemo(noteId: String, path: String) = viewModelScope.launch {
+        database.voiceMemoDao().upsert(VoiceMemoEntity(java.util.UUID.randomUUID().toString(), noteId, path))
+    }
+    fun deleteVoiceMemo(id: String) = viewModelScope.launch {
+        database.voiceMemoDao().get(id)?.let { File(it.filePath).delete() }
+        database.voiceMemoDao().delete(id)
+    }
 }
