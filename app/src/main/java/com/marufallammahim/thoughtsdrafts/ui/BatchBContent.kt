@@ -287,7 +287,7 @@ fun BatchBEditorContent(note: NoteEntity?, category: String, projects: List<Proj
             Text("Pinned", Modifier.weight(1f), color = colors.ink); PaperPillToggle(pinned) { pinned = it }
             Text("Archived", Modifier.weight(1f), color = colors.ink); PaperPillToggle(archived) { archived = it }
         }
-        OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text("Title") }, singleLine = true)
+        PaperInput(title, { title = it }, Modifier.fillMaxWidth(), "Title", 22.sp)
         PaperInput(tags, { tags = it }, Modifier.fillMaxWidth(), "#tags")
         Box {
             OutlinedButton(onClick = { projectMenuExpanded = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
