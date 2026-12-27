@@ -389,6 +389,7 @@ private fun SettingsContent(
     storageRefreshKey: Int
 ) {
     val context = LocalContext.current
+    val colors = LocalThoughtsDraftsColors.current
     var encryptedAction by remember { mutableStateOf<Pair<BackupFormat, Boolean>?>(null) }
     var backupPassphrase by remember { mutableStateOf("") }
     var databaseBytes by remember { mutableStateOf(0L) }
