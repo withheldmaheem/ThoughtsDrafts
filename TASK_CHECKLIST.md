@@ -220,7 +220,7 @@ Never remove items. Add new items and use [~] only with an explanation.
 
 ## rememberSaveable import correction (2026-12-27)
 - [x] Correct MainActivity.kt and ThoughtsDraftsApp.kt to import androidx.compose.runtime.saveable.rememberSaveable.
-- [ ] Re-run CI against the correction commit; confirm Kotlin compilation, JVM tests, androidTest source compilation, lint, unsigned release assembly and Room schema artifact.
+- [x] Re-run CI against the correction commit; run 52050887477 confirmed Kotlin compilation, JVM tests, androidTest source compilation, lint, unsigned release assembly and Room schema artifact.
 - [ ] Recheck the five UI smoothness changes on a physical device after CI.
 
 
