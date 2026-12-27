@@ -142,20 +142,17 @@ fun BatchBEditorContent(note: NoteEntity?, category: String, attachments: List<V
     var savedLabel by rememberSaveable(note?.id) { mutableStateOf("Saved") }
     var confirmDelete by remember { mutableStateOf(false) }
     var confirmDiscard by remember { mutableStateOf(false) }
-    var history by rememberSaveable(note?.id) { mutableStateOf(listOf(body)) }
+    var historyEntries by rememberSaveable(note?.id) { mutableStateOf(listOf(body)) }
     var historyIndex by rememberSaveable(note?.id) { mutableIntStateOf(0) }
+    val history = EditorTextHistory(historyEntries, historyIndex)
     val dirty = title != note?.title.orEmpty() || tags != note?.tags.orEmpty() || body != note?.body.orEmpty() || pinned != (note?.pinned ?: false) || archived != (note?.archived ?: false)
     fun updateBody(value: String) {
         body = value
-        history = (history.take(historyIndex + 1) + value).takeLast(80)
-        historyIndex = history.lastIndex
+        val next = history.push(value)
+        historyEntries = next.entries
+        historyIndex = next.index
     }
-    fun format(mark: String) {
-        val transformed = if (mark == "- [ ] " || mark == "- " || mark == "### ") body.lines().joinToString("\n") { if (it.isBlank()) it else mark + it }
-            else if (mark == "CODE") "    " + body.replace("\n", "\n    ")
-            else mark + body + mark
-        updateBody(transformed)
-    }
+    fun format(mark: String) { updateBody(EditorFormatting.apply(body, mark)) }
     LaunchedEffect(dirty) { onDirty(dirty) }
     BackHandler(dirty) { confirmDiscard = true }
     LaunchedEffect(title, tags, body, pinned, archived, category, note?.id) {
@@ -178,8 +175,8 @@ fun BatchBEditorContent(note: NoteEntity?, category: String, attachments: List<V
         OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text("Title") }, singleLine = true)
         OutlinedTextField(tags, { tags = it }, Modifier.fillMaxWidth(), label = { Text("Tags (comma separated)") }, singleLine = true)
         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            TextButton(enabled = historyIndex > 0, onClick = { historyIndex--; body = history[historyIndex] }) { Text("Undo") }
-            TextButton(enabled = historyIndex < history.lastIndex, onClick = { historyIndex++; body = history[historyIndex] }) { Text("Redo") }
+            TextButton(enabled = history.canUndo, onClick = { val previous = history.undo(); historyEntries = previous.entries; historyIndex = previous.index; body = previous.current }) { Text("Undo") }
+            TextButton(enabled = history.canRedo, onClick = { val next = history.redo(); historyEntries = next.entries; historyIndex = next.index; body = next.current }) { Text("Redo") }
             TextButton(onClick = { format("**") }) { Text("Bold") }
             TextButton(onClick = { format("_") }) { Text("Italic") }
         }

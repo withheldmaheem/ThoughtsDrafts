@@ -107,3 +107,69 @@ object BackupCodec{
    throw BackupValidationException("Backup contains duplicate record identifiers")
  }
 }
+
+
+/** Versioned authenticated envelope for ordinary backups. Vault rows are not represented by BackupSnapshot. */
+object EncryptedBackupCodec {
+    private val magic = byteArrayOf(0x54, 0x44, 0x42, 0x4b)
+    private const val VERSION: Byte = 1
+    private const val ITERATIONS = 210_000
+    private const val SALT_BYTES = 16
+    private const val NONCE_BYTES = 12
+    private const val TAG_BITS = 128
+
+    fun encrypt(plainText: ByteArray, passphrase: CharArray): ByteArray {
+        requirePassphrase(passphrase)
+        val salt = ByteArray(SALT_BYTES).also { java.security.SecureRandom().nextBytes(it) }
+        val nonce = ByteArray(NONCE_BYTES).also { java.security.SecureRandom().nextBytes(it) }
+        try {
+            val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, deriveKey(passphrase, salt), javax.crypto.spec.GCMParameterSpec(TAG_BITS, nonce))
+            cipher.updateAAD(magic + byteArrayOf(VERSION))
+            return magic + byteArrayOf(VERSION) + salt + nonce + cipher.doFinal(plainText)
+        } finally {
+            passphrase.fill('\u0000')
+        }
+    }
+
+    fun decrypt(envelope: ByteArray, passphrase: CharArray): ByteArray {
+        requirePassphrase(passphrase)
+        try {
+            val headerSize = magic.size + 1 + SALT_BYTES + NONCE_BYTES
+            if (envelope.size < headerSize + TAG_BITS / 8 ||
+                !envelope.copyOfRange(0, magic.size).contentEquals(magic) ||
+                envelope[magic.size] != VERSION
+            ) throw BackupValidationException("Unsupported or malformed encrypted backup")
+            var offset = magic.size + 1
+            val salt = envelope.copyOfRange(offset, offset + SALT_BYTES)
+            offset += SALT_BYTES
+            val nonce = envelope.copyOfRange(offset, offset + NONCE_BYTES)
+            offset += NONCE_BYTES
+            val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(javax.crypto.Cipher.DECRYPT_MODE, deriveKey(passphrase, salt), javax.crypto.spec.GCMParameterSpec(TAG_BITS, nonce))
+            cipher.updateAAD(magic + byteArrayOf(VERSION))
+            return try {
+                cipher.doFinal(envelope.copyOfRange(offset, envelope.size))
+            } catch (_: javax.crypto.AEADBadTagException) {
+                throw BackupValidationException("Passphrase is incorrect or encrypted backup integrity check failed")
+            }
+        } finally {
+            passphrase.fill('\u0000')
+        }
+    }
+
+    private fun deriveKey(passphrase: CharArray, salt: ByteArray): javax.crypto.SecretKey {
+        val spec = javax.crypto.spec.PBEKeySpec(passphrase, salt, ITERATIONS, 256)
+        return try {
+            val raw = javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+            try { javax.crypto.spec.SecretKeySpec(raw, "AES") } finally { raw.fill(0) }
+        } finally { spec.clearPassword() }
+    }
+
+    private fun requirePassphrase(passphrase: CharArray) {
+        if (passphrase.size < 8) {
+            passphrase.fill('\u0000')
+            throw BackupValidationException("Passphrase must contain at least 8 characters")
+        }
+    }
+}

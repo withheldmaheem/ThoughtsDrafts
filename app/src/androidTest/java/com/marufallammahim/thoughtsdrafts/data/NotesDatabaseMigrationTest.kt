@@ -162,9 +162,10 @@ class NotesDatabaseMigrationTest {
         val database = Room.databaseBuilder(context, NotesDatabase::class.java, TEST_DATABASE)
             .addMigrations(NotesDatabase.MIGRATION_1_2, NotesDatabase.MIGRATION_2_3).build()
         try {
-            val note = database.notesDao().getNote("kept-note")
-            assertEquals("migration keyword", note?.title)
-            assertEquals("", note?.tags)
+            val migratedNote = database.notesDao().getNote("kept-note")
+                ?: error("Migrated note was not found")
+            assertEquals("migration keyword", migratedNote.title)
+            assertEquals("", migratedNote.tags)
             assertEquals(listOf("kept-note"), database.notesDao().searchNotes("\"migration\"*").first().map { it.id })
 
             database.openHelper.readableDatabase.query("SELECT title, dueAt, category FROM tasks WHERE id = 'kept-task'").use { cursor ->
@@ -176,12 +177,12 @@ class NotesDatabaseMigrationTest {
             assertEquals("opaque-ciphertext", database.vaultDao().getVaultNote("kept-vault")?.ciphertext)
 
             database.projectDao().upsertProject(ProjectEntity("project-1", "Migration project"))
-            database.notesDao().upsertNote(note!!.copy(projectId = "project-1"))
+            database.notesDao().upsertNote(migratedNote.copy(projectId = "project-1"))
             database.voiceMemoDao().upsert(VoiceMemoEntity("memo-1", "kept-note", "/data/user/0/app/files/memo.m4a"))
             assertEquals(1, database.projectDao().activeNoteCount("project-1"))
             assertEquals(1, database.voiceMemoDao().observeForNote("kept-note").first().size)
 
-            database.notesDao().upsertNote(note!!.copy(title = "updated migration keyword"))
+            database.notesDao().upsertNote(migratedNote.copy(title = "updated migration keyword"))
             assertTrue(database.notesDao().searchNotes("\"migration\"*").first().isEmpty())
             assertEquals(listOf("kept-note"), database.notesDao().searchNotes("\"updated\"*").first().map { it.id })
         } finally {

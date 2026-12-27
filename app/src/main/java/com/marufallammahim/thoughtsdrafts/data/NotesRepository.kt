@@ -26,6 +26,17 @@ class NotesRepository(
         BackupSnapshot(dao.exportNotes(), dao.exportTasks())
     }
 
+    suspend fun previewRestore(snapshot: BackupSnapshot): BackupRestorePreview = withContext(dispatchers.io) {
+        val noteIds = dao.exportNotes().mapTo(hashSetOf()) { it.id }
+        val taskIds = dao.exportTasks().mapTo(hashSetOf()) { it.id }
+        BackupRestorePreview(
+            incomingNotes = snapshot.notes.size,
+            incomingTasks = snapshot.tasks.size,
+            noteConflicts = snapshot.notes.count { it.id in noteIds },
+            taskConflicts = snapshot.tasks.count { it.id in taskIds }
+        )
+    }
+
     suspend fun restoreSnapshot(snapshot: BackupSnapshot) = withContext(dispatchers.io) {
         dao.restoreSnapshot(snapshot.notes, snapshot.tasks)
     }
@@ -58,4 +69,15 @@ class ProjectRepository(
         projects.detachNotes(id, System.currentTimeMillis())
         projects.deleteProject(id)
     }
+}
+
+
+data class BackupRestorePreview(
+    val incomingNotes: Int,
+    val incomingTasks: Int,
+    val noteConflicts: Int,
+    val taskConflicts: Int
+) {
+    val newNotes: Int get() = incomingNotes - noteConflicts
+    val newTasks: Int get() = incomingTasks - taskConflicts
 }

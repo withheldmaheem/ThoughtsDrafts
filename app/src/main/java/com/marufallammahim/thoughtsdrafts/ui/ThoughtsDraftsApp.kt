@@ -80,6 +80,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import com.marufallammahim.thoughtsdrafts.data.AppPreferences
 import com.marufallammahim.thoughtsdrafts.data.BackupFormat
+import com.marufallammahim.thoughtsdrafts.data.BackupRestorePreview
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.marufallammahim.thoughtsdrafts.data.NoteEntity
 import com.marufallammahim.thoughtsdrafts.data.ProjectEntity
 import com.marufallammahim.thoughtsdrafts.data.TaskEntity
@@ -110,8 +112,11 @@ fun ThoughtsDraftsApp(
     vaultMessage: String?,
     onVaultUnlock: () -> Unit,
     backupMessage: String?,
-    onBackupExport: (BackupFormat) -> Unit,
-    onBackupImport: (BackupFormat) -> Unit
+    onBackupExport: (BackupFormat, String?) -> Unit,
+    onBackupImport: (BackupFormat, String?) -> Unit,
+    restorePreview: BackupRestorePreview?,
+    onConfirmRestore: () -> Unit,
+    onDismissRestore: () -> Unit
 ) {
     val colors = LocalThoughtsDraftsColors.current
     val notes by viewModel.notes.collectAsStateWithLifecycle()
@@ -223,6 +228,23 @@ fun ThoughtsDraftsApp(
                     destination = it
                     filter = "All"
                 }
+            }
+            restorePreview?.let { preview ->
+                AlertDialog(
+                    onDismissRequest = onDismissRestore,
+                    title = { Text("Review backup restore") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text("Incoming: ${preview.incomingNotes} notes and ${preview.incomingTasks} tasks.")
+                            Text("New: ${preview.newNotes} notes and ${preview.newTasks} tasks.")
+                            Text("Conflicts to replace: ${preview.noteConflicts} notes and ${preview.taskConflicts} tasks.")
+                            Text("Vault notes and ciphertext are excluded from backups.")
+                            Text("Applying this restore merges records in one database transaction. Matching IDs are replaced.")
+                        }
+                    },
+                    confirmButton = { TextButton(onClick = onConfirmRestore) { Text("Apply restore") } },
+                    dismissButton = { TextButton(onClick = onDismissRestore) { Text("Cancel") } }
+                )
             }
             if (confirmLeaveEditor) AlertDialog(
                 onDismissRequest = { confirmLeaveEditor = false },
@@ -441,11 +463,13 @@ private fun ProjectContent(notes: List<NoteEntity>, onSelectCategory: (String) -
 private fun SettingsContent(
     preferences: AppPreferences, section: String, onChange: (AppPreferences) -> Unit,
     vaultUnlocked: Boolean, vaultMessage: String?, onVaultUnlock: () -> Unit,
-    backupMessage: String?, onBackupExport: (BackupFormat) -> Unit, onBackupImport: (BackupFormat) -> Unit,
+    backupMessage: String?, onBackupExport: (BackupFormat, String?) -> Unit, onBackupImport: (BackupFormat, String?) -> Unit,
     vaultNotes: List<VaultNoteContent>, onVaultSave: suspend (String) -> Unit,
     onVaultDelete: suspend (String) -> Unit, onVaultLock: () -> Unit
 ) {
     val context = LocalContext.current
+    var encryptedAction by remember { mutableStateOf<Pair<BackupFormat, Boolean>?>(null) }
+    var backupPassphrase by rememberSaveable { mutableStateOf("") }
     val databaseBytes = remember(context) {
         val database = context.getDatabasePath("thoughtsdrafts.db")
         listOf(database, File(database.path + "-wal"), File(database.path + "-shm"))
@@ -455,6 +479,7 @@ private fun SettingsContent(
         File(context.filesDir, "voice-memos").takeIf { it.exists() }
             ?.walkTopDown()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L
     }
+    Box {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (section == "All" || section == "Appearance") item {
             SettingsPanel("Appearance") {
@@ -501,16 +526,19 @@ private fun SettingsContent(
                 Text("Room FTS4 search is active. Notes and tasks are stored locally on this device.")
                 Text("Export backup")
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    TextButton(onClick = { onBackupExport(BackupFormat.MARKDOWN) }) { Text("Markdown") }
-                    TextButton(onClick = { onBackupExport(BackupFormat.JSON) }) { Text("JSON") }
-                    TextButton(onClick = { onBackupExport(BackupFormat.ZIP) }) { Text("ZIP") }
+                    TextButton(onClick = { onBackupExport(BackupFormat.MARKDOWN, null) }) { Text("Markdown") }
+                    TextButton(onClick = { onBackupExport(BackupFormat.JSON, null) }) { Text("JSON") }
+                    TextButton(onClick = { onBackupExport(BackupFormat.ZIP, null) }) { Text("ZIP") }
                 }
                 Text("Restore backup")
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    TextButton(onClick = { onBackupImport(BackupFormat.MARKDOWN) }) { Text("Markdown") }
-                    TextButton(onClick = { onBackupImport(BackupFormat.JSON) }) { Text("JSON") }
-                    TextButton(onClick = { onBackupImport(BackupFormat.ZIP) }) { Text("ZIP") }
+                    TextButton(onClick = { onBackupImport(BackupFormat.MARKDOWN, null) }) { Text("Markdown") }
+                    TextButton(onClick = { onBackupImport(BackupFormat.JSON, null) }) { Text("JSON") }
+                    TextButton(onClick = { onBackupImport(BackupFormat.ZIP, null) }) { Text("ZIP") }
                 }
+                TextButton(onClick = { encryptedAction = BackupFormat.JSON to true; backupPassphrase = "" }) { Text("Export encrypted JSON…") }
+                TextButton(onClick = { encryptedAction = BackupFormat.JSON to false; backupPassphrase = "" }) { Text("Restore encrypted JSON…") }
+                Text("Vault policy: Vault notes/ciphertext are excluded from every backup. Only ordinary notes and tasks are included.")
                 backupMessage?.let { Text(it, color = if (it.contains("failed", true)) MaterialTheme.colorScheme.error else LocalThoughtsDraftsColors.current.mutedInk) }
             }
         }
@@ -520,6 +548,30 @@ private fun SettingsContent(
                 Text("Build ${BuildConfig.VERSION_CODE}")
                 Text("Stored locally on this device.")
             }
+        }
+    }
+            encryptedAction?.let { (format, exporting) ->
+            AlertDialog(
+                onDismissRequest = { encryptedAction = null; backupPassphrase = "" },
+                title = { Text(if (exporting) "Encrypt backup" else "Unlock encrypted backup") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Use at least 8 characters. This passphrase cannot be recovered.")
+                        OutlinedTextField(value = backupPassphrase, onValueChange = { backupPassphrase = it },
+                            singleLine = true, label = { Text("Backup passphrase") },
+                            visualTransformation = PasswordVisualTransformation())
+                    }
+                },
+                confirmButton = {
+                    TextButton(enabled = backupPassphrase.length >= 8, onClick = {
+                        val passphrase = backupPassphrase
+                        encryptedAction = null
+                        backupPassphrase = ""
+                        if (exporting) onBackupExport(format, passphrase) else onBackupImport(format, passphrase)
+                    }) { Text(if (exporting) "Continue" else "Choose backup") }
+                },
+                dismissButton = { TextButton(onClick = { encryptedAction = null; backupPassphrase = "" }) { Text("Cancel") } }
+            )
         }
     }
 }

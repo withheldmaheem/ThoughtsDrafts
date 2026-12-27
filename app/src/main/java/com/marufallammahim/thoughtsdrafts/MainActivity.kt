@@ -19,6 +19,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.marufallammahim.thoughtsdrafts.data.AppPreferences
 import com.marufallammahim.thoughtsdrafts.data.BackupFormat
+import com.marufallammahim.thoughtsdrafts.data.BackupSnapshot
+import com.marufallammahim.thoughtsdrafts.data.BackupRestorePreview
 import com.marufallammahim.thoughtsdrafts.data.BackupService
 import com.marufallammahim.thoughtsdrafts.data.SafDocumentStorage
 import com.marufallammahim.thoughtsdrafts.data.UserPreferences
@@ -50,6 +52,9 @@ class MainActivity : FragmentActivity() {
             LaunchedEffect(preferences.autoLockMinutes) { vaultAutoLock.updateAutoLockMinutes(preferences.autoLockMinutes) }
             var backupMessage by remember { mutableStateOf<String?>(null) }
             var importFormat by rememberSaveable { mutableStateOf(BackupFormat.JSON) }
+            var importPassphrase by remember { mutableStateOf<String?>(null) }
+            var pendingRestoreSnapshot by remember { mutableStateOf<BackupSnapshot?>(null) }
+            var restorePreview by remember { mutableStateOf<BackupRestorePreview?>(null) }
             val createMarkdown = androidx.activity.compose.rememberLauncherForActivityResult(
                 ActivityResultContracts.CreateDocument("text/markdown")
             ) { uri ->
@@ -83,17 +88,42 @@ class MainActivity : FragmentActivity() {
                         .onFailure { backupMessage = it.message ?: "Backup export failed." }
                 }
             }
+            val createEncryptedJson = androidx.activity.compose.rememberLauncherForActivityResult(
+                ActivityResultContracts.CreateDocument("application/octet-stream")
+            ) { uri ->
+                val passphrase = importPassphrase
+                importPassphrase = null
+                if (uri != null && passphrase != null) lifecycleScope.launch {
+                    runCatching {
+                        val snapshot = notesViewModel.exportSnapshot()
+                        withContext(Dispatchers.IO) {
+                            BackupService(SafDocumentStorage(contentResolver)).exportEncrypted(
+                                uri.toString(), snapshot, BackupFormat.JSON, passphrase.toCharArray()
+                            )
+                        }
+                    }.onSuccess { backupMessage = "Encrypted backup saved. Keep the passphrase safe; it cannot be recovered." }
+                        .onFailure { backupMessage = it.message ?: "Encrypted backup export failed." }
+                }
+            }
             val openBackup = androidx.activity.compose.rememberLauncherForActivityResult(
                 ActivityResultContracts.OpenDocument()
             ) { uri ->
-                if (uri != null) lifecycleScope.launch {
+                if (uri == null) {
+                    importPassphrase = null
+                } else lifecycleScope.launch {
                     try {
+                        val passphrase = importPassphrase
+                        importPassphrase = null
+                        val service = BackupService(SafDocumentStorage(contentResolver))
                         val snapshot = withContext(Dispatchers.IO) {
-                            BackupService(SafDocumentStorage(contentResolver)).import(uri.toString(), importFormat)
+                            if (passphrase == null) service.import(uri.toString(), importFormat)
+                            else service.importEncrypted(uri.toString(), importFormat, passphrase.toCharArray())
                         }
-                        notesViewModel.restoreSnapshot(snapshot)
-                        backupMessage = "Restored ${snapshot.notes.size} notes and ${snapshot.tasks.size} tasks."
+                        pendingRestoreSnapshot = snapshot
+                        restorePreview = notesViewModel.previewRestore(snapshot)
+                        backupMessage = "Review the restore summary before applying changes."
                     } catch (error: Exception) {
+                        importPassphrase = null
                         backupMessage = error.message ?: "Backup restore failed."
                     }
                 }
@@ -123,22 +153,39 @@ class MainActivity : FragmentActivity() {
                         }
                     },
                     backupMessage = backupMessage,
-                    onBackupExport = { format ->
-                        when (format) {
+                    onBackupExport = { format, passphrase ->
+                        if (passphrase != null) {
+                            importPassphrase = passphrase
+                            createEncryptedJson.launch("ThoughtsDrafts-encrypted-backup.tdbk")
+                        } else when (format) {
                             BackupFormat.MARKDOWN -> createMarkdown.launch("ThoughtsDrafts-backup.md")
                             BackupFormat.JSON -> createJson.launch("ThoughtsDrafts-backup.json")
                             BackupFormat.ZIP -> createZip.launch("ThoughtsDrafts-backup.zip")
                         }
                     },
-                    onBackupImport = { format ->
+                    onBackupImport = { format, passphrase ->
                         importFormat = format
-                        val mime = when (format) {
+                        importPassphrase = passphrase
+                        val mime = if (passphrase != null) arrayOf("application/octet-stream", "application/x-binary")
+                        else when (format) {
                             BackupFormat.MARKDOWN -> arrayOf("text/markdown", "text/plain")
                             BackupFormat.JSON -> arrayOf("application/json")
                             BackupFormat.ZIP -> arrayOf("application/zip", "application/x-zip-compressed")
                         }
                         openBackup.launch(mime)
-                    }
+                    },
+                    restorePreview = restorePreview,
+                    onConfirmRestore = {
+                        val snapshot = pendingRestoreSnapshot
+                        if (snapshot != null) lifecycleScope.launch {
+                            runCatching { notesViewModel.restoreSnapshot(snapshot) }
+                                .onSuccess { backupMessage = "Restored ${snapshot.notes.size} notes and ${snapshot.tasks.size} tasks." }
+                                .onFailure { backupMessage = it.message ?: "Backup restore failed." }
+                            pendingRestoreSnapshot = null
+                            restorePreview = null
+                        }
+                    },
+                    onDismissRestore = { pendingRestoreSnapshot = null; restorePreview = null }
                 )
             }
         }

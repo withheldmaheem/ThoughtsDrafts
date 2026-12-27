@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.marufallammahim.thoughtsdrafts.data.BackupSnapshot
+import com.marufallammahim.thoughtsdrafts.data.BackupRestorePreview
 import com.marufallammahim.thoughtsdrafts.data.NoteEntity
 import com.marufallammahim.thoughtsdrafts.data.NotesDatabase
 import com.marufallammahim.thoughtsdrafts.data.NotesRepository
@@ -28,8 +29,10 @@ import java.io.File
 data class ContentStatus(val loading: Boolean = true, val error: String? = null)
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class NotesViewModel(application: Application) : AndroidViewModel(application) {
-    private val database = NotesDatabase.get(application)
+class NotesViewModel(
+    application: Application,
+    private val database: NotesDatabase = NotesDatabase.get(application)
+) : AndroidViewModel(application) {
     private val repository = NotesRepository(database.notesDao())
     private val projectRepository = ProjectRepository(database.projectDao())
     private val vaultRepository = VaultRepository(database.vaultDao(), VaultCrypto(), VaultSession.appSession)
@@ -80,6 +83,7 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { repository.updateNoteFlags(id, pinned, archived) }
 
     suspend fun exportSnapshot(): BackupSnapshot = repository.exportSnapshot()
+    suspend fun previewRestore(snapshot: BackupSnapshot): BackupRestorePreview = repository.previewRestore(snapshot)
     suspend fun restoreSnapshot(snapshot: BackupSnapshot) = repository.restoreSnapshot(snapshot)
     suspend fun saveVaultNote(text: String) = vaultRepository.save(text)
     suspend fun deleteVaultNote(id: String) = vaultRepository.delete(id)

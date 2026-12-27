@@ -72,6 +72,24 @@ class NotesRepositoryTest {
         assertEquals(null, dao.lastSearchQuery)
     }
 
+    @Test fun restorePreviewCountsIncomingNewAndConflictingStableIds() = runTest {
+        val dao = RecordingNotesDao().apply {
+            notes += NoteEntity("existing-note", "Existing", "Body")
+            tasks += TaskEntity("existing-task", "Existing task")
+        }
+        val incoming = BackupSnapshot(
+            notes = listOf(NoteEntity("existing-note", "Replacement", "New"), NoteEntity("new-note", "New", "Body")),
+            tasks = listOf(TaskEntity("existing-task", "Replacement"), TaskEntity("new-task", "New task"))
+        )
+        val preview = NotesRepository(dao).previewRestore(incoming)
+        assertEquals(2, preview.incomingNotes)
+        assertEquals(2, preview.incomingTasks)
+        assertEquals(1, preview.noteConflicts)
+        assertEquals(1, preview.taskConflicts)
+        assertEquals(1, preview.newNotes)
+        assertEquals(1, preview.newTasks)
+    }
+
     private class TestDispatchers(override val io: CoroutineDispatcher) : DispatcherProvider
 
     private class RecordingNotesDao : NotesDao {

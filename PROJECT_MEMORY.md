@@ -31,7 +31,7 @@ This file and the three companion root files are the durable project record. Upd
 10. No fake/sample production content, fabricated counts, empty handlers, TODO stubs, silent catches, ignored tests or unsupported verification claims.
 
 ## Live status snapshot
-- Active branch: feat/production-local-first-compose-app.
+- Active branch: feat/v2-motion-and-checklist-complete (single active development branch; main remains untouched).
 - Baseline source/dependency commit: f3538184726f4c8b24d2765c99540d58b62265dc. Schema preflight commit: 22fa23c3f9e1070bc4bb760a0a85e207934e7677. Pure-Kotlin batch commit: 880d1172d36e26bcb3e4bc6cc06120fafc9744b2 (corrected head pending CI).
 - Latest API 36.1 platform adjustment commit base: 6bae7ff9b55cdff824dba4870e530f0a46f8c3be; its earlier parent: d065efc18019663e72dfe7322f6b450f18137a0a.
 - Done & verified: Android SDK/Gradle setup, biometric 1.1.0 resolution, baseline debug assembly and baseline JVM tests passed in Actions run 52018031376.
@@ -195,3 +195,10 @@ Root cause: icon symbol unavailable through the declared Material icons artifact
 - Added optional release signing from environment variables or an untracked root keystore.properties; incomplete signing material leaves release unsigned. No credentials are stored in source.
 - Added recorder/controller pause-resume state and monotonic elapsed-time accounting with deterministic JVM coverage; Android MediaRecorder pause/resume is guarded at API 26+.
 - Tightened APK publication to require push + refs/heads/main. Source changes are committed for CI verification; no CI/device result is claimed here.
+
+
+## Current branch state — v2.0 (2026-12-27)
+- Active development branch: withheldmaheem/ThoughtsDrafts:feat/v2-motion-and-checklist-complete. This is the only authorized work target; no additional branch is to be created without owner approval. Production main is not modified or merged.
+- Batch C1 commit e9594238175c36340215fc7031eab378c7b2128a is green: Android CI run 52041272455 (run #167) completed successfully. Debug build/lint/JVM tests/androidTest source compilation, unsigned release assembly and Room schema artifact upload passed. No APK artifact was published from this feature branch, as intended by the main-only upload guard.
+- Batch C2 source is included in the next atomic branch update: PBKDF2-HMAC-SHA256 + AES-GCM encrypted ordinary backup, bounded encrypted SAF import/export, Vault exclusion policy, restore conflict preview/transaction confirmation, project DAO/repository tests, ViewModel and five-tab Compose instrumentation tests, and pure JVM editor history/formatting tests.
+- C2 CI and all C2 device/instrumentation execution remain pending. CI compiles androidTest but does not run it; do not mark emulator/physical-device acceptance complete from compilation alone.
