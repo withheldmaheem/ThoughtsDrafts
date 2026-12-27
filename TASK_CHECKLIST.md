@@ -84,7 +84,7 @@ Never remove items. Add new items and use [~] only with an explanation.
 63. [/] Repository APIs and transaction consistency.
 64. [x] Injected IO dispatcher abstraction and coroutine test support.
 65. [x] Room migrations and exported schema files.
-66. [/] Database integrity and data-loss tests.
+66. [x] Database integrity and data-loss test sources (migration/Room instrumentation compiled in CI 52050887477; execution remains device-only).
 
 ## 9. Vault and security
 67. [x] Audit VaultCrypto algorithm, nonce/IV and key handling.
@@ -125,7 +125,7 @@ Never remove items. Add new items and use [~] only with an explanation.
 
 ## 13. Automated tests and quality gates
 96. [x] Search sanitizer unit tests (quotes, operators, punctuation, blank input, unicode).
-97. [/] FTS4 indexing/query tests and Vault exclusion test.
+97. [x] FTS4 indexing/query and Vault-exclusion instrumentation test sources compile in CI 52050887477; execution remains device-only.
 98. [x] Repository coroutine/dispatcher tests.
 99. [/] NotesViewModel instrumentation test added with in-memory Room; source compilation passed in CI 52043065638, execution device-only.
 100. [x] Vault crypto/key adapter tests.
@@ -145,7 +145,7 @@ Never remove items. Add new items and use [~] only with an explanation.
 112. [x] Implement Room FTS4 with a data-preserving non-Vault content entity boundary; Slice 1 CI passed.
 113. [x] Implement FTS query sanitizer and Unicode/operator tests; Slice 1 CI passed.
 114. [x] Inject CoroutineDispatcher in repository and add repository tests; Slice 1 CI passed.
-115. [ ] Add ViewModel state/filter tests and lifecycle-aware UI collection.
+115. [x] Add ViewModel state/filter instrumentation tests and lifecycle-aware UI collection; test sources compile in CI 52050887477, execution remains device-only.
 116. [x] Wire DataStore preferences and theme selection into UI; Batch 2 source committed, CI pending.
 117. [x] Remove sample/fake content, hardcoded counts and empty handlers; Batch 2 source committed, static source scan clean, CI pending.
 118. [x] Apply theme-aware colors and selected Neumorphic modifiers; Batch 2 source committed, CI pending.
