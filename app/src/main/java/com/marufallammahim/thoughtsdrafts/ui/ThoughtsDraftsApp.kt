@@ -677,17 +677,19 @@ private fun EmptyState(title: String, message: String) {
 private fun BottomNavigation(selected: Destination, onSelect: (Destination) -> Unit) {
     val colors = LocalThoughtsDraftsColors.current
     Box(Modifier.fillMaxWidth().height(66.dp).background(if (colors.isAmoled) colors.canvas else Color(0xFFEEEDE7)).navigationBarsPadding()) {
-        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(18.dp)) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(36.dp).offset(y = (-18).dp)) {
             val center = size.width / 2f
             val path = androidx.compose.ui.graphics.Path().apply {
-                moveTo(0f, 0f); lineTo(center - 42.dp.toPx(), 0f)
-                quadraticTo(center - 30.dp.toPx(), 0f, center - 27.dp.toPx(), 10.dp.toPx())
-                quadraticTo(center, 42.dp.toPx(), center + 27.dp.toPx(), 10.dp.toPx())
-                quadraticTo(center + 30.dp.toPx(), 0f, center + 42.dp.toPx(), 0f)
-                lineTo(size.width, 0f); lineTo(size.width, size.height); lineTo(0f, size.height); close()
+                moveTo(0f, 18.dp.toPx()); lineTo(center - 42.dp.toPx(), 18.dp.toPx())
+                quadraticTo(center - 30.dp.toPx(), 18.dp.toPx(), center - 27.dp.toPx(), 8.dp.toPx())
+                quadraticTo(center, (-4).dp.toPx(), center + 27.dp.toPx(), 8.dp.toPx())
+                quadraticTo(center + 30.dp.toPx(), 18.dp.toPx(), center + 42.dp.toPx(), 18.dp.toPx())
+                lineTo(size.width, 18.dp.toPx()); lineTo(size.width, size.height); lineTo(0f, size.height); close()
             }
             drawPath(path, if (colors.isAmoled) colors.canvas else Color(0xFFEEEDE7))
-            if (!colors.isAmoled) drawLine(Color(0xFFD0CEC5), androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(center - 42.dp.toPx(), 0f), 1.dp.toPx())
+            if (!colors.isAmoled) {
+                drawPath(path, Color(0xFFD0CEC5), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+            }
         }
         Row(Modifier.fillMaxSize().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             val destinations = listOf(Destination.HOME, Destination.TODO, Destination.CREATE, Destination.PROJECT, Destination.SETTINGS)
