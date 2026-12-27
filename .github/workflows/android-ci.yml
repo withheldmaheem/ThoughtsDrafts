@@ -8,6 +8,7 @@ on:
       - main
       - feat/production-local-first-compose-app
       - feat/v2-motion-and-checklist-complete
+      - verify/batch-b-room-v3
   workflow_dispatch:
 
 permissions:

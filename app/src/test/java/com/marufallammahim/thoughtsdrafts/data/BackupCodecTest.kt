@@ -9,7 +9,7 @@ import java.util.zip.ZipOutputStream
 
 class BackupCodecTest{
  private val snapshot=BackupSnapshot(
-  notes=listOf(NoteEntity("n1","বাংলা note","line 1\nline 2","Idea",pinned=true,createdAt=10,updatedAt=20)),
+  notes=listOf(NoteEntity("n1","বাংলা note","line 1\nline 2","Idea",pinned=true,createdAt=10,updatedAt=20,tags="journal, personal")),
   tasks=listOf(TaskEntity("t1","Finish backup",completed=true,priority=3,category="Work",updatedAt=30))
  )
  @Test fun jsonRoundTripPreservesNotesAndTasks(){

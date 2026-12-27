@@ -31,7 +31,13 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
     val vaultNotes = vaultRepository.observeDecryptedNotes().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     fun setSearchQuery(value: String) { query.value = value }
     fun saveNote(note: NoteEntity) = viewModelScope.launch { repository.saveNote(note) }
-    fun deleteNote(id: String) = viewModelScope.launch { repository.deleteNote(id) }
+    fun deleteNote(id: String) = viewModelScope.launch {
+        database.voiceMemoDao().observeForNote(id).first().forEach { memo ->
+            File(memo.filePath).delete()
+            database.voiceMemoDao().delete(memo.id)
+        }
+        repository.deleteNote(id)
+    }
     fun updateNoteFlags(id: String, pinned: Boolean, archived: Boolean) = viewModelScope.launch { repository.updateNoteFlags(id, pinned, archived) }
     suspend fun exportSnapshot(): BackupSnapshot = repository.exportSnapshot()
     suspend fun restoreSnapshot(snapshot: BackupSnapshot) = repository.restoreSnapshot(snapshot)

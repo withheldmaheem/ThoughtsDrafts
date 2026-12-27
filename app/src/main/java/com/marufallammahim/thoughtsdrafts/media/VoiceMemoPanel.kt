@@ -25,12 +25,13 @@ import java.io.File
 import java.util.UUID
 
 @Composable
-fun VoiceMemoPanel(){
+fun VoiceMemoPanel(onSaved: (String) -> Unit = {}){
  val context= LocalContext.current
  val colors = LocalThoughtsDraftsColors.current
  val scope= rememberCoroutineScope()
  val controller= remember(context,scope){VoiceMemoController(AndroidVoiceRecorder(context),AndroidVoicePlayback(),scope)}
  val state by controller.state.collectAsStateWithLifecycle()
+ LaunchedEffect(state.file, state.recording) { if (!state.recording) state.file?.let { onSaved(it.absolutePath) } }
  var permissionDenied by remember { mutableStateOf(false) }
  val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
   permissionDenied = !granted

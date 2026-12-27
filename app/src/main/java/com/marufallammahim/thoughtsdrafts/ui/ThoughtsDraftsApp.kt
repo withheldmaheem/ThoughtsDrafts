@@ -62,6 +62,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,6 +77,7 @@ import kotlinx.coroutines.launch
 import com.marufallammahim.thoughtsdrafts.data.AppPreferences
 import com.marufallammahim.thoughtsdrafts.data.BackupFormat
 import com.marufallammahim.thoughtsdrafts.data.NoteEntity
+import com.marufallammahim.thoughtsdrafts.data.ProjectEntity
 import com.marufallammahim.thoughtsdrafts.data.TaskEntity
 import com.marufallammahim.thoughtsdrafts.media.VoiceMemoPanel
 import com.marufallammahim.thoughtsdrafts.ui.components.calmSelectionPop
@@ -110,11 +112,21 @@ fun ThoughtsDraftsApp(
     val colors = LocalThoughtsDraftsColors.current
     val notes by viewModel.notes.collectAsStateWithLifecycle()
     val tasks by viewModel.tasks.collectAsStateWithLifecycle()
+    val projects by viewModel.projects.collectAsStateWithLifecycle()
+    val notesStatus by viewModel.notesStatus.collectAsStateWithLifecycle()
+    val tasksStatus by viewModel.tasksStatus.collectAsStateWithLifecycle()
+    val projectsStatus by viewModel.projectsStatus.collectAsStateWithLifecycle()
     val vaultNotes by viewModel.vaultNotes.collectAsStateWithLifecycle()
+    val saveableStateHolder = rememberSaveableStateHolder()
     var destination by rememberSaveable { mutableStateOf(Destination.HOME) }
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf("All") }
-    var editingNote by remember { mutableStateOf<NoteEntity?>(null) }
+    var editingNoteId by rememberSaveable { mutableStateOf<String?>(null) }
+    val editingNote = notes.firstOrNull { it.id == editingNoteId }
+    val voiceMemosFlow = remember(editingNoteId) { editingNoteId?.let(viewModel::observeVoiceMemos) }
+    val voiceMemos = voiceMemosFlow?.collectAsStateWithLifecycle(initialValue = emptyList())?.value ?: emptyList()
+    var editorDirty by rememberSaveable { mutableStateOf(false) }
+    var confirmLeaveEditor by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(query) { viewModel.setSearchQuery(query) }
 
     val categories = remember(notes) { notes.map { it.category }.distinct().sorted() }
@@ -153,39 +165,68 @@ fun ThoughtsDraftsApp(
                     },
                     label = "tab-content"
                 ) { activeDestination ->
+                    saveableStateHolder.SaveableStateProvider(activeDestination.name) {
                     when (activeDestination) {
-                        Destination.HOME -> HomeContent(
+                        Destination.HOME -> Column {
+                            BatchBStatus(notesStatus)
+                            HomeContent(
                             hapticsEnabled = preferences.haptics,
                             notes = notes.filter { filter == "All" || (filter == "Pinned" && it.pinned) || it.category == filter },
                             cardTilt = preferences.cardTilt,
                             denseGrid = preferences.denseGrid,
-                            onOpen = { editingNote = it; filter = it.category; destination = Destination.CREATE }
-                        )
-                        Destination.TODO -> TodoContent(
-                            tasks.filter { filter == "All" || (filter == "Open" && !it.completed) || (filter == "Done" && it.completed) },
+                            onOpen = { editingNoteId = it.id; filter = it.category; destination = Destination.CREATE }
+                            )
+                        }
+                        Destination.TODO -> BatchBTodoContent(
+                            tasks = tasks.filter { filter == "All" || (filter == "Open" && !it.completed) || (filter == "Done" && it.completed) },
+                            status = tasksStatus,
                             onToggle = { task, checked -> viewModel.setTaskCompleted(task.id, checked) },
-                            onAdd = { title, priority -> viewModel.saveTask(TaskEntity(UUID.randomUUID().toString(), title, priority = priority)) }
+                            onSave = { viewModel.saveTask(it) },
+                            onDelete = { viewModel.deleteTask(it) }
                         )
-                        Destination.CREATE -> EditorContent(
+                        Destination.CREATE -> BatchBEditorContent(
                             note = editingNote,
                             category = filter.takeIf { it != "All" } ?: editingNote?.category ?: "Note",
-                            onSave = { viewModel.saveNote(it); editingNote = it; destination = Destination.HOME; filter = "All" },
-                            onDelete = { note -> viewModel.deleteNote(note.id); editingNote = null; destination = Destination.HOME; filter = "All" },
-                            onFlagsChange = { pinned, archived -> editingNote?.let { viewModel.updateNoteFlags(it.id, pinned, archived) } }
+                            attachments = voiceMemos,
+                            onSave = { viewModel.saveNote(it); editingNoteId = it.id; editorDirty = false; destination = Destination.HOME; filter = "All" },
+                            onAutosave = { viewModel.saveNote(it); editingNoteId = it.id },
+                            onDelete = { note -> viewModel.deleteNote(note.id); editingNoteId = null; editorDirty = false; destination = Destination.HOME; filter = "All" },
+                            onDirty = { editorDirty = it },
+                            onAttach = { noteId, path -> viewModel.saveVoiceMemo(noteId, path) },
+                            onDeleteAttachment = { viewModel.deleteVoiceMemo(it) },
+                            onDiscard = { editorDirty = false; destination = Destination.HOME; filter = "All" }
                         )
-                        Destination.PROJECT -> ProjectContent(
-                            notes.filter { filter == "All" || it.category == filter },
-                            onSelectCategory = { category -> filter = category; destination = Destination.HOME }
+                        Destination.PROJECT -> BatchBProjectContent(
+                            projects = projects,
+                            recent = notes.sortedByDescending { it.updatedAt }.take(8),
+                            status = projectsStatus,
+                            onCreate = { viewModel.createProject(it) },
+                            onRename = { projectId, name -> viewModel.renameProject(projectId, name) },
+                            onArchive = { viewModel.archiveProject(it) },
+                            onDelete = { viewModel.deleteProject(it) },
+                            onOpen = { editingNoteId = it.id; destination = Destination.CREATE; filter = it.category },
+                            onOpenVault = { destination = Destination.SETTINGS; filter = "Privacy" }
                         )
                         Destination.SETTINGS -> SettingsContent(preferences, filter, onPreferencesChange, vaultUnlocked, vaultMessage, onVaultUnlock, backupMessage, onBackupExport, onBackupImport, vaultNotes, viewModel::saveVaultNote, viewModel::deleteVaultNote, viewModel::lockVault)
+                    }
                     }
                 }
             }
             BottomNavigation(destination) {
-                if (it == Destination.CREATE) editingNote = null
-                destination = it
-                filter = "All"
+                if (destination == Destination.CREATE && editorDirty && it != Destination.CREATE) confirmLeaveEditor = true
+                else {
+                    if (it == Destination.CREATE) editingNoteId = null
+                    destination = it
+                    filter = "All"
+                }
             }
+            if (confirmLeaveEditor) AlertDialog(
+                onDismissRequest = { confirmLeaveEditor = false },
+                title = { Text("Discard this draft?") },
+                text = { Text("Unsaved editor changes will be lost.") },
+                confirmButton = { TextButton(onClick = { confirmLeaveEditor = false; editorDirty = false; destination = Destination.HOME; filter = "All" }) { Text("Discard") } },
+                dismissButton = { TextButton(onClick = { confirmLeaveEditor = false }) { Text("Keep editing") } }
+            )
         }
     }
 }
@@ -232,13 +273,17 @@ private fun HomeContent(notes: List<NoteEntity>, cardTilt: Boolean, denseGrid: B
                     Text(note.title, fontWeight = FontWeight.Bold, color = colors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(4.dp))
                     Text(note.body, color = colors.mutedInk, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    if (note.tags.isNotBlank()) Text(note.tags, color = colors.mutedInk, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(note.category, color = categoryAccent(note.category, colors), style = MaterialTheme.typography.labelSmall)
                     if (note.pinned) {
                         Spacer(Modifier.width(5.dp))
                         Text("Pinned", color = colors.coral, style = MaterialTheme.typography.labelSmall)
                     }
+                }
+                Text(java.text.DateFormat.getDateInstance().format(java.util.Date(note.updatedAt)), color = colors.mutedInk, style = MaterialTheme.typography.labelSmall)
                 }
             }
         }

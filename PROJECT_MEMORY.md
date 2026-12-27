@@ -167,3 +167,9 @@ Root cause: icon symbol unavailable through the declared Material icons artifact
 - Added a JVM test using oversized non-ZIP JSON input to verify the cap before decoder invocation.
 - Updated the main-only Debug APK condition to the exact if: github.ref == 'refs/heads/main'.
 - Commit 8c414764c97ff9a82bfbf6bf52e60337435cedd3 was merged after green CI run 52034245943.
+
+## Batch B implementation (2026-12-27)
+- Sync commit 901d3c3e75ffb760c62ffb8947143f76885f3e27 includes the two-parent main→v2 merge. Sync CI run 52034980070 passed on commit dcf5b1a7466e35111c0f247a6163ab7c92e9d244.
+- PR #2 audited status markers for checklist items 8–108 are restored directly from commit 8c414764c97ff9a82bfbf6bf52e60337435cedd3; Batch A execution notes remain intact.
+- Batch B source adds note tags, ProjectEntity/ProjectDao/ProjectRepository, VoiceMemoEntity/DAO, task edit/delete/due-date flows, editor saveable state/autosave/history/formatting, persisted .m4a metadata and Room MIGRATION_2_3.
+- Do not claim Batch B CI success or physical-device verification until the generated schema artifact is inspected, exact 3.json is committed, and final target-branch CI completes.
