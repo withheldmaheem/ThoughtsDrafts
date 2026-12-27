@@ -434,6 +434,7 @@ fun BatchBEditorContent(note: NoteEntity?, category: String, sessionKey: String,
                 if (note != null) TextButton(onClick = { confirmDelete = true }) { Text("Delete") }
             }
         }
+        }
         Row(Modifier.fillMaxWidth().height(52.dp).softExtruded(cornerRadius = 12.dp)
             .background(if (colors.isAmoled) colors.surface else Color(0xFFF2F1EC), RoundedCornerShape(12.dp))
             .border(1.dp, colors.border, RoundedCornerShape(12.dp))

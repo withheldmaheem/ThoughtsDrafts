@@ -147,3 +147,4 @@ class AndroidVoicePlayback:VoicePlayback{
   quietly { if (current.isPlaying) current.stop() }
   quietly { current.release() }
 }
+}
