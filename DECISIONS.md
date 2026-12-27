@@ -193,3 +193,10 @@ Format: Date | Branch Name | Base | Purpose | Status | Key Files Touched
 - `NoteEntity.tags` uses `@ColumnInfo(defaultValue = "''")` to match the migration SQL `ALTER TABLE notes ADD COLUMN tags TEXT NOT NULL DEFAULT ''` and the KSP-generated v3 schema. Keep the annotation and migration default synchronized.
 - CI runs Debug KSP/build/test/lint first and Release assembly in a second Gradle invocation. This serializes schema writes and avoids the parallel variant KSP JSON EOF race observed on run #157.
 - KSP-generated schema 3.json is committed only after CI artifact generation and inspection. Identity hash currently generated: `4d9a804382f9e963900b051ef6fffe47`.
+
+
+## DEC-0XX — Batch C1 settings, release signing and voice memo behavior (2026-12-27)
+- Vault auto-lock uses persisted minute values 0/1/5. A process foreground transition cancels a pending timer; backgrounding schedules the selected delay, and zero locks immediately.
+- Release signing is optional and enabled only when store file, store password, key alias and key password are all supplied by environment variables or an untracked root keystore.properties file. Otherwise release output remains unsigned.
+- Voice memo pause/resume is exposed through the recorder contract; Android's MediaRecorder adapter checks API 26+ and the controller measures active segments with a monotonic clock so paused time is excluded.
+- Storage figures report the actual database plus WAL/SHM files and app-private voice-memos directory.

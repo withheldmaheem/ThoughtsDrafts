@@ -187,3 +187,11 @@ Root cause: icon symbol unavailable through the declared Material icons artifact
 - The KSP-generated schema 3.json committed to the branch has identity hash 4d9a804382f9e963900b051ef6fffe47. The migration test source compiles, but MigrationTestHelper instrumentation was not executed on a device/emulator.
 - Batch A motion source remains present and has green CI runs 52032882356 and 52034980070. Detailed motion polish and device-level checks remain open.
 - No emulator/physical-device tests were run by this workflow; biometric, FLAG_SECURE, process-death, audio playback/attachment, SAF and Light/Paper/AMOLED visual acceptance remain pending.
+
+
+## Batch C1 — Settings, signing, lifecycle and voice memo (2026-12-27)
+- Implemented persisted Vault auto-lock choices (Immediate / 1 min / 5 min), a main-thread delayed lock, foreground cancellation and observer disposal.
+- Added on-disk database/WAL/SHM and app-private voice-memo size reporting, plus BuildConfig version/build display.
+- Added optional release signing from environment variables or an untracked root keystore.properties; incomplete signing material leaves release unsigned. No credentials are stored in source.
+- Added recorder/controller pause-resume state and monotonic elapsed-time accounting with deterministic JVM coverage; Android MediaRecorder pause/resume is guarded at API 26+.
+- Tightened APK publication to require push + refs/heads/main. Source changes are committed for CI verification; no CI/device result is claimed here.

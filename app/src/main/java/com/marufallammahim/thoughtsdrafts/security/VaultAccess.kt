@@ -3,6 +3,8 @@ package com.marufallammahim.thoughtsdrafts.security
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import android.os.Handler
+import android.os.Looper
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,7 +23,33 @@ class VaultSession {
 }
 
 class VaultAutoLockObserver(private val session: VaultSession) : DefaultLifecycleObserver {
-    override fun onStop(owner: LifecycleOwner) = session.lock()
+    private val handler = Handler(Looper.getMainLooper())
+    private val lockAction = Runnable { session.lock() }
+    private var autoLockMinutes = 1
+    private var stopped = false
+
+    fun updateAutoLockMinutes(minutes: Int) {
+        autoLockMinutes = minutes.coerceIn(0, 5)
+        handler.removeCallbacks(lockAction)
+        if (stopped) scheduleLock()
+    }
+    override fun onStart(owner: LifecycleOwner) {
+        stopped = false
+        handler.removeCallbacks(lockAction)
+    }
+    override fun onStop(owner: LifecycleOwner) {
+        stopped = true
+        scheduleLock()
+    }
+    fun dispose() {
+        handler.removeCallbacks(lockAction)
+        stopped = false
+    }
+    private fun scheduleLock() {
+        handler.removeCallbacks(lockAction)
+        if (autoLockMinutes == 0) session.lock()
+        else handler.postDelayed(lockAction, autoLockMinutes * 60_000L)
+    }
 }
 
 class BiometricVaultAuthenticator(private val activity: FragmentActivity) {

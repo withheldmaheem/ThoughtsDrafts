@@ -47,6 +47,7 @@ class MainActivity : FragmentActivity() {
             val preferences by userPreferences.preferences.collectAsStateWithLifecycle(initialValue = AppPreferences())
             val vaultUnlocked by vaultSession.unlocked.collectAsStateWithLifecycle()
             val vaultMessage by vaultSession.message.collectAsStateWithLifecycle()
+            LaunchedEffect(preferences.autoLockMinutes) { vaultAutoLock.updateAutoLockMinutes(preferences.autoLockMinutes) }
             var backupMessage by remember { mutableStateOf<String?>(null) }
             var importFormat by rememberSaveable { mutableStateOf(BackupFormat.JSON) }
             val createMarkdown = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -145,6 +146,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onDestroy() {
         ProcessLifecycleOwner.get().lifecycle.removeObserver(vaultAutoLock)
+        vaultAutoLock.dispose()
         super.onDestroy()
     }
 }

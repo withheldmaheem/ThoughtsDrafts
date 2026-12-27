@@ -72,6 +72,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import com.marufallammahim.thoughtsdrafts.BuildConfig
+import java.io.File
+import java.util.Locale
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import com.marufallammahim.thoughtsdrafts.data.AppPreferences
@@ -135,7 +139,7 @@ fun ThoughtsDraftsApp(
         Destination.TODO -> listOf("All", "Open", "Done")
         Destination.CREATE -> listOf("All", "Note", "Idea", "Work", "Code", "Personal")
         Destination.PROJECT -> listOf("All") + categories
-        Destination.SETTINGS -> listOf("All", "Appearance", "Privacy", "Storage")
+        Destination.SETTINGS -> listOf("All", "Appearance", "Privacy", "Storage", "About")
     }
     Surface(color = colors.canvas, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().then(if (colors.isAmoled) Modifier else Modifier.dotGridBackground(color = colors.mutedInk.copy(alpha = 0.055f), spacing = 12.dp, radius = 0.5.dp))) {
@@ -441,6 +445,16 @@ private fun SettingsContent(
     vaultNotes: List<VaultNoteContent>, onVaultSave: suspend (String) -> Unit,
     onVaultDelete: suspend (String) -> Unit, onVaultLock: () -> Unit
 ) {
+    val context = LocalContext.current
+    val databaseBytes = remember(context) {
+        val database = context.getDatabasePath("thoughtsdrafts.db")
+        listOf(database, File(database.path + "-wal"), File(database.path + "-shm"))
+            .sumOf { if (it.isFile) it.length() else 0L }
+    }
+    val voiceMemoBytes = remember(context) {
+        File(context.filesDir, "voice-memos").takeIf { it.exists() }
+            ?.walkTopDown()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L
+    }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (section == "All" || section == "Appearance") item {
             SettingsPanel("Appearance") {
@@ -457,6 +471,14 @@ private fun SettingsContent(
         if (section == "All" || section == "Privacy") item {
             SettingsPanel("Privacy & Vault") {
                 PreferenceToggle("Hide previews (secure screen)", preferences.hidePreviews) { onChange(preferences.copy(hidePreviews = it)) }
+                Text("Vault auto-lock")
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(0 to "Immediate", 1 to "1 min", 5 to "5 min").forEach { (minutes, label) ->
+                        FilterChip(selected = preferences.autoLockMinutes == minutes,
+                            onClick = { onChange(preferences.copy(autoLockMinutes = minutes)) },
+                            label = { Text(label) })
+                    }
+                }
                 if (vaultUnlocked) {
                     Text("Vault unlocked · encrypted notes stay on this device.")
                     TextButton(onClick = onVaultLock) { Text("Lock Vault") }
@@ -474,6 +496,8 @@ private fun SettingsContent(
         }
         if (section == "All" || section == "Storage") item {
             SettingsPanel("Search & storage") {
+                Text("Database: ${formatStorageSize(databaseBytes)}")
+                Text("Voice memos: ${formatStorageSize(voiceMemoBytes)}")
                 Text("Room FTS4 search is active. Notes and tasks are stored locally on this device.")
                 Text("Export backup")
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -490,7 +514,20 @@ private fun SettingsContent(
                 backupMessage?.let { Text(it, color = if (it.contains("failed", true)) MaterialTheme.colorScheme.error else LocalThoughtsDraftsColors.current.mutedInk) }
             }
         }
+        if (section == "All" || section == "About") item {
+            SettingsPanel("About ThoughtsDrafts") {
+                Text("Version ${BuildConfig.VERSION_NAME}")
+                Text("Build ${BuildConfig.VERSION_CODE}")
+                Text("Stored locally on this device.")
+            }
+        }
     }
+}
+
+private fun formatStorageSize(bytes: Long): String = when {
+    bytes < 1024L -> "$bytes B"
+    bytes < 1024L * 1024L -> String.format(Locale.getDefault(), "%.1f KB", bytes / 1024.0)
+    else -> String.format(Locale.getDefault(), "%.1f MB", bytes / (1024.0 * 1024.0))
 }
 
 @Composable

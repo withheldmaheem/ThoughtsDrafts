@@ -29,9 +29,21 @@ class VoiceMemoControllerTest{
   playback.complete?.invoke()
   assertFalse(controller.state.value.playing)
  }
+ @Test fun pauseResumePreservesElapsedTimeAndStopsMeterUpdates()=runTest{
+  val recorder=FakeRecorder();var now=1_000L
+  val controller=VoiceMemoController(recorder,FakePlayback(),backgroundScope,StandardTestDispatcher(testScheduler)){now}
+  controller.start(File("paused-memo.m4a"));now=4_000L;controller.pause()
+  assertTrue(controller.state.value.paused);assertEquals(3_000L,controller.state.value.elapsedMillis)
+  now=9_000L;controller.resume();assertFalse(controller.state.value.paused)
+  now=11_000L;controller.pause();assertEquals(5_000L,controller.state.value.elapsedMillis)
+  assertEquals(2,recorder.pauseCount);assertEquals(1,recorder.resumeCount)
+  controller.stop();assertEquals(5_000L,controller.state.value.elapsedMillis)
+ }
  private class FakeRecorder:VoiceRecorder{
-  var file:File?=null;var level=1234
+  var file:File?=null;var level=1234;var pauseCount=0;var resumeCount=0
   override fun start(file:File){this.file=file}
+  override fun pause(){pauseCount++}
+  override fun resume(){resumeCount++}
   override fun amplitude()=level
   override fun stop()=file?:error("No active recording")
   override fun release(){}
