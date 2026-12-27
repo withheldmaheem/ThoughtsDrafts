@@ -35,6 +35,8 @@ class VaultRepository(
                             VaultNoteContent(record.id, read(record.id), record.updatedAt)
                         } catch (cancelled: CancellationException) {
                             throw cancelled
+                        } catch (invalidated: VaultKeyInvalidatedException) {
+                            VaultNoteContent(record.id, null, record.updatedAt, invalidated.message)
                         } catch (_: Exception) {
                             VaultNoteContent(record.id, null, record.updatedAt, "Unable to decrypt this Vault note.")
                         }
