@@ -14,8 +14,12 @@ interface DocumentStorage {
 class SafDocumentStorage(private val resolver: ContentResolver) : DocumentStorage {
     override fun openRead(uri: String) = resolver.openInputStream(Uri.parse(uri))
         ?: throw IllegalStateException("The selected document cannot be opened")
-    override fun openWrite(uri: String) = resolver.openOutputStream(Uri.parse(uri), "wt")
-        ?: throw IllegalStateException("The selected document cannot be written")
+    override fun openWrite(uri: String): OutputStream {
+        val document = Uri.parse(uri)
+        val firstAttempt = runCatching { resolver.openOutputStream(document, "wt") }.getOrNull()
+        return firstAttempt ?: resolver.openOutputStream(document, "w")
+            ?: throw IllegalStateException("The selected document cannot be written")
+    }
 }
 
 class BackupService(private val storage: DocumentStorage) {

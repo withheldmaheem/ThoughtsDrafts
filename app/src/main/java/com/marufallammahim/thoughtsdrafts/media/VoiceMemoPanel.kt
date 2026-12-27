@@ -31,7 +31,14 @@ fun VoiceMemoPanel(onSaved: (String) -> Unit = {}){
  val scope= rememberCoroutineScope()
  val controller= remember(context,scope){VoiceMemoController(AndroidVoiceRecorder(context),AndroidVoicePlayback(),scope)}
  val state by controller.state.collectAsStateWithLifecycle()
- LaunchedEffect(state.file, state.recording) { if (!state.recording) state.file?.let { onSaved(it.absolutePath) } }
+ var deliveredPath by remember { mutableStateOf<String?>(null) }
+ LaunchedEffect(state.file, state.recording) {
+  val completed = state.file?.takeIf { it.isFile && it.length() > 0L }
+  if (!state.recording && completed != null && deliveredPath != completed.absolutePath) {
+   deliveredPath = completed.absolutePath
+   onSaved(completed.absolutePath)
+  }
+ }
  var permissionDenied by remember { mutableStateOf(false) }
  val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
   permissionDenied = !granted

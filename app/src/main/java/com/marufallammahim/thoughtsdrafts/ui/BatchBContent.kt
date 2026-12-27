@@ -21,6 +21,7 @@ import com.marufallammahim.thoughtsdrafts.data.NoteEntity
 import com.marufallammahim.thoughtsdrafts.data.ProjectEntity
 import com.marufallammahim.thoughtsdrafts.data.TaskEntity
 import com.marufallammahim.thoughtsdrafts.data.VoiceMemoEntity
+import com.marufallammahim.thoughtsdrafts.media.AndroidVoicePlayback
 import com.marufallammahim.thoughtsdrafts.media.VoiceMemoPanel
 import com.marufallammahim.thoughtsdrafts.ui.theme.LocalThoughtsDraftsColors
 import kotlinx.coroutines.delay
@@ -207,6 +208,7 @@ fun BatchBEditorContent(note: NoteEntity?, category: String, attachments: List<V
             Text("Attached voice memos", color = colors.ink, fontWeight = FontWeight.Bold)
             attachments.forEach { a -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(a.filePath.substringAfterLast('/'), Modifier.weight(1f), color = colors.ink)
+                VoiceMemoPlaybackRow(a.filePath)
                 TextButton(onClick = { onDeleteAttachment(a.id) }) { Text("Remove") }
             } }
         }
@@ -220,4 +222,27 @@ fun BatchBEditorContent(note: NoteEntity?, category: String, attachments: List<V
     }
     if (confirmDelete && note != null) AlertDialog(onDismissRequest = { confirmDelete = false }, title = { Text("Delete note?") }, text = { Text("This note will be permanently deleted.") }, confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete(note) }) { Text("Delete") } }, dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } })
     if (confirmDiscard) AlertDialog(onDismissRequest = { confirmDiscard = false }, title = { Text("Discard changes?") }, text = { Text("Unsaved editor changes will be discarded.") }, confirmButton = { TextButton(onClick = { confirmDiscard = false; onDiscard() }) { Text("Discard") } }, dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Keep editing") } })
+}
+
+
+@Composable
+private fun VoiceMemoPlaybackRow(path: String) {
+    val playback = remember(path) { AndroidVoicePlayback() }
+    var playing by remember(path) { mutableStateOf(false) }
+    DisposableEffect(playback) { onDispose { playback.stop() } }
+    TextButton(
+        onClick = {
+            if (playing) {
+                playback.stop()
+                playing = false
+            } else {
+                val file = java.io.File(path)
+                if (file.isFile && file.length() > 0L) {
+                    playback.play(file) { playing = false }
+                    playing = true
+                }
+            }
+        },
+        modifier = Modifier.heightIn(min = 48.dp)
+    ) { Text(if (playing) "Stop" else "Play") }
 }
