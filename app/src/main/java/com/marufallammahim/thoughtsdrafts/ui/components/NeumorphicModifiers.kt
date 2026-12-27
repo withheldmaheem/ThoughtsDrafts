@@ -87,25 +87,35 @@ fun Modifier.softRecessed(enabled: Boolean = true, cornerRadius: Dp = 12.dp): Mo
 }
 
 @Composable
-fun Modifier.tornPaperHeader(paper: Color = Color(0xFFFAF9F5), ink: Color = PaperPalette.Ink): Modifier {\n    val colors = LocalThoughtsDraftsColors.current\n    return drawWithCache {
-    val path = Path().apply {
-        moveTo(0f, size.height * .08f)
-        var x = 0f
-        while (x < size.width) { x += size.width / 24f; lineTo(x, (if ((x / (size.width / 24f)).toInt() % 2 == 0) .02f else .065f) * size.height) }
-        lineTo(size.width, size.height * .12f)
-        var y = size.height * .12f
-        while (y < size.height) { y += size.height / 18f; lineTo(size.width - (if ((y / (size.height / 18f)).toInt() % 2 == 0) 0f else size.width * .018f), y) }
-        var bx = size.width
-        while (bx > 0f) { bx -= size.width / 24f; lineTo(bx, size.height * (if ((bx / (size.width / 24f)).toInt() % 2 == 0) .94f else .985f)) }
-        lineTo(0f, size.height * .9f)
-        close()
-    }
-    onDrawBehind {
-        if (!colors.isAmoled) {
-            drawPath(path, Color.Black.copy(alpha = .12f), topLeft = Offset(0f, 3.dp.toPx()))
+fun Modifier.tornPaperHeader(paper: Color = Color(0xFFFAF9F5), ink: Color = PaperPalette.Ink): Modifier {
+    val colors = LocalThoughtsDraftsColors.current
+    return drawWithCache {
+        val path = Path().apply {
+            moveTo(0f, size.height * .08f)
+            var x = 0f
+            while (x < size.width) {
+                x += size.width / 24f
+                lineTo(x, (if ((x / (size.width / 24f)).toInt() % 2 == 0) .02f else .065f) * size.height)
+            }
+            lineTo(size.width, size.height * .12f)
+            var y = size.height * .12f
+            while (y < size.height) {
+                y += size.height / 18f
+                lineTo(size.width - (if ((y / (size.height / 18f)).toInt() % 2 == 0) 0f else size.width * .018f), y)
+            }
+            var bx = size.width
+            while (bx > 0f) {
+                bx -= size.width / 24f
+                lineTo(bx, size.height * (if ((bx / (size.width / 24f)).toInt() % 2 == 0) .94f else .985f))
+            }
+            lineTo(0f, size.height * .9f)
+            close()
         }
-        drawPath(path, paper)
-        drawPath(path, ink.copy(alpha = .08f), style = Stroke(1.dp.toPx()))
+        onDrawBehind {
+            if (!colors.isAmoled) drawPath(path, Color.Black.copy(alpha = .12f), topLeft = Offset(0f, 3.dp.toPx()))
+            drawPath(path, paper)
+            drawPath(path, ink.copy(alpha = .08f), style = Stroke(1.dp.toPx()))
+        }
     }
 }
 
@@ -115,17 +125,24 @@ fun Modifier.maskingTape(color: Color = PaperPalette.Tape, angleDegrees: Float =
     val tape = Path().apply {
         moveTo(0f, tapeHeight * .08f)
         var x = 0f
-        while (x < tapeWidth) { x += 3.dp.toPx(); lineTo(x, if ((x / (3.dp.toPx())).toInt() % 2 == 0) 0f else tapeHeight * .08f) }
+        while (x < tapeWidth) {
+            x += 3.dp.toPx()
+            lineTo(x, if ((x / (3.dp.toPx())).toInt() % 2 == 0) 0f else tapeHeight * .08f)
+        }
         lineTo(tapeWidth, tapeHeight * .92f)
         var bx = tapeWidth
-        while (bx > 0f) { bx -= 3.dp.toPx(); lineTo(bx, if ((bx / (3.dp.toPx())).toInt() % 2 == 0) tapeHeight else tapeHeight * .92f) }
+        while (bx > 0f) {
+            bx -= 3.dp.toPx()
+            lineTo(bx, if ((bx / (3.dp.toPx())).toInt() % 2 == 0) tapeHeight else tapeHeight * .92f)
+        }
         close()
     }
     onDrawBehind {
         rotate(angleDegrees, pivot = Offset(size.width / 2f, tapeHeight / 2f)) {
-            val top = Offset((size.width - tapeWidth) / 2f, 0f)
-            drawPath(tape, color, topLeft = top)
-            drawPath(tape, Color.White.copy(alpha = .35f), topLeft = top, style = Stroke(.5.dp.toPx()))
+            translate(left = (size.width - tapeWidth) / 2f, top = 0f) {
+                drawPath(tape, color)
+                drawPath(tape, Color.White.copy(alpha = .35f), style = Stroke(.5.dp.toPx()))
+            }
         }
     }
 }
