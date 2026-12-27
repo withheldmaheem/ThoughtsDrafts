@@ -222,3 +222,8 @@ Never remove items. Add new items and use [~] only with an explanation.
 - [x] Correct MainActivity.kt and ThoughtsDraftsApp.kt to import androidx.compose.runtime.saveable.rememberSaveable.
 - [ ] Re-run CI against the correction commit; confirm Kotlin compilation, JVM tests, androidTest source compilation, lint, unsigned release assembly and Room schema artifact.
 - [ ] Recheck the five UI smoothness changes on a physical device after CI.
+
+
+## rememberSaveable dependency fix
+- [x] Add the runtime-saveable artifact to the version catalog and app implementation dependencies.
+- [/] Verify the corrected dependency graph and Kotlin compilation in a fresh CI run; device QA remains separate.

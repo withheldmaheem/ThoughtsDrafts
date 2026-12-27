@@ -133,3 +133,9 @@ Root cause: icon symbol unavailable through the declared Material icons artifact
 - CI run 52027736762 failed at Kotlin compilation because rememberSaveable was imported from androidx.compose.runtime in MainActivity.kt and ThoughtsDraftsApp.kt. The API is in androidx.compose.runtime.saveable.
 - Corrected both imports to androidx.compose.runtime.saveable.rememberSaveable. The downstream when/getValue/type-inference diagnostics appeared after the unresolved symbol and will be re-evaluated by the fresh CI run; no independent fix is applied without evidence.
 - This correction commit updates all four root ledgers. Fresh CI is the verification gate; no local Gradle or device test is claimed.
+
+
+## rememberSaveable dependency correction (2026-12-27)
+- Source review confirmed the imports in MainActivity.kt and ThoughtsDraftsApp.kt already use androidx.compose.runtime.saveable.rememberSaveable. The actual unresolved-reference cause was the missing explicit runtime-saveable artifact, not the import package.
+- Added the version-catalog alias for androidx.compose.runtime:runtime-saveable and declared implementation(libs.androidx.compose.runtime.saveable) in app/build.gradle.kts. The existing Compose BOM manages its version.
+- Fresh CI is required to verify dependency resolution and re-evaluate the previous compiler diagnostics. No local Gradle build or device test is claimed.

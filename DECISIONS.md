@@ -149,3 +149,9 @@ Format: Date | Branch Name | Base | Purpose | Status | Key Files Touched
 ## rememberSaveable import correction (2026-12-27)
 - rememberSaveable is provided by androidx.compose.runtime.saveable, not androidx.compose.runtime. Both app entry/UI source imports must use the saveable package.
 - Treat the remaining diagnostics from run 52027736762 as potentially cascading from the unresolved import; only address any diagnostics that persist in the fresh compiler output.
+
+
+## rememberSaveable dependency decision (2026-12-27)
+- Keep both source imports as androidx.compose.runtime.saveable.rememberSaveable; they were already correct at branch head 80bbccb.
+- Declare androidx.compose.runtime:runtime-saveable explicitly through the Compose BOM version catalog alias androidx-compose-runtime-saveable and app dependency libs.androidx.compose.runtime.saveable. Do not add an independent version while the Compose BOM is applied.
+- Treat CI run 52027736762's unresolved symbol as a missing runtime-saveable module; fresh CI must determine whether any other diagnostics remain.
