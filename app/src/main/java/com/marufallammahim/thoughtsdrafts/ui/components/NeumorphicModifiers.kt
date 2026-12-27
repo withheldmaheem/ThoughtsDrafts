@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -85,7 +86,8 @@ fun Modifier.softRecessed(enabled: Boolean = true, cornerRadius: Dp = 12.dp): Mo
     }
 }
 
-fun Modifier.tornPaperHeader(paper: Color = Color(0xFFFAF9F5), ink: Color = PaperPalette.Ink): Modifier = drawWithCache {
+@Composable
+fun Modifier.tornPaperHeader(paper: Color = Color(0xFFFAF9F5), ink: Color = PaperPalette.Ink): Modifier {\n    val colors = LocalThoughtsDraftsColors.current\n    return drawWithCache {
     val path = Path().apply {
         moveTo(0f, size.height * .08f)
         var x = 0f
