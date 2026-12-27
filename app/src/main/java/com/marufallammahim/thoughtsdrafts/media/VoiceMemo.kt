@@ -11,6 +11,8 @@ import java.io.File
 
 interface VoiceRecorder { fun start(file: File); fun pause(); fun resume(); fun amplitude(): Int; fun stop(): File; fun release() }
 interface VoicePlayback { fun play(file: File, complete: () -> Unit); fun stop() }
+private inline fun quietly(action: () -> Unit) { try { action() } catch (_: Exception) { } }
+
 data class VoiceMemoState(val recording:Boolean=false,val paused:Boolean=false,val playing:Boolean=false,val file:File?=null,val amplitude:Int=0,val amplitudeSamples:List<Int> = emptyList(),val elapsedMillis:Long=0,val error:String?=null)
 
 class VoiceMemoController(private val recorder:VoiceRecorder,private val playback:VoicePlayback,private val scope:CoroutineScope, private val meterDispatcher:CoroutineDispatcher=Dispatchers.IO, private val clock:()->Long={System.nanoTime()/1_000_000L}) {
@@ -36,7 +38,7 @@ class VoiceMemoController(private val recorder:VoiceRecorder,private val playbac
    }}
   } catch(e:Exception) {
    mutable.update{it.copy(recording=false,error=e.message?:"Recording failed")}
-   synchronized(recorderLock) { recorderActive = false; runCatching { recorder.release() } }
+   synchronized(recorderLock) { recorderActive = false; quietly { recorder.release() } }
    file.delete()
   }
  }
@@ -77,7 +79,7 @@ class VoiceMemoController(private val recorder:VoiceRecorder,private val playbac
      failure = e.message ?: "Recording could not stop"
     } finally {
      recorderActive = false
-     runCatching { recorder.release() }
+     quietly { recorder.release() }
     }
    } else failure = "Recording is no longer active"
    if (saved == null) mutable.value.file?.delete()
@@ -90,7 +92,7 @@ class VoiceMemoController(private val recorder:VoiceRecorder,private val playbac
   catch(e:Exception){mutable.update{it.copy(error=e.message?:"Playback failed")}}
  }
  fun stopPlayback(){try{playback.stop();mutable.update{it.copy(playing=false)}}catch(e:Exception){mutable.update{it.copy(playing=false,error=e.message?:"Playback could not stop")}}}
- fun release(){if(mutable.value.recording) stop(); synchronized(recorderLock){if(recorderActive){recorderActive=false;runCatching{recorder.release()}}};meter?.cancel();meter=null;stopPlayback()}
+ fun release(){if(mutable.value.recording) stop(); synchronized(recorderLock){if(recorderActive){recorderActive=false;quietly{recorder.release()}}};meter?.cancel();meter=null;stopPlayback()}
 }
 class AndroidVoiceRecorder(private val context:Context):VoiceRecorder{
  private var recorder:MediaRecorder?=null
@@ -99,7 +101,7 @@ class AndroidVoiceRecorder(private val context:Context):VoiceRecorder{
  override fun start(file:File){file.parentFile?.mkdirs();file.delete()
   val instance=if(Build.VERSION.SDK_INT>=31)MediaRecorder(context) else MediaRecorder()
   try { instance.apply{setAudioSource(MediaRecorder.AudioSource.MIC);setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);setAudioEncoder(MediaRecorder.AudioEncoder.AAC);setAudioEncodingBitRate(96000);setAudioSamplingRate(44100);setOutputFile(file.absolutePath);prepare();start()};this.file=file;recorder=instance }
-  catch(error:Exception){runCatching{instance.release()};file.delete();throw error}
+  catch(error:Exception){quietly{instance.release()};file.delete();throw error}
  }
  override fun pause() {
   check(Build.VERSION.SDK_INT >= 26) { "Recording pause requires Android 8.0 or newer" }
@@ -115,6 +117,25 @@ class AndroidVoiceRecorder(private val context:Context):VoiceRecorder{
 }
 class AndroidVoicePlayback:VoicePlayback{
  private var player:MediaPlayer?=null
- override fun play(file:File,complete:()->Unit){require(file.isFile&&file.length()>0){"Voice memo is missing or empty"};stop();player=MediaPlayer().apply{setDataSource(file.absolutePath);setOnCompletionListener{complete();release();player=null};prepare();start()}}
+ override fun play(file:File,complete:()->Unit){
+  require(file.isFile&&file.length()>0){"Voice memo is missing or empty"}
+  stop()
+  val candidate=MediaPlayer()
+  try {
+   candidate.setDataSource(file.absolutePath)
+   candidate.setOnCompletionListener {
+    complete()
+    if (player === candidate) player = null
+    candidate.release()
+   }
+   candidate.prepare()
+   candidate.start()
+   player=candidate
+  } catch(error:Exception) {
+   quietly { candidate.release() }
+   if (player === candidate) player = null
+   throw error
+  }
+ }
  override fun stop(){player?.let{p->try{if(p.isPlaying)p.stop()}finally{p.release();player=null}}}
 }

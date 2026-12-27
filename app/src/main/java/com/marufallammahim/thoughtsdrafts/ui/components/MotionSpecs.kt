@@ -27,6 +27,7 @@ object MotionSpecs {
     const val SearchMillis = 120
     const val WaveformMillis = 90
     const val PageMillis = 170
+    const val PageOffsetDivisor = 24
     const val VaultRevealMillis = 220
     const val SecurityHideMillis = 0
     const val PressScale = 0.97f

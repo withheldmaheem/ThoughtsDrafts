@@ -43,6 +43,24 @@ class VoiceMemoControllerTest{
   controller.stop();assertEquals(5_000L,controller.state.value.elapsedMillis)
  }
 
+ @Test fun rapidRepeatedStopStopsAndReleasesRecorderOnlyOnce()=runTest{
+  val recorder=FakeRecorder();var now=0L
+  val controller=VoiceMemoController(recorder,FakePlayback(),backgroundScope,StandardTestDispatcher(testScheduler)){now}
+  controller.start(File("rapid-stop.m4a"));now=1_000L
+  controller.stop();controller.stop()
+  assertEquals(1,recorder.stopCount)
+  assertEquals(1,recorder.releaseCount)
+  assertFalse(controller.state.value.recording)
+ }
+ @Test fun zeroByteRecordingIsDeletedAndNotPublished()=runTest{
+  val recorder=FakeRecorder().apply { bytesToWrite = byteArrayOf() };var now=0L
+  val target=File("zero-byte-memo.m4a")
+  val controller=VoiceMemoController(recorder,FakePlayback(),backgroundScope,StandardTestDispatcher(testScheduler)){now}
+  controller.start(target);now=1_000L;controller.stop()
+  assertEquals(null,controller.state.value.file)
+  assertFalse(target.exists())
+  assertTrue(controller.state.value.error?.contains("no audio",true)==true)
+ }
  @Test fun stopIsIdempotentAndShortRecordingSkipsRecorderStop()=runTest{
   val recorder=FakeRecorder();var now=0L
   val controller=VoiceMemoController(recorder,FakePlayback(),backgroundScope,StandardTestDispatcher(testScheduler)){now}
@@ -61,7 +79,8 @@ class VoiceMemoControllerTest{
   override fun resume(){resumeCount++}
   override fun amplitude()=level
   var stopCount=0;var releaseCount=0
-  override fun stop()=(file?:error("No active recording")).apply { stopCount++;writeBytes(byteArrayOf(1)) }
+  var bytesToWrite: ByteArray = byteArrayOf(1)
+  override fun stop()=(file?:error("No active recording")).apply { stopCount++;writeBytes(bytesToWrite) }
   override fun release(){releaseCount++}
  }
  private class FakePlayback:VoicePlayback{

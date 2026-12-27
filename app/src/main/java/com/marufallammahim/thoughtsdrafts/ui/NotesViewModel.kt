@@ -63,6 +63,12 @@ class NotesViewModel private constructor(
         .catch { notesStatusState.value = ContentStatus(error = it.message ?: "Notes could not be loaded") }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    val archivedNotes = repository.observeArchivedNotes()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val archivedProjects = projectRepository.observeArchivedProjects()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     val tasks = repository.observeTasks()
         .onStart { tasksStatusState.value = ContentStatus(loading = true) }
         .onEach { tasksStatusState.value = ContentStatus(loading = false) }
@@ -82,6 +88,7 @@ class NotesViewModel private constructor(
     fun setFtsEnabled(enabled: Boolean) { ftsEnabled.value = enabled }
     fun observeNoteById(id: String) = repository.observeNoteById(id)
     fun saveNote(note: NoteEntity) = viewModelScope.launch { repository.saveNote(note) }
+    suspend fun saveNoteAndWait(note: NoteEntity) = repository.saveNote(note)
 
     fun deleteNote(id: String) = viewModelScope.launch {
         database.voiceMemoDao().observeForNote(id).first().forEach { memo ->
@@ -90,6 +97,8 @@ class NotesViewModel private constructor(
         }
         repository.deleteNote(id)
     }
+
+    fun unarchiveNote(id: String) = viewModelScope.launch { repository.unarchiveNote(id) }
 
     fun updateNoteFlags(id: String, pinned: Boolean, archived: Boolean) =
         viewModelScope.launch { repository.updateNoteFlags(id, pinned, archived) }
@@ -106,14 +115,22 @@ class NotesViewModel private constructor(
     fun setTaskCompleted(id: String, completed: Boolean) =
         viewModelScope.launch { repository.setTaskCompleted(id, completed) }
 
+    fun observeActiveNoteCount(projectId: String) = projectRepository.observeActiveNoteCount(projectId)
+    fun unarchiveProject(id: String) = viewModelScope.launch { projectRepository.unarchive(id) }
     fun createProject(name: String) = viewModelScope.launch { projectRepository.create(name) }
     fun renameProject(id: String, name: String) = viewModelScope.launch { projectRepository.rename(id, name) }
     fun archiveProject(id: String) = viewModelScope.launch { projectRepository.archive(id) }
     fun deleteProject(id: String) = viewModelScope.launch { projectRepository.delete(id) }
 
     fun observeVoiceMemos(noteId: String) = database.voiceMemoDao().observeForNote(noteId)
-    fun saveVoiceMemo(noteId: String, path: String) = viewModelScope.launch {
+    fun saveVoiceMemo(noteId: String, path: String) = viewModelScope.launch { saveVoiceMemoAndWait(noteId, path) }
+    suspend fun saveVoiceMemoAndWait(noteId: String, path: String): Boolean {
+        if (database.notesDao().getNote(noteId) == null) {
+            File(path).delete()
+            return false
+        }
         database.voiceMemoDao().upsert(VoiceMemoEntity(java.util.UUID.randomUUID().toString(), noteId, path))
+        return true
     }
     fun deleteVoiceMemo(id: String) = viewModelScope.launch {
         database.voiceMemoDao().get(id)?.let { File(it.filePath).delete() }

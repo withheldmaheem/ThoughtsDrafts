@@ -69,6 +69,8 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
@@ -127,6 +129,8 @@ fun ThoughtsDraftsApp(
     val notes by viewModel.notes.collectAsStateWithLifecycle()
     val tasks by viewModel.tasks.collectAsStateWithLifecycle()
     val projects by viewModel.projects.collectAsStateWithLifecycle()
+    val archivedNotes by viewModel.archivedNotes.collectAsStateWithLifecycle()
+    val archivedProjects by viewModel.archivedProjects.collectAsStateWithLifecycle()
     val notesStatus by viewModel.notesStatus.collectAsStateWithLifecycle()
     val tasksStatus by viewModel.tasksStatus.collectAsStateWithLifecycle()
     val projectsStatus by viewModel.projectsStatus.collectAsStateWithLifecycle()
@@ -136,6 +140,7 @@ fun ThoughtsDraftsApp(
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf("All") }
     var editingNoteId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedProjectId by rememberSaveable { mutableStateOf<String?>(null) }
     val editingNoteFlow = remember(editingNoteId) { editingNoteId?.let(viewModel::observeNoteById) }
     val editingNote = editingNoteFlow?.collectAsStateWithLifecycle(initialValue = null)?.value
     val voiceMemosFlow = remember(editingNoteId) { editingNoteId?.let(viewModel::observeVoiceMemos) }
@@ -148,13 +153,14 @@ fun ThoughtsDraftsApp(
 
     val categories = remember(notes) { notes.map { it.category }.distinct().sorted() }
     val filters = remember(destination, categories) { when (destination) {
-        Destination.HOME -> listOf("All", "Pinned") + categories
+        Destination.HOME -> listOf("All", "Pinned", "Archived") + categories
         Destination.TODO -> listOf("All", "Open", "Done")
         Destination.CREATE -> listOf("All", "Note", "Idea", "Work", "Code", "Personal")
         Destination.PROJECT -> listOf("All") + categories
         Destination.SETTINGS -> listOf("All", "Appearance", "Privacy", "Storage", "About")
     } }
-    val filteredNotes = remember(notes, filter) { notes.filter { filter == "All" || (filter == "Pinned" && it.pinned) || it.category == filter } }
+    val filteredNotes = remember(notes, archivedNotes, filter) { if (filter == "Archived") archivedNotes else notes.filter { filter == "All" || (filter == "Pinned" && it.pinned) || it.category == filter } }
+    val projectNotes = remember(notes, selectedProjectId) { notes.filter { it.projectId == selectedProjectId } }
     val filteredTasks = remember(tasks, filter) { tasks.filter { filter == "All" || (filter == "Open" && !it.completed) || (filter == "Done" && it.completed) } }
     val recentNotes = remember(notes) { notes.sortedByDescending { it.updatedAt }.take(8) }
     val storageRefreshKey = remember(notes, voiceMemos) { 31 * notes.hashCode() + voiceMemos.hashCode() }
@@ -186,8 +192,8 @@ fun ThoughtsDraftsApp(
                 AnimatedContent(
                     targetState = destination,
                     transitionSpec = {
-                        (fadeIn(tween(MotionSpecs.PageMillis)) + slideInHorizontally(tween(MotionSpecs.PageMillis)) { it / 24 }) togetherWith
-                            (fadeOut(tween(MotionSpecs.SearchMillis)) + slideOutHorizontally(tween(MotionSpecs.PageMillis)) { -it / 24 })
+                        (fadeIn(tween(MotionSpecs.PageMillis)) + slideInHorizontally(tween(MotionSpecs.PageMillis)) { it / MotionSpecs.PageOffsetDivisor }) togetherWith
+                            (fadeOut(tween(MotionSpecs.SearchMillis)) + slideOutHorizontally(tween(MotionSpecs.PageMillis)) { -it / MotionSpecs.PageOffsetDivisor })
                     },
                     label = "tab-content"
                 ) { activeDestination ->
@@ -200,7 +206,9 @@ fun ThoughtsDraftsApp(
                             notes = filteredNotes,
                             cardTilt = preferences.cardTilt,
                             denseGrid = preferences.denseGrid,
-                            onOpen = { editingNoteId = it.id; filter = it.category; destination = Destination.CREATE }
+                            archived = filter == "Archived",
+                            onOpen = { editingNoteId = it.id; filter = it.category; destination = Destination.CREATE },
+                            onUnarchive = { viewModel.unarchiveNote(it.id) }
                             )
                         }
                         Destination.TODO -> BatchBTodoContent(
@@ -212,24 +220,32 @@ fun ThoughtsDraftsApp(
                         )
                         Destination.CREATE -> BatchBEditorContent(
                             note = editingNote,
-                            category = filter.takeIf { it != "All" } ?: editingNote?.category ?: "Note",
+                            category = filter.takeIf { it != "All" && it != "Archived" } ?: editingNote?.category ?: "Note",
+                            projects = projects,
                             attachments = voiceMemos,
                             onSave = { viewModel.saveNote(it); editingNoteId = it.id; editorDirty = false; destination = Destination.HOME; filter = "All" },
-                            onAutosave = { viewModel.saveNote(it); editingNoteId = it.id },
+                            onAutosave = { viewModel.saveNoteAndWait(it); editingNoteId = it.id },
                             onDelete = { note -> viewModel.deleteNote(note.id); editingNoteId = null; editorDirty = false; destination = Destination.HOME; filter = "All" },
                             onDirty = { editorDirty = it },
-                            onAttach = { noteId, path -> viewModel.saveVoiceMemo(noteId, path) },
+                            onAttach = { noteId, path -> viewModel.saveVoiceMemoAndWait(noteId, path) },
                             onDeleteAttachment = { viewModel.deleteVoiceMemo(it) },
                             onDiscard = { editorDirty = false; destination = pendingDestination; pendingDestination = Destination.HOME; filter = "All" }
                         )
                         Destination.PROJECT -> BatchBProjectContent(
                             projects = projects,
+                            archivedProjects = archivedProjects,
                             recent = recentNotes,
+                            projectNotes = projectNotes,
+                            selectedProjectId = selectedProjectId,
+                            observeActiveNoteCount = viewModel::observeActiveNoteCount,
                             status = projectsStatus,
                             onCreate = { viewModel.createProject(it) },
                             onRename = { projectId, name -> viewModel.renameProject(projectId, name) },
                             onArchive = { viewModel.archiveProject(it) },
+                            onUnarchive = { viewModel.unarchiveProject(it) },
                             onDelete = { viewModel.deleteProject(it) },
+                            onSelectProject = { selectedProjectId = it },
+                            onClearProject = { selectedProjectId = null },
                             onOpen = { editingNoteId = it.id; destination = Destination.CREATE; filter = it.category },
                             onOpenVault = { destination = Destination.SETTINGS; filter = "Privacy" }
                         )
@@ -287,10 +303,11 @@ private fun BrandHeader() {
 }
 
 @Composable
-private fun HomeContent(notes: List<NoteEntity>, cardTilt: Boolean, denseGrid: Boolean, hapticsEnabled: Boolean, onOpen: (NoteEntity) -> Unit) {
+private fun HomeContent(notes: List<NoteEntity>, cardTilt: Boolean, denseGrid: Boolean, hapticsEnabled: Boolean, archived: Boolean, onOpen: (NoteEntity) -> Unit, onUnarchive: (NoteEntity) -> Unit) {
     val colors = LocalThoughtsDraftsColors.current
+    val noteDateFormat = remember { java.text.DateFormat.getDateInstance() }
     if (notes.isEmpty()) {
-        EmptyState("No notes yet", "Create a note to start collecting your thoughts.")
+        EmptyState(if (archived) "No archived notes" else "No notes yet", if (archived) "Archived notes will appear here." else "Create a note to start collecting your thoughts.")
         return
     }
     LazyVerticalGrid(
@@ -307,7 +324,8 @@ private fun HomeContent(notes: List<NoteEntity>, cardTilt: Boolean, denseGrid: B
                     .border(1.dp, colors.border, RoundedCornerShape(4.dp))
                     .softExtruded()
                     .then(if (note.pinned && !colors.isAmoled) Modifier.maskingTape(color = colors.mustard.copy(alpha = 0.58f)) else Modifier)
-                    .paperPress(hapticsEnabled = hapticsEnabled, onClick = { onOpen(note) })
+                    .paperPress(hapticsEnabled = hapticsEnabled, onClick = { if (archived) onUnarchive(note) else onOpen(note) })
+                    .semantics(mergeDescendants = true) { contentDescription = if (archived) "Unarchive note ${note.title}" else "Open note ${note.title}" }
                     .padding(start = 10.dp, top = if (note.pinned) 18.dp else 10.dp, end = 10.dp, bottom = 10.dp)
                     .height(112.dp),
                 verticalArrangement = Arrangement.SpaceBetween
@@ -326,7 +344,7 @@ private fun HomeContent(notes: List<NoteEntity>, cardTilt: Boolean, denseGrid: B
                         Text("Pinned", color = colors.coral, style = MaterialTheme.typography.labelSmall)
                     }
                 }
-                Text(java.text.DateFormat.getDateInstance().format(java.util.Date(note.updatedAt)), color = colors.mutedInk, style = MaterialTheme.typography.labelSmall)
+                Text(if (archived) "Unarchive · " + java.text.DateFormat.getDateInstance().format(java.util.Date(note.updatedAt)) else java.text.DateFormat.getDateInstance().format(java.util.Date(note.updatedAt)), color = if (archived) colors.coral else colors.mutedInk, style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
@@ -391,8 +409,8 @@ private fun SettingsContent(
                     TextButton(onClick = onVaultLock) { Text("Lock Vault") }
                     AnimatedVisibility(
                         visible = true,
-                        enter = expandVertically(tween(220)) + fadeIn(tween(180)),
-                        exit = shrinkVertically(tween(0)) + fadeOut(tween(0))
+                        enter = expandVertically(tween(MotionSpecs.VaultRevealMillis)) + fadeIn(tween(MotionSpecs.VaultRevealMillis)),
+                        exit = shrinkVertically(tween(MotionSpecs.SecurityHideMillis)) + fadeOut(tween(0))
                     ) { VaultNotesPanel(vaultNotes, onVaultSave, onVaultDelete) }
                 } else {
                     Text("Vault is locked. Authenticate to view or create private notes.")

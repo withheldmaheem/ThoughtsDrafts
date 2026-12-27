@@ -20,7 +20,7 @@ data class EditorTextHistory(val entries: List<String>, val index: Int) {
 
 object EditorFormatting {
     fun apply(body: String, marker: String): String =
-        apply(TextFieldValue(body, TextRange(body.length)), marker).text
+        apply(TextFieldValue(body, TextRange(0, body.length)), marker).text
 
     fun apply(value: TextFieldValue, marker: String): TextFieldValue {
         val text = value.text
@@ -51,13 +51,19 @@ object EditorFormatting {
             }
         }
         val result = text.replaceRange(lineStart, lineEnd, transformed)
-        val delta = transformed.length - selectedLines.length
+        fun mapPosition(position: Int): Int {
+            var mapped = position
+            var lineOffset = lineStart
+            selectedLines.lines().forEachIndexed { index, line ->
+                val addedPrefix = transformed.lines()[index].length - line.length
+                if (position >= lineOffset) mapped += addedPrefix
+                lineOffset += line.length + 1
+            }
+            return mapped.coerceIn(0, result.length)
+        }
         return value.copy(
             text = result,
-            selection = TextRange(
-                (value.selection.start + if (value.selection.start >= lineEnd) delta else 0).coerceIn(0, result.length),
-                (value.selection.end + if (value.selection.end >= lineEnd) delta else 0).coerceIn(0, result.length)
-            ),
+            selection = TextRange(mapPosition(value.selection.start), mapPosition(value.selection.end)),
             composition = null
         )
     }

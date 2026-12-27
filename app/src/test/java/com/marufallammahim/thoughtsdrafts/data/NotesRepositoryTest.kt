@@ -90,6 +90,17 @@ class NotesRepositoryTest {
         assertEquals(1, preview.newTasks)
     }
 
+
+    @Test fun archivedNotesCanBeObservedAndUnarchivedWithoutLosingPin() = runTest {
+        val dao = RecordingNotesDao().apply { notes += NoteEntity("archived", "Old", "", pinned = true, archived = true) }
+        val repository = NotesRepository(dao)
+        assertEquals(listOf("archived"), repository.observeArchivedNotes().toList().single().map { it.id })
+        repository.unarchiveNote("archived")
+        assertTrue(repository.observeArchivedNotes().toList().single().isEmpty())
+        assertTrue(dao.notes.single().pinned)
+        assertTrue(!dao.notes.single().archived)
+    }
+
     private class TestDispatchers(override val io: CoroutineDispatcher) : DispatcherProvider
 
     private class RecordingNotesDao : NotesDao {
@@ -99,6 +110,7 @@ class NotesRepositoryTest {
         var lastFlowDispatcher: CoroutineDispatcher? = null
         var lastSearchQuery: String? = null
 
+        override fun observeArchivedNotes(): Flow<List<NoteEntity>> = flowOf(notes.filter { it.archived })
         override fun observeNotes(): Flow<List<NoteEntity>> = flow {
             lastFlowDispatcher = coroutineContext[ContinuationInterceptor] as CoroutineDispatcher
             emit(notes.toList())
