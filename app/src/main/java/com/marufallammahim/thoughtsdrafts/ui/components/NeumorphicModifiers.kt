@@ -112,7 +112,7 @@ fun Modifier.tornPaperHeader(paper: Color = Color(0xFFFAF9F5), ink: Color = Pape
             close()
         }
         onDrawBehind {
-            if (!colors.isAmoled) drawPath(path, Color.Black.copy(alpha = .12f), topLeft = Offset(0f, 3.dp.toPx()))
+            if (!colors.isAmoled) translate(top = 3.dp.toPx()) { drawPath(path, Color.Black.copy(alpha = .12f)) }
             drawPath(path, paper)
             drawPath(path, ink.copy(alpha = .08f), style = Stroke(1.dp.toPx()))
         }
