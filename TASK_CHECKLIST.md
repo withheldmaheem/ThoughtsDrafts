@@ -275,11 +275,11 @@ Sections 2–13 (items 8–108) were audited against the source. The Phase 0 bac
 
 ## v2.0 Batch C2 — source implementation (2026-12-27)
 - [/] Remove redundant migration-test non-null assertion; C2 CI must confirm warning-free Kotlin compilation.
-- [/] Add passphrase encrypted backup with PBKDF2-HMAC-SHA256 (210,000 iterations) and AES-256-GCM; add round-trip, wrong-passphrase and tamper tests.
+- [/] Add passphrase encrypted backup with PBKDF2-HMAC-SHA256 (210,000 iterations) and AES-256-GCM; encrypted test methods moved inside fixture after run 52042708717 exposed their scope error; rerun CI pending.
 - [/] Wire encrypted SAF export/import and clear transient plaintext buffers; Vault notes/ciphertext remain excluded from all backups.
 - [/] Add stable-ID conflict preview and explicit confirmation before transactional Room merge.
 - [/] Add ProjectRepository fake-DAO JVM tests and ProjectDao in-memory Room instrumentation test.
 - [/] Add bounded EditorTextHistory and EditorFormatting helpers with JVM Undo/Redo/formatting tests.
 - [/] Add in-memory Room NotesViewModel instrumentation test and five-tab Compose navigation smoke test.
-- [ ] Run C2 CI once: debug build, lint, JVM tests, androidTest source compilation, release assembly and Room schema artifact.
+- [ ] Re-run C2 CI after correction: debug build, lint, JVM tests, androidTest source compilation, release assembly and Room schema artifact. First C2 run 52042708717 failed at encrypted BackupCodecTest fixture scope; androidTest sources compiled and Room schema artifact uploaded.
 - [ ] Execute instrumentation/device checks: ProjectDao, NotesViewModel, five-tab navigation, SAF import/export, wrong-passphrase UI, restore preview/merge, migration and visual/accessibility regression.

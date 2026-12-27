@@ -53,7 +53,7 @@ class BackupCodecTest{
   };out.toByteArray()}
   assertThrows(BackupValidationException::class.java){BackupCodec.decode(archive,BackupFormat.ZIP)}
  }
-}
+
 
     @Test fun encryptedJsonRoundTripPreservesSnapshot() {
         val encrypted = EncryptedBackupCodec.encrypt(BackupCodec.encode(snapshot, BackupFormat.JSON), "correct horse battery".toCharArray())
@@ -71,3 +71,5 @@ class BackupCodecTest{
     @Test fun encryptedBackupRejectsShortPassphrase() {
         assertThrows(BackupValidationException::class.java) { EncryptedBackupCodec.encrypt(byteArrayOf(1, 2), "short".toCharArray()) }
     }
+
+}

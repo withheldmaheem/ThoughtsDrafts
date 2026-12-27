@@ -29,10 +29,13 @@ import java.io.File
 data class ContentStatus(val loading: Boolean = true, val error: String? = null)
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class NotesViewModel(
+class NotesViewModel private constructor(
     application: Application,
-    private val database: NotesDatabase = NotesDatabase.get(application)
+    private val database: NotesDatabase,
+    @Suppress("UNUSED_PARAMETER") marker: Unit
 ) : AndroidViewModel(application) {
+    constructor(application: Application) : this(application, NotesDatabase.get(application), Unit)
+    constructor(application: Application, database: NotesDatabase) : this(application, database, Unit)
     private val repository = NotesRepository(database.notesDao())
     private val projectRepository = ProjectRepository(database.projectDao())
     private val vaultRepository = VaultRepository(database.vaultDao(), VaultCrypto(), VaultSession.appSession)

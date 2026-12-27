@@ -213,3 +213,4 @@ Format: Date | Branch Name | Base | Purpose | Status | Key Files Touched
 - Restore preview counts incoming/new/conflicting note/task IDs. The user must confirm; then DAO restoreSnapshot applies one Room transaction with REPLACE semantics for matching stable IDs.
 - Editor history is a bounded 80-entry pure Kotlin value model; formatting transformations are isolated for deterministic JVM tests.
 - ProjectDao, NotesViewModel and five-tab Compose tests are instrumentation tests. CI compiles these sources only; emulator/device execution remains mandatory before marking them verified.
+- CI run 52042708717 failed because encrypted BackupCodecTest methods were outside the test class; keep them inside the class. Replace deprecated Compose UI test rule imports with the junit4.v2 rule. Preserve NotesViewModel's one-Application constructor for AndroidViewModelFactory and provide a separate injected-database constructor for tests.
