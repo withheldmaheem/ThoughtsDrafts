@@ -131,7 +131,7 @@ private enum class Destination(val label: String) {
 fun ThoughtsDraftsApp(
     viewModel: NotesViewModel,
     preferences: AppPreferences,
-    onPreferencesChange: (AppPreferences) -> AppPreferences,
+    onPreferencesChange: ((AppPreferences) -> AppPreferences) -> Unit,
     vaultUnlocked: Boolean,
     vaultMessage: String?,
     onVaultUnlock: () -> Unit,
@@ -415,7 +415,7 @@ private fun HomeContent(notes: List<NoteEntity>, cardTilt: Boolean, denseGrid: B
 
 @Composable
 private fun SettingsContent(
-    preferences: AppPreferences, section: String, onChange: (AppPreferences) -> AppPreferences,
+    preferences: AppPreferences, section: String, onChange: ((AppPreferences) -> AppPreferences) -> Unit,
     vaultUnlocked: Boolean, vaultMessage: String?, onVaultUnlock: () -> Unit,
     backupMessage: String?, onBackupExport: (BackupFormat, String?) -> Unit, onBackupImport: (BackupFormat, String?) -> Unit,
     vaultNotes: List<VaultNoteContent>, onVaultSave: suspend (String, String?) -> Unit,
