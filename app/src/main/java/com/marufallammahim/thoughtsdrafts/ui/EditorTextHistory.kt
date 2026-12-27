@@ -27,13 +27,22 @@ object EditorFormatting {
         val start = minOf(value.selection.min, text.length)
         val end = minOf(value.selection.max, text.length)
         if (marker == "**" || marker == "_") {
-            val prefix = marker
-            val suffix = marker
             val selected = text.substring(start, end)
-            val replacement = prefix + selected + suffix
-            val result = text.replaceRange(start, end, replacement)
-            val selection = if (start == end) TextRange(start + prefix.length) else
-                TextRange(start + prefix.length, start + prefix.length + selected.length)
+            val wrappedOutsideSelection = start >= marker.length && end + marker.length <= text.length &&
+                text.substring(start - marker.length, start) == marker &&
+                text.substring(end, end + marker.length) == marker
+            if (wrappedOutsideSelection) {
+                val result = text.removeRange(end, end + marker.length).removeRange(start - marker.length, start)
+                return value.copy(text = result, selection = TextRange(start - marker.length, end - marker.length), composition = null)
+            }
+            if (selected.startsWith(marker) && selected.endsWith(marker) && selected.length >= marker.length * 2) {
+                val unwrapped = selected.removePrefix(marker).removeSuffix(marker)
+                val result = text.replaceRange(start, end, unwrapped)
+                return value.copy(text = result, selection = TextRange(start, start + unwrapped.length), composition = null)
+            }
+            val result = text.replaceRange(start, end, marker + selected + marker)
+            val selection = if (start == end) TextRange(start + marker.length) else
+                TextRange(start + marker.length, start + marker.length + selected.length)
             return value.copy(text = result, selection = selection, composition = null)
         }
 
@@ -44,9 +53,8 @@ object EditorFormatting {
         val selectedLines = text.substring(lineStart, lineEnd)
         val transformed = selectedLines.lines().joinToString("\n") { line ->
             when (marker) {
-                "### " -> if (line.startsWith("### ")) line else marker + line
-                "- ", "- [ ] " -> if (line.startsWith(marker)) line else marker + line
-                "CODE" -> if (line.startsWith("    ")) line else "    " + line
+                "### ", "- ", "- [ ] " -> if (line.startsWith(marker)) line.removePrefix(marker) else marker + line
+                "CODE" -> if (line.startsWith("    ")) line.removePrefix("    ") else "    " + line
                 else -> line
             }
         }

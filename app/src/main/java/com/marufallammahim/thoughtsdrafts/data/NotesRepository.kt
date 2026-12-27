@@ -14,13 +14,13 @@ class NotesRepository(
     fun observeNoteById(id: String): Flow<NoteEntity?> = dao.observeNoteById(id).flowOn(dispatchers.io)
     fun observeTasks(): Flow<List<TaskEntity>> = dao.observeTasks().flowOn(dispatchers.io)
 
-    fun searchNotes(query: String): Flow<List<NoteEntity>> {
+    fun searchNotes(query: String, includeArchived: Boolean = false): Flow<List<NoteEntity>> {
         val matchQuery = FtsQuerySanitizer.toMatchQuery(query) ?: return flowOf(emptyList())
-        return dao.searchNotes(matchQuery).flowOn(dispatchers.io)
+        return dao.searchNotes(matchQuery, query.trim().removePrefix("#"), includeArchived).flowOn(dispatchers.io)
     }
 
-    fun searchNotesLike(query: String): Flow<List<NoteEntity>> =
-        if (query.isBlank()) flowOf(emptyList()) else dao.searchNotesLike(query.trim()).flowOn(dispatchers.io)
+    fun searchNotesLike(query: String, includeArchived: Boolean = false): Flow<List<NoteEntity>> =
+        if (query.isBlank()) flowOf(emptyList()) else dao.searchNotesLike(query.trim().removePrefix("#"), includeArchived).flowOn(dispatchers.io)
 
     suspend fun saveNote(note: NoteEntity) = withContext(dispatchers.io) { dao.upsertNote(note) }
     suspend fun deleteNote(id: String) = withContext(dispatchers.io) { dao.deleteNote(id) }
@@ -30,8 +30,8 @@ class NotesRepository(
         dao.getNote(id)?.let { dao.updateNoteFlags(id, it.pinned, false, System.currentTimeMillis()) }
     }
 
-    suspend fun exportSnapshot() = withContext(dispatchers.io) {
-        BackupSnapshot(dao.exportNotes(), dao.exportTasks())
+    suspend fun exportSnapshot(projects: List<ProjectEntity> = emptyList()) = withContext(dispatchers.io) {
+        BackupSnapshot(dao.exportNotes(), dao.exportTasks(), projects)
     }
 
     suspend fun previewRestore(snapshot: BackupSnapshot): BackupRestorePreview = withContext(dispatchers.io) {
@@ -61,9 +61,11 @@ class ProjectRepository(
     private val dispatchers: DispatcherProvider = DefaultDispatcherProvider
 ) {
     fun observeProjects(): Flow<List<ProjectEntity>> = projects.observeProjects().flowOn(dispatchers.io)
+    suspend fun exportProjects(): List<ProjectEntity> = withContext(dispatchers.io) { projects.exportProjects() }
     fun observeArchivedProjects(): Flow<List<ProjectEntity>> = projects.observeArchivedProjects().flowOn(dispatchers.io)
     fun observeActiveNoteCount(id: String): Flow<Int> = projects.observeActiveNoteCount(id).flowOn(dispatchers.io)
     suspend fun create(name: String): ProjectEntity = withContext(dispatchers.io) {
+        require(name.isNotBlank()) { "Project name cannot be empty" }
         val now = System.currentTimeMillis()
         ProjectEntity(java.util.UUID.randomUUID().toString(), name.trim(), createdAt = now, updatedAt = now)
             .also { projects.upsertProject(it) }

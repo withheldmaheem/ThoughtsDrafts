@@ -2,6 +2,7 @@ package com.marufallammahim.thoughtsdrafts.ui
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
+import androidx.room.withTransaction
 import androidx.lifecycle.viewModelScope
 import com.marufallammahim.thoughtsdrafts.data.BackupSnapshot
 import com.marufallammahim.thoughtsdrafts.data.BackupRestorePreview
@@ -20,11 +21,14 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 
 data class ContentStatus(val loading: Boolean = true, val error: String? = null)
@@ -63,8 +67,14 @@ class NotesViewModel private constructor(
         .catch { notesStatusState.value = ContentStatus(error = it.message ?: "Notes could not be loaded") }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val archivedNotes = repository.observeArchivedNotes()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val archivedNotes = combine(query, ftsEnabled) { text, enabled -> text to enabled }
+        .flatMapLatest { (text, enabled) ->
+            when {
+                text.isBlank() -> repository.observeArchivedNotes()
+                enabled -> repository.searchNotes(text, includeArchived = true).map { notes -> notes.filter { it.archived } }
+                else -> repository.searchNotesLike(text, includeArchived = true).map { notes -> notes.filter { it.archived } }
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val archivedProjects = projectRepository.observeArchivedProjects()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -91,11 +101,36 @@ class NotesViewModel private constructor(
     suspend fun saveNoteAndWait(note: NoteEntity) = repository.saveNote(note)
 
     fun deleteNote(id: String) = viewModelScope.launch {
-        database.voiceMemoDao().observeForNote(id).first().forEach { memo ->
-            File(memo.filePath).delete()
-            database.voiceMemoDao().delete(memo.id)
+        try {
+            val memos = database.withTransaction {
+                val attached = database.voiceMemoDao().getForNote(id)
+                database.voiceMemoDao().deleteForNote(id)
+                database.notesDao().deleteNote(id)
+                attached
+            }
+            var cleanupFailed = false
+            withContext(Dispatchers.IO) {
+                memos.forEach { memo ->
+                    val file = File(memo.filePath)
+                    if (file.exists()) {
+                        try {
+                            if (!file.delete()) cleanupFailed = true
+                        } catch (_: Exception) {
+                            cleanupFailed = true
+                        }
+                    }
+                }
+            }
+            notesStatusState.value = if (cleanupFailed) {
+                ContentStatus(loading = false, error = "Note deleted, but a voice memo file could not be removed")
+            } else {
+                ContentStatus(loading = false)
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            notesStatusState.value = ContentStatus(loading = false, error = error.message ?: "Note could not be deleted")
         }
-        repository.deleteNote(id)
     }
 
     fun unarchiveNote(id: String) = viewModelScope.launch { repository.unarchiveNote(id) }
@@ -103,10 +138,13 @@ class NotesViewModel private constructor(
     fun updateNoteFlags(id: String, pinned: Boolean, archived: Boolean) =
         viewModelScope.launch { repository.updateNoteFlags(id, pinned, archived) }
 
-    suspend fun exportSnapshot(): BackupSnapshot = repository.exportSnapshot()
+    suspend fun exportSnapshot(): BackupSnapshot = repository.exportSnapshot(projectRepository.exportProjects())
     suspend fun previewRestore(snapshot: BackupSnapshot): BackupRestorePreview = repository.previewRestore(snapshot)
-    suspend fun restoreSnapshot(snapshot: BackupSnapshot) = repository.restoreSnapshot(snapshot)
-    suspend fun saveVaultNote(text: String) = vaultRepository.save(text)
+    suspend fun restoreSnapshot(snapshot: BackupSnapshot) = database.withTransaction {
+        database.projectDao().upsertProjects(snapshot.projects)
+        database.notesDao().restoreSnapshot(snapshot.notes, snapshot.tasks)
+    }
+    suspend fun saveVaultNote(text: String, id: String? = null) = vaultRepository.save(text, id ?: java.util.UUID.randomUUID().toString())
     suspend fun deleteVaultNote(id: String) = vaultRepository.delete(id)
     fun lockVault() = VaultSession.appSession.lock()
 

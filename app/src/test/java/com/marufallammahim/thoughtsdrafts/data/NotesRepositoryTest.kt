@@ -65,6 +65,13 @@ class NotesRepositoryTest {
         assertTrue(dao.lastFlowDispatcher === io)
     }
 
+    @Test fun tagSearchPassesTagTermToSqlFallback() = runTest {
+        val dao = RecordingNotesDao().apply { notes += NoteEntity("tagged", "Other", "", "Note", tags = "garden, green") }
+        val results = NotesRepository(dao).searchNotes("garden").toList().single()
+        assertEquals(listOf("tagged"), results.map { it.id })
+        assertEquals("garden", dao.lastTagQuery)
+    }
+
     @Test fun punctuationOnlySearchReturnsEmptyWithoutCallingDao() = runTest {
         val dao = RecordingNotesDao()
         val emitted = NotesRepository(dao).searchNotes("... 🔥 --").toList()
@@ -109,6 +116,7 @@ class NotesRepositoryTest {
         var lastWriteDispatcher: CoroutineDispatcher? = null
         var lastFlowDispatcher: CoroutineDispatcher? = null
         var lastSearchQuery: String? = null
+        var lastTagQuery: String? = null
 
         override fun observeArchivedNotes(): Flow<List<NoteEntity>> = flowOf(notes.filter { it.archived })
         override fun observeNotes(): Flow<List<NoteEntity>> = flow {
@@ -117,13 +125,14 @@ class NotesRepositoryTest {
         }
         override suspend fun getNote(id: String): NoteEntity? = notes.firstOrNull { it.id == id }
         override fun observeNoteById(id: String): Flow<NoteEntity?> = flowOf(notes.firstOrNull { it.id == id })
-        override fun searchNotesLike(query: String): Flow<List<NoteEntity>> = flowOf(
-            notes.filter { it.title.contains(query, ignoreCase = true) || it.body.contains(query, ignoreCase = true) }
+        override fun searchNotesLike(query: String, includeArchived: Boolean): Flow<List<NoteEntity>> = flowOf(
+            notes.filter { (includeArchived || !it.archived) && (it.title.contains(query, ignoreCase = true) || it.body.contains(query, ignoreCase = true) || it.tags.contains(query, ignoreCase = true)) }
         )
-        override fun searchNotes(matchQuery: String): Flow<List<NoteEntity>> = flow {
+        override fun searchNotes(matchQuery: String, tagQuery: String, includeArchived: Boolean): Flow<List<NoteEntity>> = flow {
             lastSearchQuery = matchQuery
+            lastTagQuery = tagQuery
             lastFlowDispatcher = coroutineContext[ContinuationInterceptor] as CoroutineDispatcher
-            emit(notes.toList())
+            emit(notes.filter { (includeArchived || !it.archived) && (it.title.contains(tagQuery, true) || it.body.contains(tagQuery, true) || it.tags.contains(tagQuery, true)) })
         }
         override suspend fun upsertNote(note: NoteEntity) {
             lastWriteDispatcher = coroutineContext[ContinuationInterceptor] as CoroutineDispatcher

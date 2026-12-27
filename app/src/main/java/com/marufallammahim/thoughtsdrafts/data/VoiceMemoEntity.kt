@@ -22,6 +22,9 @@ interface VoiceMemoDao {
     @Query("SELECT * FROM voice_memos WHERE noteId = :noteId ORDER BY createdAt DESC")
     fun observeForNote(noteId: String): Flow<List<VoiceMemoEntity>>
 
+    @Query("SELECT * FROM voice_memos WHERE noteId = :noteId ORDER BY createdAt DESC")
+    suspend fun getForNote(noteId: String): List<VoiceMemoEntity>
+
     @Query("SELECT * FROM voice_memos WHERE id = :id LIMIT 1")
     suspend fun get(id: String): VoiceMemoEntity?
 

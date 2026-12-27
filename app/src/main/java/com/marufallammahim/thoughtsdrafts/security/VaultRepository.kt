@@ -32,7 +32,7 @@ class VaultRepository(
                 dao.observeVaultNotes().mapLatest { records ->
                     val decrypted = records.map { record ->
                         try {
-                            VaultNoteContent(record.id, read(record.id), record.updatedAt)
+                            VaultNoteContent(record.id, decrypt(record.ciphertext), record.updatedAt)
                         } catch (cancelled: CancellationException) {
                             throw cancelled
                         } catch (invalidated: VaultKeyInvalidatedException) {
@@ -62,13 +62,16 @@ class VaultRepository(
     suspend fun read(id: String): String = withContext(ioDispatcher) {
         check(session.unlocked.value) { "Vault is locked" }
         val record = dao.getVaultNote(id) ?: throw NoSuchElementException("Vault note not found")
-        val bytes = cipher.decrypt(record.ciphertext)
+        decrypt(record.ciphertext)
+    }
+
+    private fun decrypt(ciphertext: String): String {
+        check(session.unlocked.value) { "Vault is locked" }
+        val bytes = cipher.decrypt(ciphertext)
         try {
             check(session.unlocked.value) { "Vault was locked while reading the note" }
-            String(bytes, Charsets.UTF_8)
-        } finally {
-            bytes.fill(0)
-        }
+            return String(bytes, Charsets.UTF_8)
+        } finally { bytes.fill(0) }
     }
 
     suspend fun delete(id: String) = withContext(ioDispatcher) {

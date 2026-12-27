@@ -8,7 +8,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
-data class BackupSnapshot(val notes:List<NoteEntity>,val tasks:List<TaskEntity>)
+data class BackupSnapshot(val notes:List<NoteEntity>,val tasks:List<TaskEntity>,val projects:List<ProjectEntity> = emptyList())
 enum class BackupFormat{MARKDOWN,JSON,ZIP}
 class BackupValidationException(message:String):IllegalArgumentException(message)
 
@@ -78,15 +78,18 @@ object BackupCodec{
   s.notes.forEach{n->ns.put(JSONObject().put("id",n.id).put("title",n.title).put("body",n.body).put("category",n.category).put("projectId",n.projectId?:JSONObject.NULL).put("pinned",n.pinned).put("archived",n.archived).put("createdAt",n.createdAt).put("updatedAt",n.updatedAt).put("tags",n.tags))}
   val ts=JSONArray()
   s.tasks.forEach{t->ts.put(JSONObject().put("id",t.id).put("title",t.title).put("completed",t.completed).put("priority",t.priority).put("dueAt",t.dueAt?:JSONObject.NULL).put("category",t.category).put("updatedAt",t.updatedAt))}
-  return root.put("notes",ns).put("tasks",ts).toString()
+  val ps=JSONArray()
+  s.projects.forEach{p->ps.put(JSONObject().put("id",p.id).put("name",p.name).put("archived",p.archived).put("createdAt",p.createdAt).put("updatedAt",p.updatedAt))}
+  return root.put("notes",ns).put("tasks",ts).put("projects",ps).toString()
  }
  private fun parseJson(raw:String):BackupSnapshot=try{
   val root=JSONObject(raw)
   if(root.getString("format")!="thoughtsdrafts"||root.getInt("version")!=VERSION)throw BackupValidationException("Unsupported backup format or version")
-  val ns=root.getJSONArray("notes");val ts=root.getJSONArray("tasks")
+  val ns=root.getJSONArray("notes");val ts=root.getJSONArray("tasks");val ps=root.optJSONArray("projects")?:JSONArray()
   val notes=(0 until ns.length()).map{i->val n=ns.getJSONObject(i);NoteEntity(n.getString("id"),n.getString("title"),n.getString("body"),n.getString("category"),if(n.isNull("projectId"))null else n.getString("projectId"),n.getBoolean("pinned"),n.getBoolean("archived"),n.getLong("createdAt"),n.getLong("updatedAt"),n.optString("tags", ""))}
   val tasks=(0 until ts.length()).map{i->val t=ts.getJSONObject(i);TaskEntity(t.getString("id"),t.getString("title"),t.getBoolean("completed"),t.getInt("priority"),if(t.isNull("dueAt"))null else t.getLong("dueAt"),t.getString("category"),t.getLong("updatedAt"))}
-  BackupSnapshot(notes,tasks)
+  val projects=(0 until ps.length()).map{i->val p=ps.getJSONObject(i);ProjectEntity(p.getString("id"),p.getString("name"),p.optBoolean("archived",false),p.optLong("createdAt",0L),p.optLong("updatedAt",0L))}
+  BackupSnapshot(notes,tasks,projects)
  }catch(e:BackupValidationException){throw e}catch(e:Exception){throw BackupValidationException("Invalid backup data: required fields are missing or malformed")}
  private fun toMarkdown(s:BackupSnapshot):String=buildString{
   append("<!-- thoughtsdrafts-backup-v1:").append(Base64.getEncoder().encodeToString(toJson(s).toByteArray(Charsets.UTF_8))).append(" -->\n\n")
@@ -101,9 +104,9 @@ object BackupCodec{
   return parseJson(Base64.getDecoder().decode(marker).toString(Charsets.UTF_8))
  }
  private fun validate(s:BackupSnapshot){
-  if(s.notes.any{it.id.isBlank()||it.title.isBlank()||it.category.isBlank()}||s.tasks.any{it.id.isBlank()||it.title.isBlank()||it.category.isBlank()||it.priority !in 0..3})
+  if(s.notes.any{it.id.isBlank()||it.title.isBlank()||it.category.isBlank()}||s.tasks.any{it.id.isBlank()||it.title.isBlank()||it.category.isBlank()||it.priority !in 0..3}||s.projects.any{it.id.isBlank()||it.name.isBlank()})
    throw BackupValidationException("Backup contains an empty identifier/title/category or invalid task priority")
-  if(s.notes.map{it.id}.distinct().size!=s.notes.size||s.tasks.map{it.id}.distinct().size!=s.tasks.size)
+  if(s.notes.map{it.id}.distinct().size!=s.notes.size||s.tasks.map{it.id}.distinct().size!=s.tasks.size||s.projects.map{it.id}.distinct().size!=s.projects.size)
    throw BackupValidationException("Backup contains duplicate record identifiers")
  }
 }

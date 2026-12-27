@@ -1,8 +1,11 @@
 package com.marufallammahim.thoughtsdrafts.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
@@ -50,6 +54,15 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -95,7 +108,9 @@ import com.marufallammahim.thoughtsdrafts.media.VoiceMemoPanel
 import com.marufallammahim.thoughtsdrafts.ui.components.MotionSpecs
 import com.marufallammahim.thoughtsdrafts.ui.components.calmSelectionPop
 import com.marufallammahim.thoughtsdrafts.ui.components.paperPress
+import com.marufallammahim.thoughtsdrafts.ui.components.navSelectionScale
 import com.marufallammahim.thoughtsdrafts.ui.components.dotGridBackground
+import com.marufallammahim.thoughtsdrafts.ui.components.halftoneOverlay
 import com.marufallammahim.thoughtsdrafts.ui.components.maskingTape
 import com.marufallammahim.thoughtsdrafts.ui.components.TapeAnchor
 import com.marufallammahim.thoughtsdrafts.ui.components.PaperPillToggle
@@ -117,7 +132,7 @@ private enum class Destination(val label: String) {
 fun ThoughtsDraftsApp(
     viewModel: NotesViewModel,
     preferences: AppPreferences,
-    onPreferencesChange: (AppPreferences) -> Unit,
+    onPreferencesChange: ((AppPreferences) -> AppPreferences) -> Unit,
     vaultUnlocked: Boolean,
     vaultMessage: String?,
     onVaultUnlock: () -> Unit,
@@ -143,6 +158,8 @@ fun ThoughtsDraftsApp(
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf("All") }
     var editingNoteId by rememberSaveable { mutableStateOf<String?>(null) }
+    var editorSessionKey by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
+    var editorCategory by rememberSaveable { mutableStateOf("Note") }
     var selectedProjectId by rememberSaveable { mutableStateOf<String?>(null) }
     val editingNoteFlow = remember(editingNoteId) { editingNoteId?.let(viewModel::observeNoteById) }
     val editingNote = editingNoteFlow?.collectAsStateWithLifecycle(initialValue = null)?.value
@@ -164,11 +181,12 @@ fun ThoughtsDraftsApp(
     } }
     val filteredNotes = remember(notes, archivedNotes, filter) { if (filter == "Archived") archivedNotes else notes.filter { filter == "All" || (filter == "Pinned" && it.pinned) || it.category == filter } }
     val projectNotes = remember(notes, selectedProjectId) { notes.filter { it.projectId == selectedProjectId } }
-    val filteredTasks = remember(tasks, filter) {
-        val today = java.text.DateFormat.getDateInstance().format(java.util.Date())
+    val taskDateFormatter = remember { java.text.DateFormat.getDateInstance() }
+    val filteredTasks = remember(tasks, filter, taskDateFormatter) {
+        val today = taskDateFormatter.format(java.util.Date())
         tasks.filter { task ->
             filter == "All" ||
-                (filter == "Today" && task.dueAt?.let { java.text.DateFormat.getDateInstance().format(java.util.Date(it)) == today } == true) ||
+                (filter == "Today" && task.dueAt?.let { taskDateFormatter.format(java.util.Date(it)) == today } == true) ||
                 (filter == "Urgent" && !task.completed && task.priority <= 0) ||
                 (filter == "Work" && task.category.equals("Work", true)) ||
                 (filter == "Done" && task.completed)
@@ -181,32 +199,37 @@ fun ThoughtsDraftsApp(
             Column(Modifier.weight(1f).padding(horizontal = 16.dp).imePadding()) {
                 BrandHeader(destination, editorDirty)
                 Spacer(Modifier.height(12.dp))
+                val searchInteractionSource = remember { MutableInteractionSource() }
+                val searchFocused by searchInteractionSource.collectIsFocusedAsState()
+                val searchBorderColor by animateColorAsState(if (searchFocused) colors.coral else colors.border, animationSpec = tween(MotionSpecs.SearchMillis), label = "search-focus-border")
+                val searchBorderWidth by animateDpAsState(if (searchFocused) 1.75.dp else 1.dp, animationSpec = tween(MotionSpecs.SearchMillis), label = "search-focus-border-width")
                 Row(Modifier.fillMaxWidth().height(48.dp)
                     .background(if (colors.isAmoled) colors.surface else Color(0xFFE8E7E2), RoundedCornerShape(12.dp))
-                    .softRecessed(cornerRadius = 12.dp).padding(start = 12.dp, end = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
+                    .softRecessed(cornerRadius = 12.dp).border(searchBorderWidth, searchBorderColor, RoundedCornerShape(12.dp))
+                    .padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.Search, contentDescription = "Search", tint = colors.mutedInk, modifier = Modifier.size(20.dp))
                     BasicTextField(value = query,
                         onValueChange = { query = it; if (destination != Destination.HOME) { destination = Destination.HOME; filter = "All" } },
                         modifier = Modifier.weight(1f).padding(horizontal = 10.dp), singleLine = true,
+                        interactionSource = searchInteractionSource,
                         textStyle = ThoughtsDraftsType.Body.copy(fontSize = 15.sp, color = colors.ink),
                         decorationBox = { inner -> Box { if (query.isEmpty()) Text("Search notes...", color = colors.mutedInk, fontSize = 15.sp); inner() } })
                     androidx.compose.animation.AnimatedVisibility(visible = query.isNotEmpty(), enter = fadeIn(tween(120)), exit = fadeOut(tween(120))) {
-                        IconButton(onClick = { query = "" }, modifier = Modifier.size(40.dp)) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Clear search", modifier = Modifier.size(18.dp))
+                        IconButton(onClick = { query = "" }, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.Rounded.Close, contentDescription = "Clear search", tint = colors.ink, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
                 Spacer(Modifier.height(10.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(filters) { item ->
-                        val selected = filter == item
-                        Box(Modifier.height(34.dp)
-                            .background(if (selected) Color(0xFFEFE6D4) else Color(0xFFF3F2ED), RoundedCornerShape(50))
-                            .border(1.dp, if (selected) Color(0xFFCFC5B2) else Color(0xFFD8D6CE), RoundedCornerShape(50))
-                            .calmSelectionPop(selected).clickable { filter = item }.padding(horizontal = 14.dp),
+                        val selected = if (destination == Destination.CREATE) editorCategory == item else filter == item
+                        Box(Modifier.height(36.dp)
+                            .background(when { colors.isAmoled && selected -> colors.surface; colors.isAmoled -> colors.canvas; selected -> Color(0xFFEFE6D4); else -> Color(0xFFF3F2ED) }, RoundedCornerShape(50))
+                            .border(1.dp, if (colors.isAmoled) (if (selected) colors.ink else colors.border) else if (selected) Color(0xFFCFC5B2) else Color(0xFFD8D6CE), RoundedCornerShape(50))
+                            .calmSelectionPop(selected).paperPress(hapticsEnabled = preferences.haptics, onClick = { if (destination == Destination.CREATE) editorCategory = item else filter = item }).padding(horizontal = 14.dp),
                             contentAlignment = Alignment.Center) {
-                            Text(item, style = ThoughtsDraftsType.Chip, color = colors.ink, maxLines = 1)
+                            Text(item, style = ThoughtsDraftsType.Chip, color = if (colors.isAmoled && !selected) colors.mutedInk else colors.ink, maxLines = 1)
                         }
                     }
                 }
@@ -229,7 +252,7 @@ fun ThoughtsDraftsApp(
                             cardTilt = preferences.cardTilt,
                             denseGrid = preferences.denseGrid,
                             archived = filter == "Archived",
-                            onOpen = { editingNoteId = it.id; filter = it.category; destination = Destination.CREATE },
+                            onOpen = { editingNoteId = it.id; editorCategory = it.category; editorSessionKey = UUID.randomUUID().toString(); destination = Destination.CREATE },
                             onUnarchive = { viewModel.unarchiveNote(it.id) }
                             )
                         }
@@ -242,7 +265,8 @@ fun ThoughtsDraftsApp(
                         )
                         Destination.CREATE -> BatchBEditorContent(
                             note = editingNote,
-                            category = filter.takeIf { it != "All" && it != "Archived" } ?: editingNote?.category ?: "Note",
+                            category = editorCategory,
+                            sessionKey = editorSessionKey,
                             projects = projects,
                             attachments = voiceMemos,
                             onSave = { viewModel.saveNote(it); editingNoteId = it.id; editorDirty = false; destination = Destination.HOME; filter = "All" },
@@ -268,7 +292,7 @@ fun ThoughtsDraftsApp(
                             onDelete = { viewModel.deleteProject(it) },
                             onSelectProject = { selectedProjectId = it },
                             onClearProject = { selectedProjectId = null },
-                            onOpen = { editingNoteId = it.id; destination = Destination.CREATE; filter = it.category },
+                            onOpen = { editingNoteId = it.id; editorCategory = it.category; editorSessionKey = UUID.randomUUID().toString(); destination = Destination.CREATE },
                             onOpenVault = { destination = Destination.SETTINGS; filter = "Privacy" },
                             vaultNoteCount = vaultNotes.size,
                             vaultUnlocked = vaultUnlocked
@@ -278,10 +302,10 @@ fun ThoughtsDraftsApp(
                     }
                 }
             }
-            BottomNavigation(destination) {
+            BottomNavigation(destination, preferences.haptics) {
                 if (destination == Destination.CREATE && editorDirty && it != Destination.CREATE) { pendingDestination = it; confirmLeaveEditor = true }
                 else {
-                    if (it == Destination.CREATE) editingNoteId = null
+                    if (it == Destination.CREATE) { editingNoteId = null; editorCategory = "Note"; editorSessionKey = UUID.randomUUID().toString() }
                     destination = it
                     filter = "All"
                 }
@@ -317,19 +341,24 @@ fun ThoughtsDraftsApp(
 @Composable
 private fun BrandHeader(destination: Destination, dirty: Boolean) {
     val colors = LocalThoughtsDraftsColors.current
-    Box(Modifier.fillMaxWidth().padding(horizontal = 4.dp).height(62.dp)
+    Box(Modifier.fillMaxWidth().padding(horizontal = 4.dp).height(if (destination == Destination.CREATE) 78.dp else 62.dp)
         .tornPaperHeader(paper = if (colors.isAmoled) colors.surface else Color(0xFFFAF9F5), ink = colors.ink),
         contentAlignment = Alignment.Center) {
-        Text("ThoughtsDrafts", style = ThoughtsDraftsType.Brand, color = colors.ink)
+        if (destination == Destination.CREATE) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("ThoughtsDrafts", style = ThoughtsDraftsType.Brand, color = colors.ink)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Box(Modifier.size(6.dp).background(if (dirty) colors.coral else Color(0xFF2D9D62), CircleShape))
+                    Text(if (dirty) "Unsaved" else "Saved", fontSize = 12.sp, color = colors.mutedInk)
+                }
+            }
+        } else Text("ThoughtsDrafts", style = ThoughtsDraftsType.Brand, color = colors.ink)
         if (destination == Destination.TODO && !colors.isAmoled) {
             Box(Modifier.align(Alignment.TopCenter).padding(top = 1.dp).width(48.dp).height(14.dp).rotate(-2f).background(Color(0x9EE9DFC4)))
         }
         if (destination == Destination.CREATE) {
             if (!colors.isAmoled) Box(Modifier.align(Alignment.TopEnd).padding(top = 1.dp, end = 26.dp).width(44.dp).height(14.dp).rotate(28f).background(Color(0x9EE9DFC4)))
-            Row(Modifier.align(Alignment.BottomCenter), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                Box(Modifier.size(6.dp).background(if (dirty) colors.coral else Color(0xFF2D9D62), CircleShape))
-                Text(if (dirty) "Unsaved" else "Saved", fontSize = 12.sp, color = colors.mutedInk)
-            }
+
         }
     }
 }
@@ -349,14 +378,16 @@ private fun HomeContent(notes: List<NoteEntity>, cardTilt: Boolean, denseGrid: B
         verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
         gridItems(notes, key = { it.id }) { note ->
+            var cardPressed by remember(note.id) { mutableStateOf(false) }
+            val cardRotation by androidx.compose.animation.core.animateFloatAsState(if (!cardTilt || cardPressed) 0f else if (note.title.length % 2 == 0) -1.2f else 1.2f,
+                animationSpec = tween(MotionSpecs.PressMillis), label = "note-card-tilt")
             Column(
-                Modifier.animateItem()
-                    .rotate(if (!cardTilt) 0f else if (note.title.length % 2 == 0) -.35f else .35f)
-                    .background(colors.paper, RoundedCornerShape(4.dp))
+                Modifier.animateItem().rotate(cardRotation).softExtruded()
+                    .background(notePaperColor(note.category, colors), RoundedCornerShape(4.dp))
                     .border(1.dp, colors.border, RoundedCornerShape(4.dp))
-                    .softExtruded()
+                    .then(if (!colors.isAmoled) Modifier.halftoneOverlay() else Modifier)
                     .then(if (note.pinned && !colors.isAmoled) Modifier.maskingTape(color = colors.mustard.copy(alpha = 0.58f)) else Modifier)
-                    .paperPress(hapticsEnabled = hapticsEnabled, onClick = { if (archived) onUnarchive(note) else onOpen(note) })
+                    .paperPress(hapticsEnabled = hapticsEnabled, onClick = { if (archived) onUnarchive(note) else onOpen(note) }, onPressState = { cardPressed = it })
                     .semantics(mergeDescendants = true) { contentDescription = if (archived) "Unarchive note ${note.title}" else "Open note ${note.title}" }
                     .padding(start = 10.dp, top = if (note.pinned) 18.dp else 10.dp, end = 10.dp, bottom = 10.dp)
                     .height(124.dp),
@@ -370,13 +401,13 @@ private fun HomeContent(notes: List<NoteEntity>, cardTilt: Boolean, denseGrid: B
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(note.category, color = colors.ink, style = MaterialTheme.typography.labelSmall, modifier = Modifier.background(notePillColor(note.category), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp))
+                    Text(note.category, color = colors.ink, style = MaterialTheme.typography.labelSmall, modifier = Modifier.background(notePillColor(note.category, colors), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp))
                     if (note.pinned) {
                         Spacer(Modifier.width(5.dp))
                         Text("Pinned", color = colors.coral, style = MaterialTheme.typography.labelSmall)
                     }
                 }
-                Text(if (archived) "Unarchive · " + java.text.DateFormat.getDateInstance().format(java.util.Date(note.updatedAt)) else java.text.DateFormat.getDateInstance().format(java.util.Date(note.updatedAt)), color = if (archived) colors.coral else colors.mutedInk, style = MaterialTheme.typography.labelSmall)
+                Text((if (archived) "Unarchive · " else "") + noteDateFormat.format(java.util.Date(note.updatedAt)), color = if (archived) colors.coral else colors.mutedInk, style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
@@ -385,10 +416,10 @@ private fun HomeContent(notes: List<NoteEntity>, cardTilt: Boolean, denseGrid: B
 
 @Composable
 private fun SettingsContent(
-    preferences: AppPreferences, section: String, onChange: (AppPreferences) -> Unit,
+    preferences: AppPreferences, section: String, onChange: ((AppPreferences) -> AppPreferences) -> Unit,
     vaultUnlocked: Boolean, vaultMessage: String?, onVaultUnlock: () -> Unit,
     backupMessage: String?, onBackupExport: (BackupFormat, String?) -> Unit, onBackupImport: (BackupFormat, String?) -> Unit,
-    vaultNotes: List<VaultNoteContent>, onVaultSave: suspend (String) -> Unit,
+    vaultNotes: List<VaultNoteContent>, onVaultSave: suspend (String, String?) -> Unit,
     onVaultDelete: suspend (String) -> Unit, onVaultLock: () -> Unit,
     storageRefreshKey: Int
 ) {
@@ -416,37 +447,34 @@ private fun SettingsContent(
             SettingsPanel("Appearance") {
                 Text("Theme", fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("LIGHT" to "Light", "PAPER" to "Paper", "AMOLED" to "AMOLED").forEach { (value, label) ->
-                        PaperShellChip(label, preferences.theme == value) { onChange(preferences.copy(theme = value)) }
-                    }
+                    ThemeSegmentedBar(preferences.theme, preferences.haptics) { onChange { current -> current.copy(theme = it) } }
                 }
-                PreferenceToggle("Card tilt", preferences.cardTilt) { onChange(preferences.copy(cardTilt = it)) }
-                PreferenceToggle("Dense grid", preferences.denseGrid) { onChange(preferences.copy(denseGrid = it)) }
-                PreferenceToggle("Haptics", preferences.haptics) { onChange(preferences.copy(haptics = it)) }
+                PreferenceToggle("Card tilt", preferences.cardTilt) { onChange { current -> current.copy(cardTilt = it) } }
+                PreferenceToggle("Dense grid", preferences.denseGrid) { onChange { current -> current.copy(denseGrid = it) } }
+                PreferenceToggle("Haptics", preferences.haptics) { onChange { current -> current.copy(haptics = it) } }
             }
         }
         if (section == "All" || section == "Privacy") item {
             SettingsPanel("Privacy & Vault") {
-                PreferenceToggle("Hide previews (secure screen)", preferences.hidePreviews) { onChange(preferences.copy(hidePreviews = it)) }
-                PreferenceToggle("Biometric Lock", preferences.biometricLock) { onChange(preferences.copy(biometricLock = it)) }
+                PreferenceToggle("Hide previews (secure screen)", preferences.hidePreviews) { onChange { current -> current.copy(hidePreviews = it) } }
+                PreferenceToggle("Require device authentication to unlock Vault", preferences.biometricLock) { onChange { current -> current.copy(biometricLock = it) } }
                 Text("Vault auto-lock")
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(0 to "Immediate", 1 to "1 min", 5 to "5 min").forEach { (minutes, label) ->
-                        PaperShellChip(label, preferences.autoLockMinutes == minutes) { onChange(preferences.copy(autoLockMinutes = minutes)) }
+                        PaperShellChip(label, preferences.autoLockMinutes == minutes) { onChange { current -> current.copy(autoLockMinutes = minutes) } }
                     }
                 }
-                if (vaultUnlocked) {
-                    Text("Vault unlocked · encrypted notes stay on this device.")
-                    TextButton(onClick = onVaultLock) { Text("Lock Vault") }
-                    AnimatedVisibility(
-                        visible = true,
-                        enter = expandVertically(tween(MotionSpecs.VaultRevealMillis)) + fadeIn(tween(MotionSpecs.VaultRevealMillis)),
-                        exit = shrinkVertically(tween(MotionSpecs.SecurityHideMillis)) + fadeOut(tween(0))
-                    ) { VaultNotesPanel(vaultNotes, onVaultSave, onVaultDelete) }
-                } else {
+                if (!vaultUnlocked) {
                     Text("Vault is locked. Authenticate to view or create private notes.")
-                    Button(onClick = onVaultUnlock) { Text("Unlock Vault") }
+                    Button(onClick = onVaultUnlock, modifier = Modifier.heightIn(min = 48.dp)) { Text("Unlock Vault") }
+                } else {
+                    Text("Vault unlocked · encrypted notes stay on this device.")
+                    TextButton(onClick = onVaultLock, modifier = Modifier.heightIn(min = 48.dp)) { Text("Lock Vault") }
                 }
+                AnimatedVisibility(visible = vaultUnlocked,
+                    enter = expandVertically(tween(MotionSpecs.VaultRevealMillis)) + fadeIn(tween(MotionSpecs.VaultRevealMillis)),
+                    exit = shrinkVertically(tween(MotionSpecs.SecurityHideMillis)) + fadeOut(tween(0))
+                ) { VaultNotesPanel(vaultNotes, onVaultSave, onVaultDelete) }
                 vaultMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         }
@@ -454,34 +482,34 @@ private fun SettingsContent(
             SettingsPanel("Offline & Backup") {
                 Text("Database: ${formatStorageSize(databaseBytes)}")
                 Text("Voice memos: ${formatStorageSize(voiceMemoBytes)}")
-                PreferenceToggle("Fast full-text search (FTS4)", preferences.ftsEnabled) { onChange(preferences.copy(ftsEnabled = it)) }
+                PreferenceToggle("Fast full-text search (FTS4)", preferences.ftsEnabled) { onChange { current -> current.copy(ftsEnabled = it) } }
                 Text(if (preferences.ftsEnabled) "Room FTS4 search is active." else "Standard SQL search is active.") 
                 Text("Notes and tasks are stored locally on this device.")
                 Text("Export backup")
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    TextButton(onClick = { onBackupExport(BackupFormat.MARKDOWN, null) }) { Text("Markdown") }
-                    TextButton(onClick = { onBackupExport(BackupFormat.JSON, null) }) { Text("JSON") }
-                    TextButton(onClick = { onBackupExport(BackupFormat.ZIP, null) }) { Text("ZIP") }
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    PaperShellChip("Markdown", false) { onBackupExport(BackupFormat.MARKDOWN, null) }
+                    PaperShellChip("JSON", false) { onBackupExport(BackupFormat.JSON, null) }
+                    PaperShellChip("ZIP", false) { onBackupExport(BackupFormat.ZIP, null) }
                 }
                 Text("Restore backup")
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    TextButton(onClick = { onBackupImport(BackupFormat.MARKDOWN, null) }) { Text("Markdown") }
-                    TextButton(onClick = { onBackupImport(BackupFormat.JSON, null) }) { Text("JSON") }
-                    TextButton(onClick = { onBackupImport(BackupFormat.ZIP, null) }) { Text("ZIP") }
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    PaperShellChip("Markdown", false) { onBackupImport(BackupFormat.MARKDOWN, null) }
+                    PaperShellChip("JSON", false) { onBackupImport(BackupFormat.JSON, null) }
+                    PaperShellChip("ZIP", false) { onBackupImport(BackupFormat.ZIP, null) }
                 }
                 Text("Encrypted export")
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(BackupFormat.MARKDOWN, BackupFormat.JSON, BackupFormat.ZIP).forEach { format ->
-                        TextButton(onClick = { encryptedAction = format to true; backupPassphrase = "" }) { Text(format.name) }
+                        PaperShellChip(format.name, false) { encryptedAction = format to true; backupPassphrase = "" }
                     }
                 }
                 Text("Encrypted restore")
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(BackupFormat.MARKDOWN, BackupFormat.JSON, BackupFormat.ZIP).forEach { format ->
-                        TextButton(onClick = { encryptedAction = format to false; backupPassphrase = "" }) { Text(format.name) }
+                        PaperShellChip(format.name, false) { encryptedAction = format to false; backupPassphrase = "" }
                     }
                 }
-                Text("Vault policy: Vault notes/ciphertext are excluded from every backup. Only ordinary notes and tasks are included.")
+                Text("Vault notes/ciphertext are excluded from every backup. Voice memo audio files remain on this device and are not included in single-file backups.")
                 backupMessage?.let { Text(it, color = if (it.contains("failed", true)) MaterialTheme.colorScheme.error else LocalThoughtsDraftsColors.current.mutedInk) }
             }
         }
@@ -526,12 +554,13 @@ private fun formatStorageSize(bytes: Long): String = when {
 @Composable
 private fun VaultNotesPanel(
     notes: List<VaultNoteContent>,
-    onSave: suspend (String) -> Unit,
+    onSave: suspend (String, String?) -> Unit,
     onDelete: suspend (String) -> Unit
 ) {
     val colors = LocalThoughtsDraftsColors.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var draft by remember { mutableStateOf("") }
+    var editingVaultId by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var pendingVaultDelete by remember { mutableStateOf<VaultNoteContent?>(null) }
 
@@ -542,16 +571,18 @@ private fun VaultNotesPanel(
                 val content = draft.trim()
                 scope.launch {
                     try {
-                        onSave(content)
+                        val updating = editingVaultId != null
+                        onSave(content, editingVaultId)
                         draft = ""
-                        message = "Encrypted note saved."
+                        editingVaultId = null
+                        message = if (updating) "Encrypted note updated." else "Encrypted note saved."
                     } catch (error: Exception) {
                         message = error.message ?: "Vault note could not be saved."
                     }
                 }
             },
             enabled = draft.isNotBlank()
-        ) { Text("Save encrypted note") }
+        ) { Text(if (editingVaultId == null) "Save encrypted note" else "Update encrypted note") }
         message?.let { Text(it, color = colors.mutedInk) }
 
         if (notes.isEmpty()) {
@@ -567,6 +598,7 @@ private fun VaultNotesPanel(
                 ) {
                     Text(note.content ?: (note.error ?: "Encrypted note unavailable"), color = colors.ink)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        if (note.content != null) TextButton(onClick = { draft = note.content; editingVaultId = note.id; message = null }) { Text("Edit", color = colors.ink) }
                         TextButton(onClick = { pendingVaultDelete = note }) {
                             Text("Delete", color = colors.coral)
                         }
@@ -600,17 +632,6 @@ private fun VaultNotesPanel(
     }
 }
 
-private fun categoryAccent(category: String, colors: ThoughtsDraftsColors): Color =
-    when {
-        category.contains("vault", ignoreCase = true) || category.contains("private", ignoreCase = true) ||
-            category.contains("code", ignoreCase = true) -> if (colors.isAmoled) colors.teal else colors.vault
-        category.contains("work", ignoreCase = true) || category.contains("study", ignoreCase = true) ||
-            category.contains("task", ignoreCase = true) -> colors.mustard
-        category.contains("idea", ignoreCase = true) || category.contains("personal", ignoreCase = true) ||
-            category.contains("life", ignoreCase = true) -> colors.teal
-        else -> colors.coral
-    }
-
 @Composable
 private fun SettingsPanel(title: String, content: @Composable () -> Unit) {
     val colors = LocalThoughtsDraftsColors.current
@@ -620,12 +641,21 @@ private fun SettingsPanel(title: String, content: @Composable () -> Unit) {
         title.contains("storage", true) || title.contains("Backup", true) -> colors.coral
         else -> colors.paper
     }
-    Column(Modifier.fillMaxWidth().background(if (colors.isAmoled) colors.paper else tint, RoundedCornerShape(3.dp))
+    val titleIcon = when {
+        title.contains("Appearance", true) -> Icons.Outlined.Palette
+        title.contains("Privacy", true) -> Icons.Outlined.Lock
+        title.contains("Backup", true) || title.contains("Offline", true) -> Icons.Outlined.Backup
+        else -> Icons.Outlined.Info
+    }
+    Column(Modifier.fillMaxWidth().softExtruded(cornerRadius = 3.dp)
+        .background(if (colors.isAmoled) colors.paper else tint, RoundedCornerShape(3.dp))
         .border(1.dp, colors.border.copy(alpha = if (colors.isAmoled) 1f else .18f), RoundedCornerShape(3.dp))
         .then(if (colors.isAmoled) Modifier else Modifier.maskingTape(widthFraction = .18f, angleDegrees = -24f, anchor = TapeAnchor.TopStart).maskingTape(widthFraction = .16f, angleDegrees = 22f, anchor = TapeAnchor.TopEnd))
-        .softExtruded(cornerRadius = 3.dp).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Text(title, color = if (colors.isAmoled) colors.ink else PaperPalette.Ink, fontWeight = FontWeight.Bold)
+        .padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(titleIcon, contentDescription = null, tint = colors.ink, modifier = Modifier.size(20.dp))
+            Text(title, color = if (colors.isAmoled) colors.ink else PaperPalette.Ink, fontWeight = FontWeight.Bold)
+        }
         content()
     }
 }
@@ -633,7 +663,7 @@ private fun SettingsPanel(title: String, content: @Composable () -> Unit) {
 @Composable
 private fun PreferenceToggle(label: String, checked: Boolean, onChecked: (Boolean) -> Unit) {
     val colors = LocalThoughtsDraftsColors.current
-    Row(Modifier.fillMaxWidth().height(38.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = checked, role = Role.Switch, onValueChange = onChecked), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f), color = colors.ink)
         PaperPillToggle(checked, onChecked)
     }
@@ -643,10 +673,34 @@ private fun PreferenceToggle(label: String, checked: Boolean, onChecked: (Boolea
 @Composable
 private fun PaperShellChip(label: String, selected: Boolean, onClick: () -> Unit) {
     val colors = LocalThoughtsDraftsColors.current
-    Box(Modifier.height(32.dp).background(if (selected) Color(0xFFEFE6D4) else Color(0xFFF3F2ED), RoundedCornerShape(50))
-        .border(1.dp, if (selected) Color(0xFFCFC5B2) else colors.border, RoundedCornerShape(50))
-        .clickable(onClick = onClick).padding(horizontal = 13.dp), contentAlignment = Alignment.Center) {
-        Text(label, color = colors.ink, style = ThoughtsDraftsType.Chip)
+    Box(Modifier.height(36.dp)
+        .background(if (colors.isAmoled) (if (selected) colors.surface else colors.canvas) else if (selected) Color(0xFFEFE6D4) else Color(0xFFF3F2ED), RoundedCornerShape(50))
+        .border(1.dp, if (colors.isAmoled) (if (selected) colors.ink else colors.border) else if (selected) Color(0xFFCFC5B2) else colors.border, RoundedCornerShape(50))
+        .paperPress(onClick = onClick).padding(horizontal = 13.dp), contentAlignment = Alignment.Center) {
+        Text(label, color = if (colors.isAmoled && !selected) colors.mutedInk else colors.ink, style = ThoughtsDraftsType.Chip)
+    }
+}
+
+@Composable
+private fun ThemeSegmentedBar(selected: String, hapticsEnabled: Boolean, onSelect: (String) -> Unit) {
+    val colors = LocalThoughtsDraftsColors.current
+    val options = listOf("LIGHT" to "Light", "PAPER" to "Paper", "AMOLED" to "AMOLED")
+    val index = options.indexOfFirst { it.first == selected }.coerceAtLeast(0)
+    BoxWithConstraints(Modifier.fillMaxWidth().height(40.dp)
+        .background(if (colors.isAmoled) colors.canvas else Color(0xFFF3F2ED), RoundedCornerShape(50))
+        .border(1.dp, colors.border, RoundedCornerShape(50)).padding(3.dp)) {
+        val segmentWidth = maxWidth / 3
+        val thumbOffset by animateDpAsState(segmentWidth * index, animationSpec = tween(MotionSpecs.ChipMillis), label = "theme-segment-slide")
+        Box(Modifier.offset(x = thumbOffset).width(segmentWidth).fillMaxHeight()
+            .background(if (colors.isAmoled) colors.surface else Color(0xFFEFE6D4), RoundedCornerShape(50))
+            .border(1.dp, if (colors.isAmoled) colors.ink else Color(0xFFCFC5B2), RoundedCornerShape(50)))
+        Row(Modifier.fillMaxSize()) {
+            options.forEach { (value, label) ->
+                Box(Modifier.weight(1f).fillMaxSize().paperPress(hapticsEnabled = hapticsEnabled, onClick = { onSelect(value) }), contentAlignment = Alignment.Center) {
+                    Text(label, color = if (colors.isAmoled && value != selected) colors.mutedInk else colors.ink, style = ThoughtsDraftsType.Chip)
+                }
+            }
+        }
     }
 }
 
@@ -665,9 +719,9 @@ private fun EmptyState(title: String, message: String) {
 }
 
 @Composable
-private fun BottomNavigation(selected: Destination, onSelect: (Destination) -> Unit) {
+private fun BottomNavigation(selected: Destination, hapticsEnabled: Boolean = true, onSelect: (Destination) -> Unit) {
     val colors = LocalThoughtsDraftsColors.current
-    Box(Modifier.fillMaxWidth().height(66.dp).background(if (colors.isAmoled) colors.canvas else Color(0xFFEEEDE7)).navigationBarsPadding()) {
+    Box(Modifier.fillMaxWidth().background(if (colors.isAmoled) colors.canvas else Color(0xFFEEEDE7)).navigationBarsPadding().height(83.dp)) {
         androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(36.dp).offset(y = (-18).dp)) {
             val center = size.width / 2f
             val path = androidx.compose.ui.graphics.Path().apply {
@@ -678,23 +732,21 @@ private fun BottomNavigation(selected: Destination, onSelect: (Destination) -> U
                 lineTo(size.width, 18.dp.toPx()); lineTo(size.width, size.height); lineTo(0f, size.height); close()
             }
             drawPath(path, if (colors.isAmoled) colors.canvas else Color(0xFFEEEDE7))
-            if (!colors.isAmoled) {
-                drawPath(path, Color(0xFFD0CEC5), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
-            }
+            if (!colors.isAmoled) drawPath(path, Color(0xFFD0CEC5), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
         }
-        Row(Modifier.fillMaxSize().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(66.dp).align(Alignment.BottomCenter).padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically) {
             val destinations = listOf(Destination.HOME, Destination.TODO, Destination.CREATE, Destination.PROJECT, Destination.SETTINGS)
             destinations.forEach { destination ->
                 val active = selected == destination
                 if (destination == Destination.CREATE) {
-                    Column(Modifier.weight(1f).fillMaxSize().clickable { onSelect(destination) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(Modifier.size(52.dp).offset(y = (-17).dp).background(colors.coral, CircleShape).softExtruded(cornerRadius = 26.dp), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.Add, contentDescription = "Create", tint = Color(0xFF5E281E), modifier = Modifier.size(26.dp))
-                        }
-                        Text("Create", Modifier.offset(y = (-13).dp), fontSize = 11.sp, color = colors.ink)
+                    Column(Modifier.weight(1f).fillMaxSize().paperPress(hapticsEnabled = hapticsEnabled, onClick = { onSelect(destination) }).padding(top = 35.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Create", fontSize = 11.sp, color = colors.ink)
                     }
                 } else {
-                    Column(Modifier.weight(1f).fillMaxSize().clickable { onSelect(destination) }.padding(top = 7.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(Modifier.weight(1f).fillMaxSize().paperPress(hapticsEnabled = hapticsEnabled, onClick = { onSelect(destination) }).padding(top = 7.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Box(Modifier.width(32.dp).height(2.5.dp).background(if (active) colors.ink else Color.Transparent, RoundedCornerShape(50)))
                         val icon = when(destination) {
                             Destination.HOME -> Icons.Filled.Home
@@ -703,15 +755,20 @@ private fun BottomNavigation(selected: Destination, onSelect: (Destination) -> U
                             Destination.SETTINGS -> Icons.Filled.Settings
                             Destination.CREATE -> Icons.Filled.Home
                         }
-                        Icon(icon, contentDescription = destination.label, tint = if (destination == Destination.SETTINGS && active) colors.teal else colors.ink, modifier = Modifier.size(24.dp))
+                        Icon(icon, contentDescription = destination.label, tint = if (destination == Destination.SETTINGS && active) colors.teal else colors.ink, modifier = Modifier.size(24.dp).navSelectionScale(active))
                         Text(destination.label, fontSize = 11.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal, color = colors.ink)
                     }
                 }
             }
         }
+        Box(Modifier.size(52.dp).align(Alignment.TopCenter).softExtruded(cornerRadius = 26.dp)
+            .background(colors.coral, CircleShape)
+            .paperPress(hapticsEnabled = hapticsEnabled, onClick = { onSelect(Destination.CREATE) }),
+            contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.Add, contentDescription = "Create", tint = Color(0xFF5E281E), modifier = Modifier.size(26.dp))
+        }
     }
 }
-
 private fun notePaperColor(category: String, colors: ThoughtsDraftsColors): Color = when {
     colors.isAmoled -> colors.paper
     listOf("idea", "reading", "book").any { category.contains(it, true) } -> colors.mustard
@@ -719,7 +776,7 @@ private fun notePaperColor(category: String, colors: ThoughtsDraftsColors): Colo
     listOf("code", "story", "meeting").any { category.contains(it, true) } -> colors.teal
     else -> colors.paper
 }
-private fun notePillColor(category: String): Color = when {
+private fun notePillColor(category: String, colors: ThoughtsDraftsColors): Color = if (colors.isAmoled) colors.surface else when {
     category.contains("idea", true) || category.contains("reading", true) -> Color(0xFFDEC06B)
     category.contains("work", true) || category.contains("todo", true) -> Color(0xFFF3B3A5)
     category.contains("code", true) -> Color(0xFF9FC4C6)

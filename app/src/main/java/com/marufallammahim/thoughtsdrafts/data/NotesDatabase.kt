@@ -30,13 +30,13 @@ interface NotesDao {
     @Query("""
         SELECT notes.* FROM notes
         INNER JOIN notes_fts ON notes.rowid = notes_fts.docid
-        WHERE notes.archived = 0 AND notes_fts MATCH :matchQuery
+        WHERE (:includeArchived = 1 OR notes.archived = 0) AND (notes_fts MATCH :matchQuery OR (:tagQuery != '' AND notes.tags LIKE '%' || :tagQuery || '%'))
         ORDER BY notes.updatedAt DESC
     """)
-    fun searchNotes(matchQuery: String): Flow<List<NoteEntity>>
+    fun searchNotes(matchQuery: String, tagQuery: String, includeArchived: Boolean): Flow<List<NoteEntity>>
 
-    @Query("SELECT * FROM notes WHERE archived = 0 AND (title LIKE '%' || :query || '%' OR body LIKE '%' || :query || '%' OR tags LIKE '%' || :query || '%') ORDER BY updatedAt DESC")
-    fun searchNotesLike(query: String): Flow<List<NoteEntity>>
+    @Query("SELECT * FROM notes WHERE (:includeArchived = 1 OR archived = 0) AND (title LIKE '%' || :query || '%' OR body LIKE '%' || :query || '%' OR tags LIKE '%' || :query || '%') ORDER BY updatedAt DESC")
+    fun searchNotesLike(query: String, includeArchived: Boolean): Flow<List<NoteEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertNote(note: NoteEntity)
