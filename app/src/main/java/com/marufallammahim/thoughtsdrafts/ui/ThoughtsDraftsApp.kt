@@ -669,45 +669,6 @@ private fun EmptyState(title: String, message: String) {
 @Composable
 private fun BottomNavigation(selected: Destination, onSelect: (Destination) -> Unit) {
     val colors = LocalThoughtsDraftsColors.current
-    NavigationBar(containerColor = colors.surface, windowInsets = WindowInsets.navigationBars) {
-        Destination.entries.forEach { destination ->
-            NavigationBarItem(
-                selected = selected == destination,
-                onClick = { onSelect(destination) },
-                icon = {
-                    val selectedScale by androidx.compose.animation.core.animateFloatAsState(
-                        targetValue = if (selected == destination) MotionSpecs.NavigationScale else 1f,
-                        animationSpec = androidx.compose.animation.core.spring(
-                            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
-                            stiffness = androidx.compose.animation.core.Spring.StiffnessMedium
-                        ),
-                        label = "navigation-icon-scale"
-                    )
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Box(Modifier.graphicsLayer { scaleX = selectedScale; scaleY = selectedScale }) {
-                            when (destination) {
-                                Destination.HOME -> Icon(Icons.Default.Home, contentDescription = "Home")
-                                Destination.TODO -> Icon(Icons.Default.CheckBox, contentDescription = "To-Do")
-                                Destination.CREATE -> Icon(Icons.AutoMirrored.Filled.NoteAdd, contentDescription = "Create")
-                                Destination.PROJECT -> Icon(Icons.Default.Folder, contentDescription = "Project")
-                                Destination.SETTINGS -> Icon(Icons.Default.Settings, contentDescription = "Settings")
-                            }
-                        }
-                        Box(
-                            Modifier.width(if (selected == destination) 18.dp else 0.dp)
-                                .height(3.dp)
-                                .background(if (selected == destination) colors.mustard else Color.Transparent, CircleShape)
-                        )
-                    }
-                },
-                label = { Text(destination.label) },
-                alwaysShowLabel = true
-            )
-        }
-    }
-}@Composable
-private fun BottomNavigation(selected: Destination, onSelect: (Destination) -> Unit) {
-    val colors = LocalThoughtsDraftsColors.current
     Box(Modifier.fillMaxWidth().height(66.dp).background(if (colors.isAmoled) colors.canvas else Color(0xFFEEEDE7)).navigationBarsPadding()) {
         androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(18.dp)) {
             val center = size.width / 2f
