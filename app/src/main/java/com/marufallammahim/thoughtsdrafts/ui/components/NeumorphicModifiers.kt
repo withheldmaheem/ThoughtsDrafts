@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -206,7 +207,8 @@ fun PaperPillToggle(checked: Boolean, onChecked: (Boolean) -> Unit) {
     val offset by animateDpAsState(if (checked) 22.dp else 3.dp, animationSpec = spring(), label = "paper-pill-toggle")
     Box(
         Modifier.size(42.dp, 22.dp)
-            .background(if (checked) colors.teal else Color(0xFFB9B29E), RoundedCornerShape(50))
+            .background(if (checked) colors.teal else if (colors.isAmoled) colors.surface else Color(0xFFB9B29E), RoundedCornerShape(50))
+            .then(if (colors.isAmoled) Modifier.border(1.dp, colors.border, RoundedCornerShape(50)) else Modifier)
             .clickable { onChecked(!checked) },
         contentAlignment = androidx.compose.ui.Alignment.CenterStart
     ) {
