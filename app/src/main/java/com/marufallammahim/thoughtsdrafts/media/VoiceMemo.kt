@@ -19,6 +19,7 @@ class VoiceMemoController(private val recorder:VoiceRecorder,private val playbac
  private var meter:Job?=null
  private var segmentStartedAt=0L
  private var accumulatedMillis=0L
+ companion object { private const val MIN_RECORDING_DURATION_MS = 500L }
  private val recorderLock = Any()
  private var recorderActive = false
  fun start(file:File) {
@@ -66,9 +67,18 @@ class VoiceMemoController(private val recorder:VoiceRecorder,private val playbac
    var saved: File? = null
    var failure: String? = null
    if (recorderActive) {
-    try { saved = recorder.stop().takeIf { it.isFile && it.length() > 0L }; if (saved == null) failure = "Recording produced no audio" }
-    catch(e:Exception) { failure = e.message ?: "Recording could not stop" }
-    finally { recorderActive = false; runCatching { recorder.release() } }
+    try {
+     if (elapsed < MIN_RECORDING_DURATION_MS) failure = "Recording was too short to save"
+     else {
+      saved = recorder.stop().takeIf { it.isFile && it.length() > 0L }
+      if (saved == null) failure = "Recording produced no audio"
+     }
+    } catch(e:Exception) {
+     failure = e.message ?: "Recording could not stop"
+    } finally {
+     recorderActive = false
+     runCatching { recorder.release() }
+    }
    } else failure = "Recording is no longer active"
    if (saved == null) mutable.value.file?.delete()
    mutable.update { it.copy(file=saved,error=failure) }

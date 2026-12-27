@@ -12,19 +12,22 @@ import java.io.File
 @OptIn(ExperimentalCoroutinesApi::class)
 class VoiceMemoControllerTest{
  @Test fun recordingPublishesRealRecorderAmplitudeAndStopsToFile()=runTest{
-  val recorder=FakeRecorder();val controller=VoiceMemoController(recorder,FakePlayback(),backgroundScope,StandardTestDispatcher(testScheduler))
+  val recorder=FakeRecorder();var now=0L
+  val controller=VoiceMemoController(recorder,FakePlayback(),backgroundScope,StandardTestDispatcher(testScheduler)){now}
   controller.start(File("voice-memo.m4a"))
   assertTrue(controller.state.value.recording)
   runCurrent()
   assertEquals(1234,controller.state.value.amplitude)
   assertTrue(controller.state.value.amplitudeSamples.contains(1234))
+  now=1_000L
   controller.stop()
   assertFalse(controller.state.value.recording)
   assertEquals(File("voice-memo.m4a"),controller.state.value.file)
  }
  @Test fun playbackStateTracksPlaybackCallbacks()=runTest{
-  val playback=FakePlayback();val controller=VoiceMemoController(FakeRecorder(),playback,backgroundScope,StandardTestDispatcher(testScheduler))
-  controller.start(File("memo.m4a"));controller.stop();controller.play()
+  val playback=FakePlayback();var now=0L
+  val controller=VoiceMemoController(FakeRecorder(),playback,backgroundScope,StandardTestDispatcher(testScheduler)){now}
+  controller.start(File("memo.m4a"));now=1_000L;controller.stop();controller.play()
   assertTrue(controller.state.value.playing)
   playback.complete?.invoke()
   assertFalse(controller.state.value.playing)
@@ -39,14 +42,27 @@ class VoiceMemoControllerTest{
   assertEquals(2,recorder.pauseCount);assertEquals(1,recorder.resumeCount)
   controller.stop();assertEquals(5_000L,controller.state.value.elapsedMillis)
  }
+
+ @Test fun stopIsIdempotentAndShortRecordingSkipsRecorderStop()=runTest{
+  val recorder=FakeRecorder();var now=0L
+  val controller=VoiceMemoController(recorder,FakePlayback(),backgroundScope,StandardTestDispatcher(testScheduler)){now}
+  controller.start(File("too-short-memo.m4a"))
+  controller.stop()
+  controller.stop()
+  assertEquals(0,recorder.stopCount)
+  assertEquals(1,recorder.releaseCount)
+  assertFalse(controller.state.value.recording)
+  assertEquals(null,controller.state.value.file)
+ }
  private class FakeRecorder:VoiceRecorder{
   var file:File?=null;var level=1234;var pauseCount=0;var resumeCount=0
   override fun start(file:File){this.file=file}
   override fun pause(){pauseCount++}
   override fun resume(){resumeCount++}
   override fun amplitude()=level
-  override fun stop()=(file?:error("No active recording")).apply { writeBytes(byteArrayOf(1)) }
-  override fun release(){}
+  var stopCount=0;var releaseCount=0
+  override fun stop()=(file?:error("No active recording")).apply { stopCount++;writeBytes(byteArrayOf(1)) }
+  override fun release(){releaseCount++}
  }
  private class FakePlayback:VoicePlayback{
   var complete:(()->Unit)?=null
