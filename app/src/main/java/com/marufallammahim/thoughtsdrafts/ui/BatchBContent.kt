@@ -20,7 +20,6 @@ import com.marufallammahim.thoughtsdrafts.ui.components.paperPress
 import com.marufallammahim.thoughtsdrafts.ui.theme.PaperPalette
 
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -169,7 +168,7 @@ private fun PaperChoiceChip(label: String, selected: Boolean, onClick: () -> Uni
 private fun PaperCheckbox(checked: Boolean, onChecked: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val colors = LocalThoughtsDraftsColors.current
     val progress by androidx.compose.animation.core.animateFloatAsState(if (checked) 1f else 0f, animationSpec = androidx.compose.animation.core.tween(180), label = "paper-checkbox")
-    Canvas(modifier.size(48.dp).clickable { onChecked(!checked) }) {
+    Canvas(modifier.size(48.dp).paperPress(onClick = { onChecked(!checked) })) {
         val boxSize = 20.dp.toPx()
         val left = (size.width - boxSize) / 2f
         val top = (size.height - boxSize) / 2f
@@ -282,8 +281,9 @@ fun BatchBProjectContent(
             item { Text("Recent Files", color = colors.ink, fontWeight = FontWeight.Bold) }
             if (recent.isEmpty()) item { Text("No recent notes.", color = colors.mutedInk) }
             items(recent, key = { "recent-" + it.id }) { note ->
-                Row(Modifier.fillMaxWidth().background(if (colors.isAmoled) colors.surface else Color(0xFFEFECE4), RoundedCornerShape(8.dp))
-                    .clickable { onOpen(note) }.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().paperPress(onClick = { onOpen(note) })
+                    .background(if (colors.isAmoled) colors.surface else Color(0xFFEFECE4), RoundedCornerShape(8.dp))
+                    .padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.Description, contentDescription = "Note file", tint = colors.mutedInk, modifier = Modifier.size(18.dp))
                     Column(Modifier.weight(1f).padding(start = 9.dp)) {
                         Text(note.title.ifBlank { "Untitled" }, color = colors.ink, maxLines = 1)
