@@ -721,7 +721,7 @@ private fun EmptyState(title: String, message: String) {
 @Composable
 private fun BottomNavigation(selected: Destination, hapticsEnabled: Boolean = true, onSelect: (Destination) -> Unit) {
     val colors = LocalThoughtsDraftsColors.current
-    Box(Modifier.fillMaxWidth().background(if (colors.isAmoled) colors.canvas else Color(0xFFEEEDE7)).navigationBarsPadding().padding(top = 17.dp).height(66.dp)) {
+    Box(Modifier.fillMaxWidth().background(if (colors.isAmoled) colors.canvas else Color(0xFFEEEDE7)).navigationBarsPadding().height(83.dp)) {
         androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(36.dp).offset(y = (-18).dp)) {
             val center = size.width / 2f
             val path = androidx.compose.ui.graphics.Path().apply {
@@ -732,23 +732,21 @@ private fun BottomNavigation(selected: Destination, hapticsEnabled: Boolean = tr
                 lineTo(size.width, 18.dp.toPx()); lineTo(size.width, size.height); lineTo(0f, size.height); close()
             }
             drawPath(path, if (colors.isAmoled) colors.canvas else Color(0xFFEEEDE7))
-            if (!colors.isAmoled) {
-                drawPath(path, Color(0xFFD0CEC5), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
-            }
+            if (!colors.isAmoled) drawPath(path, Color(0xFFD0CEC5), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
         }
-        Row(Modifier.fillMaxSize().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(66.dp).align(Alignment.BottomCenter).padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically) {
             val destinations = listOf(Destination.HOME, Destination.TODO, Destination.CREATE, Destination.PROJECT, Destination.SETTINGS)
             destinations.forEach { destination ->
                 val active = selected == destination
                 if (destination == Destination.CREATE) {
-                    Column(Modifier.weight(1f).fillMaxSize().paperPress(hapticsEnabled = hapticsEnabled, onClick = { onSelect(destination) }), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(Modifier.size(52.dp).offset(y = (-17).dp).softExtruded(cornerRadius = 26.dp).background(colors.coral, CircleShape).paperPress(hapticsEnabled = hapticsEnabled, onClick = { onSelect(destination) }), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.Add, contentDescription = "Create", tint = Color(0xFF5E281E), modifier = Modifier.size(26.dp))
-                        }
-                        Text("Create", Modifier.offset(y = (-13).dp), fontSize = 11.sp, color = colors.ink)
+                    Column(Modifier.weight(1f).fillMaxSize().paperPress(hapticsEnabled = hapticsEnabled, onClick = { onSelect(destination) }).padding(top = 35.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Create", fontSize = 11.sp, color = colors.ink)
                     }
                 } else {
-                    Column(Modifier.weight(1f).fillMaxSize().paperPress(hapticsEnabled = hapticsEnabled, onClick = { onSelect(destination) }).padding(top = 7.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(Modifier.weight(1f).fillMaxSize().paperPress(hapticsEnabled = hapticsEnabled, onClick = { onSelect(destination) }).padding(top = 7.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Box(Modifier.width(32.dp).height(2.5.dp).background(if (active) colors.ink else Color.Transparent, RoundedCornerShape(50)))
                         val icon = when(destination) {
                             Destination.HOME -> Icons.Filled.Home
@@ -763,9 +761,14 @@ private fun BottomNavigation(selected: Destination, hapticsEnabled: Boolean = tr
                 }
             }
         }
+        Box(Modifier.size(52.dp).align(Alignment.TopCenter).softExtruded(cornerRadius = 26.dp)
+            .background(colors.coral, CircleShape)
+            .paperPress(hapticsEnabled = hapticsEnabled, onClick = { onSelect(Destination.CREATE) }),
+            contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.Add, contentDescription = "Create", tint = Color(0xFF5E281E), modifier = Modifier.size(26.dp))
+        }
     }
 }
-
 private fun notePaperColor(category: String, colors: ThoughtsDraftsColors): Color = when {
     colors.isAmoled -> colors.paper
     listOf("idea", "reading", "book").any { category.contains(it, true) } -> colors.mustard
