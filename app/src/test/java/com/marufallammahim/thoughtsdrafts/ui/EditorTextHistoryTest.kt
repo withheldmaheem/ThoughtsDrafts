@@ -3,6 +3,8 @@ package com.marufallammahim.thoughtsdrafts.ui
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import org.junit.Test
 
 class EditorTextHistoryTest {
@@ -23,6 +25,30 @@ class EditorTextHistoryTest {
         assertEquals(80, bounded.entries.size)
         assertTrue(bounded.canUndo)
     }
+
+    @Test fun inlineFormattingWrapsOnlySelectedText() {
+        val result = EditorFormatting.apply(TextFieldValue("hello world", TextRange(6, 11)), "**")
+        assertEquals("hello **world**", result.text)
+        assertEquals(TextRange(8, 13), result.selection)
+    }
+
+    @Test fun inlineFormattingInsertsMarkersAtCursor() {
+        val result = EditorFormatting.apply(TextFieldValue("hello", TextRange(2)), "_")
+        assertEquals("he__llo", result.text)
+        assertEquals(TextRange(3), result.selection)
+    }
+
+    @Test fun blockFormattingTouchesOnlySelectedLinesAndPreservesSelection() {
+        val result = EditorFormatting.apply(TextFieldValue("first\nsecond\nthird", TextRange(6, 12)), "- [ ] ")
+        assertEquals("first\n- [ ] second\nthird", result.text)
+        assertEquals("second", result.text.substring(result.selection.min, result.selection.max))
+    }
+
+    @Test fun legacyFormattingOverloadFormatsWholeText() {
+        assertEquals("**thought**", EditorFormatting.apply("thought", "**"))
+        assertEquals("### one\n### two", EditorFormatting.apply("one\ntwo", "### "))
+    }
+
     @Test fun formattingHelpersProduceMarkdownAndCodeBlocks() {
         assertEquals("**thought**", EditorFormatting.apply("thought", "**"))
         assertEquals("_thought_", EditorFormatting.apply("thought", "_"))

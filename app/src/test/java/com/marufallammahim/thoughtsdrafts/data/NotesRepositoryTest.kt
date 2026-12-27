@@ -90,6 +90,17 @@ class NotesRepositoryTest {
         assertEquals(1, preview.newTasks)
     }
 
+
+    @Test fun archivedNotesCanBeObservedAndUnarchivedWithoutLosingPin() = runTest {
+        val dao = RecordingNotesDao().apply { notes += NoteEntity("archived", "Old", "", pinned = true, archived = true) }
+        val repository = NotesRepository(dao)
+        assertEquals(listOf("archived"), repository.observeArchivedNotes().toList().single().map { it.id })
+        repository.unarchiveNote("archived")
+        assertTrue(repository.observeArchivedNotes().toList().single().isEmpty())
+        assertTrue(dao.notes.single().pinned)
+        assertTrue(!dao.notes.single().archived)
+    }
+
     private class TestDispatchers(override val io: CoroutineDispatcher) : DispatcherProvider
 
     private class RecordingNotesDao : NotesDao {
@@ -99,11 +110,16 @@ class NotesRepositoryTest {
         var lastFlowDispatcher: CoroutineDispatcher? = null
         var lastSearchQuery: String? = null
 
+        override fun observeArchivedNotes(): Flow<List<NoteEntity>> = flowOf(notes.filter { it.archived })
         override fun observeNotes(): Flow<List<NoteEntity>> = flow {
             lastFlowDispatcher = coroutineContext[ContinuationInterceptor] as CoroutineDispatcher
             emit(notes.toList())
         }
         override suspend fun getNote(id: String): NoteEntity? = notes.firstOrNull { it.id == id }
+        override fun observeNoteById(id: String): Flow<NoteEntity?> = flowOf(notes.firstOrNull { it.id == id })
+        override fun searchNotesLike(query: String): Flow<List<NoteEntity>> = flowOf(
+            notes.filter { it.title.contains(query, ignoreCase = true) || it.body.contains(query, ignoreCase = true) }
+        )
         override fun searchNotes(matchQuery: String): Flow<List<NoteEntity>> = flow {
             lastSearchQuery = matchQuery
             lastFlowDispatcher = coroutineContext[ContinuationInterceptor] as CoroutineDispatcher

@@ -18,8 +18,14 @@ interface NotesDao {
     @Query("SELECT * FROM notes WHERE archived = 0 ORDER BY pinned DESC, updatedAt DESC")
     fun observeNotes(): Flow<List<NoteEntity>>
 
+    @Query("SELECT * FROM notes WHERE archived = 1 ORDER BY updatedAt DESC")
+    fun observeArchivedNotes(): Flow<List<NoteEntity>>
+
     @Query("SELECT * FROM notes WHERE id = :id LIMIT 1")
     suspend fun getNote(id: String): NoteEntity?
+
+    @Query("SELECT * FROM notes WHERE id = :id LIMIT 1")
+    fun observeNoteById(id: String): Flow<NoteEntity?>
 
     @Query("""
         SELECT notes.* FROM notes
@@ -28,6 +34,9 @@ interface NotesDao {
         ORDER BY notes.updatedAt DESC
     """)
     fun searchNotes(matchQuery: String): Flow<List<NoteEntity>>
+
+    @Query("SELECT * FROM notes WHERE archived = 0 AND (title LIKE '%' || :query || '%' OR body LIKE '%' || :query || '%' OR tags LIKE '%' || :query || '%') ORDER BY updatedAt DESC")
+    fun searchNotesLike(query: String): Flow<List<NoteEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertNote(note: NoteEntity)

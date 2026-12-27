@@ -73,6 +73,24 @@ class VaultRepositoryTest {
         }
     }
 
+    @Test
+    fun invalidatedVaultKeyIsPresentedAsRecoverableError() {
+        runBlocking {
+            val dao = FakeDao()
+            dao.records["invalidated"] = VaultNoteEntity("invalidated", "unreadable")
+            val session = VaultSession().apply { unlock() }
+            val invalidatedCipher = object : VaultCipher {
+                override fun encrypt(plainText: ByteArray): String = error("not used")
+                override fun decrypt(ciphertext: String): ByteArray =
+                    throw VaultKeyInvalidatedException(IllegalStateException("test invalidation"))
+            }
+            val repo = VaultRepository(dao, invalidatedCipher, session)
+            val note = repo.observeDecryptedNotes().first().single()
+            assertEquals("Vault key is no longer available. Reset Vault security before creating new private notes.", note.error)
+            assertEquals(null, note.content)
+        }
+    }
+
     private object TestCipher : VaultCipher {
         override fun encrypt(plainText: ByteArray) =
             Base64.getEncoder().encodeToString(plainText)

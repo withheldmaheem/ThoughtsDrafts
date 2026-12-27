@@ -10,6 +10,8 @@ class NotesRepository(
     private val dispatchers: DispatcherProvider = DefaultDispatcherProvider
 ) {
     fun observeNotes(): Flow<List<NoteEntity>> = dao.observeNotes().flowOn(dispatchers.io)
+    fun observeArchivedNotes(): Flow<List<NoteEntity>> = dao.observeArchivedNotes().flowOn(dispatchers.io)
+    fun observeNoteById(id: String): Flow<NoteEntity?> = dao.observeNoteById(id).flowOn(dispatchers.io)
     fun observeTasks(): Flow<List<TaskEntity>> = dao.observeTasks().flowOn(dispatchers.io)
 
     fun searchNotes(query: String): Flow<List<NoteEntity>> {
@@ -17,10 +19,16 @@ class NotesRepository(
         return dao.searchNotes(matchQuery).flowOn(dispatchers.io)
     }
 
+    fun searchNotesLike(query: String): Flow<List<NoteEntity>> =
+        if (query.isBlank()) flowOf(emptyList()) else dao.searchNotesLike(query.trim()).flowOn(dispatchers.io)
+
     suspend fun saveNote(note: NoteEntity) = withContext(dispatchers.io) { dao.upsertNote(note) }
     suspend fun deleteNote(id: String) = withContext(dispatchers.io) { dao.deleteNote(id) }
     suspend fun updateNoteFlags(id: String, pinned: Boolean, archived: Boolean) =
         withContext(dispatchers.io) { dao.updateNoteFlags(id, pinned, archived, System.currentTimeMillis()) }
+    suspend fun unarchiveNote(id: String) = withContext(dispatchers.io) {
+        dao.getNote(id)?.let { dao.updateNoteFlags(id, it.pinned, false, System.currentTimeMillis()) }
+    }
 
     suspend fun exportSnapshot() = withContext(dispatchers.io) {
         BackupSnapshot(dao.exportNotes(), dao.exportTasks())
@@ -53,6 +61,8 @@ class ProjectRepository(
     private val dispatchers: DispatcherProvider = DefaultDispatcherProvider
 ) {
     fun observeProjects(): Flow<List<ProjectEntity>> = projects.observeProjects().flowOn(dispatchers.io)
+    fun observeArchivedProjects(): Flow<List<ProjectEntity>> = projects.observeArchivedProjects().flowOn(dispatchers.io)
+    fun observeActiveNoteCount(id: String): Flow<Int> = projects.observeActiveNoteCount(id).flowOn(dispatchers.io)
     suspend fun create(name: String): ProjectEntity = withContext(dispatchers.io) {
         val now = System.currentTimeMillis()
         ProjectEntity(java.util.UUID.randomUUID().toString(), name.trim(), createdAt = now, updatedAt = now)
@@ -64,6 +74,9 @@ class ProjectRepository(
     }
     suspend fun archive(id: String) = withContext(dispatchers.io) {
         projects.archiveProject(id, System.currentTimeMillis())
+    }
+    suspend fun unarchive(id: String) = withContext(dispatchers.io) {
+        projects.unarchiveProject(id, System.currentTimeMillis())
     }
     suspend fun delete(id: String) = withContext(dispatchers.io) {
         projects.detachNotes(id, System.currentTimeMillis())

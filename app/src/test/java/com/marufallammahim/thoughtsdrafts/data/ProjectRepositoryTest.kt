@@ -36,11 +36,28 @@ class ProjectRepositoryTest {
         assertNull(dao.getProject("p1"))
         assertTrue(dao.detachedBeforeDelete)
     }
+
+    @Test fun archivedProjectCanBeObservedAndUnarchived() = runBlocking {
+        val dao = FakeProjectDao().apply { upsertProject(ProjectEntity("p1", "Project")); archiveProject("p1", 2L) }
+        val repository = ProjectRepository(dao)
+        assertEquals(listOf("p1"), repository.observeArchivedProjects().first().map { it.id })
+        repository.unarchive("p1")
+        assertTrue(repository.observeArchivedProjects().first().isEmpty())
+        assertEquals(listOf("p1"), repository.observeProjects().first().map { it.id })
+    }
+    @Test fun activeNoteCountReflectsOnlyNonArchivedAttachedNotes() = runBlocking {
+        val dao = FakeProjectDao().apply { attached["n1"] = "p1"; attached["n2"] = "p1"; archivedNotes += "n2" }
+        assertEquals(1, ProjectRepository(dao).observeActiveNoteCount("p1").first())
+    }
+
     private class FakeProjectDao : ProjectDao {
         val projects = mutableListOf<ProjectEntity>()
         val attached = mutableMapOf<String, String?>()
+        val archivedNotes = mutableSetOf<String>()
         var detachedBeforeDelete = false
         override fun observeProjects(): Flow<List<ProjectEntity>> = flowOf(projects.filterNot { it.archived })
+        override fun observeArchivedProjects(): Flow<List<ProjectEntity>> = flowOf(projects.filter { it.archived })
+        override fun observeActiveNoteCount(id: String): Flow<Int> = flowOf(attached.count { (noteId, projectId) -> projectId == id && noteId !in archivedNotes })
         override suspend fun getProject(id: String) = projects.firstOrNull { it.id == id }
         override suspend fun upsertProject(project: ProjectEntity) { projects.removeAll { it.id == project.id }; projects += project }
         override suspend fun renameProject(id: String, name: String, updatedAt: Long) {
@@ -50,7 +67,8 @@ class ProjectRepositoryTest {
             val i = projects.indexOfFirst { it.id == id }; if (i >= 0) projects[i] = projects[i].copy(archived = true, updatedAt = updatedAt)
         }
         override suspend fun detachNotes(id: String, updatedAt: Long) { attached.entries.filter { it.value == id }.forEach { it.setValue(null) }; detachedBeforeDelete = true }
+        override suspend fun unarchiveProject(id: String, updatedAt: Long) { val i = projects.indexOfFirst { it.id == id }; if (i >= 0) projects[i] = projects[i].copy(archived = false, updatedAt = updatedAt) }
         override suspend fun deleteProject(id: String) { check(detachedBeforeDelete); projects.removeAll { it.id == id } }
-        override suspend fun activeNoteCount(id: String) = attached.values.count { it == id }
+        override suspend fun activeNoteCount(id: String) = attached.count { (noteId, projectId) -> projectId == id && noteId !in archivedNotes }
     }
 }

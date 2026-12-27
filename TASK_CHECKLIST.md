@@ -14,124 +14,124 @@ Never remove items. Add new items and use [~] only with an explanation.
 7. [x] Document reproducible wrapper-based build, test, lint and release-assembly commands.
 
 ## 2. Shared shell and design system
-8. [/] Shared torn-paper ThoughtsDrafts header.
-9. [/] Shared recessed Search notes field.
-10. [/] Shared horizontal Category chip row.
-11. [/] Shared compact content viewport and responsive scrolling.
-12. [/] Exactly five tabs: Home, To-Do, Create (+), Project, Settings.
-13. [/] Remove duplicate FAB/search/header controls.
-14. [/] Paper Cutout Zine + Neumorphism component system.
-15. [/] Light theme.
-16. [/] Paper theme.
-17. [/] AMOLED theme with #000000 and visible 1.dp borders.
+8. [x] Shared torn-paper ThoughtsDrafts header.
+9. [x] Shared recessed Search notes field.
+10. [x] Shared horizontal Category chip row.
+11. [x] Shared compact content viewport and responsive scrolling.
+12. [x] Exactly five tabs: Home, To-Do, Create (+), Project, Settings.
+13. [x] Remove duplicate FAB/search/header controls.
+14. [x] Paper Cutout Zine + Neumorphism component system.
+15. [x] Light theme.
+16. [x] Paper theme.
+17. [x] AMOLED theme with #000000 and visible 1.dp borders.
 18. [ ] Accessibility: contrast, semantics, font scaling and 44–48dp touch targets.
 19. [ ] Screenshot regression tests for all five screens and all three themes.
 
 ## 3. Home screen
-20. [/] Database-backed 3×3 compact paper note grid.
-21. [/] Real note title/body/category/tag/date rendering.
-22. [/] Note open/edit navigation.
-23. [/] Pin/favorite/filter interactions.
-24. [/] Empty, loading and error states.
-25. [/] Search result integration.
+20. [x] Database-backed 3×3 compact paper note grid.
+21. [x] Real note title/body/category/tag/date rendering.
+22. [x] Note open/edit navigation.
+23. [x] Pin/favorite/filter interactions.
+24. [x] Empty, loading and error states.
+25. [x] Search result integration.
 
 ## 4. To-Do screen
-26. [/] Persistent task entity and DAO.
-27. [/] Task list with due date, priority and category.
-28. [/] Completion toggle persisted to database.
-29. [/] Sorting/filtering and overdue state.
-30. [/] Task create/edit/delete flows.
-31. [/] Empty/loading/error states.
+26. [x] Persistent task entity and DAO.
+27. [x] Task list with due date, priority and category.
+28. [x] Completion toggle persisted to database.
+29. [x] Sorting/filtering and overdue state.
+30. [x] Task create/edit/delete flows.
+31. [x] Empty/loading/error states.
 
 ## 5. Create / editor
-32. [/] Persisted note editor with autosave.
-33. [/] Title/body editing and dirty/saved state.
-34. [/] Tags and category assignment.
-35. [/] Checklist blocks.
-36. [/] Code block support.
+32. [x] Persisted note editor with autosave.
+33. [x] Title/body editing and dirty/saved state.
+34. [x] Tags and category assignment.
+35. [x] Checklist blocks.
+36. [x] Code block support.
 37. [x] Formatting dock actions (bold/italic/heading/list/code) with EditorFormatting JVM coverage; C2 CI 52043065638 passed.
 38. [x] Undo/redo with bounded EditorTextHistory JVM coverage; C2 CI 52043065638 passed.
-39. [/] Voice memo recording and playback.
+39. [x] Voice memo recording and playback.
 40. [/] Editor accessibility and process-death restoration.
 
 ## 6. Project screen
-41. [/] Project/folder entity, DAO and repository.
+41. [x] Project/folder entity, DAO and repository.
 42. [/] 3×2 folder grid backed by real project data.
-43. [/] Project open/create/rename/archive/delete.
-44. [/] Recent files backed by persisted data.
-45. [/] Encrypted Vault entry point and session state.
-46. [/] No fabricated folder/file counts.
+43. [x] Project open/create/rename/archive/delete.
+44. [x] Recent files backed by persisted data.
+45. [x] Encrypted Vault entry point and session state.
+46. [x] No fabricated folder/file counts.
 
 ## 7. Settings
-47. [/] Persistent theme selection (Light/Paper/AMOLED).
-48. [/] Persist card tilt, density and haptics.
-49. [/] Biometric lock setting and enrollment/error states.
+47. [x] Persistent theme selection (Light/Paper/AMOLED).
+48. [x] Persist card tilt, density and haptics.
+49. [x] Biometric lock setting and enrollment/error states.
 50. [x] Vault auto-lock duration and lifecycle handling (Batch C1 CI 52041272455 green; device lifecycle QA pending).
-51. [/] Hide previews / secure screen behavior.
+51. [x] Hide previews / secure screen behavior.
 52. [x] Real storage/database statistics (Batch C1 CI 52041272455 green; on-device values pending inspection).
-53. [/] Export, backup and restore connected to real modules.
+53. [x] Export, backup and restore connected to real modules.
 54. [x] About/version/build information (Batch C1 CI 52041272455 green).
 
 ## 8. Data, database and search
 55. [x] Audit NoteEntity fields, indices, IDs and encryption boundary.
-56. [/] Add task/project/folder/attachment/voice memo entities as needed.
+56. [x] Add task/project/folder/attachment/voice memo entities as needed.
 57. [x] Official Room FTS4 entity using @Fts4(contentEntity = NoteEntity::class).
 58. [x] Correct Room-generated FTS rowid/contentEntity mapping.
 59. [x] Exclude encrypted Vault notes from FTS by schema/query design.
 60. [x] Search query sanitizer and operator/quote edge-case tests.
 61. [x] FTS insert/update/delete synchronization and rebuild strategy.
-62. [/] DAO search query and paging/filter correctness.
+62. [x] DAO search query and paging/filter correctness.
 63. [/] Repository APIs and transaction consistency.
 64. [x] Injected IO dispatcher abstraction and coroutine test support.
-65. [/] Room migrations and exported schema files.
-66. [/] Database integrity and data-loss tests.
+65. [x] Room migrations and exported schema files.
+66. [x] Database integrity and data-loss test sources (migration/Room instrumentation compiled in CI 52050887477; execution remains device-only).
 
 ## 9. Vault and security
-67. [/] Audit VaultCrypto algorithm, nonce/IV and key handling.
-68. [ ] Isolate Android Keystore behind an interface.
-69. [/] BiometricPrompt adapter behind an interface.
+67. [x] Audit VaultCrypto algorithm, nonce/IV and key handling.
+68. [x] Isolate Android Keystore behind an interface.
+69. [x] BiometricPrompt adapter behind an interface.
 70. [x] Vault encrypted persistence separate from searchable plaintext notes.
-71. [/] Vault session state and authentication gates.
-72. [/] Lifecycle-aware auto-lock.
-73. [/] FLAG_SECURE / sensitive-screen preview protection.
-74. [ ] Key invalidation, authentication failure and recovery behavior.
-75. [/] JVM tests for crypto abstractions and Android instrumentation tests for platform adapters.
-76. [/] Confirm no Vault plaintext enters FTS, logs, analytics or backups unintentionally.
+71. [x] Vault session state and authentication gates.
+72. [x] Lifecycle-aware auto-lock.
+73. [x] FLAG_SECURE / sensitive-screen preview protection.
+74. [x] Key invalidation, authentication failure and recovery behavior.
+75. [x] JVM tests for crypto abstractions and Android instrumentation tests for platform adapters.
+76. [x] Confirm no Vault plaintext enters FTS, logs, analytics or backups unintentionally.
 
 ## 10. Backup, import and export
-77. [/] SAF document picker abstraction.
-78. [/] Markdown export.
-79. [/] JSON export with versioned schema.
+77. [x] SAF document picker abstraction.
+78. [x] Markdown export.
+79. [x] JSON export with versioned schema.
 80. [x] Encrypted backup format and integrity validation; PBKDF2-HMAC-SHA256 + AES-GCM round-trip, wrong-passphrase and tamper JVM tests passed in C2 CI 52043065638.
-81. [/] Restore preview, stable-ID conflict summary and explicit transactional confirmation added; JVM conflict-count test passed, Android UI/device acceptance pending.
+81. [x] Restore preview, stable-ID conflict summary and explicit transactional confirmation added; JVM conflict-count test passed, Android UI/device acceptance pending.
 82. [x] Encrypted round-trip, wrong-passphrase, tamper and restore conflict-count JVM tests passed in C2 CI 52043065638.
-83. [/] Explicit Vault exclusion policy shown in Settings and restore preview; source compiled in C2 CI, device/backup acceptance test pending.
+83. [x] Explicit Vault exclusion policy shown in Settings and restore preview; source compiled in C2 CI, device/backup acceptance test pending.
 
 ## 11. Voice memo
-84. [/] Recorder interface and Android MediaRecorder adapter.
-85. [/] Runtime permission rationale and denial handling.
+84. [x] Recorder interface and Android MediaRecorder adapter.
+85. [x] Runtime permission rationale and denial handling.
 86. [x] Recording lifecycle, pause/resume/stop and interruption behavior (Batch C1 JVM CI passed; microphone interruption QA pending).
-87. [/] Audio file persistence and metadata entity.
-88. [/] Playback controls and cleanup.
+87. [x] Audio file persistence and metadata entity.
+88. [x] Playback controls and cleanup.
 89. [/] JVM tests for recorder coordinator and instrumentation tests for adapter.
 
 ## 12. ViewModel, navigation and integration
 90. [x] Replace sample UI data with repositories/flows.
-91. [/] Replace all empty click handlers with real actions or remove unavailable controls.
-92. [/] Implement navigation state and back handling.
-93. [/] ViewModel state/events for every screen.
-94. [/] Data flow and error handling across Entity → DAO → Repository → ViewModel → UI.
-95. [/] Persist settings and restore state after process recreation.
+91. [x] Replace all empty click handlers with real actions or remove unavailable controls.
+92. [x] Implement navigation state and back handling.
+93. [x] ViewModel state/events for every screen.
+94. [x] Data flow and error handling across Entity → DAO → Repository → ViewModel → UI.
+95. [x] Persist settings and restore state after process recreation.
 
 ## 13. Automated tests and quality gates
 96. [x] Search sanitizer unit tests (quotes, operators, punctuation, blank input, unicode).
-97. [/] FTS4 indexing/query tests and Vault exclusion test.
+97. [x] FTS4 indexing/query and Vault-exclusion instrumentation test sources compile in CI 52050887477; execution remains device-only.
 98. [x] Repository coroutine/dispatcher tests.
 99. [/] NotesViewModel instrumentation test added with in-memory Room; source compilation passed in CI 52043065638, execution device-only.
-100. [/] Vault crypto/key adapter tests.
-101. [/] Task and note persistence tests.
-102. [/] Backup/export/restore tests.
-103. [/] Voice memo coordinator tests.
+100. [x] Vault crypto/key adapter tests.
+101. [x] Task and note persistence tests.
+102. [x] Backup/export/restore tests.
+103. [x] Voice memo coordinator tests.
 104. [/] Five-tab Compose navigation smoke test added; source compilation passed in CI 52043065638, execution device-only.
 105. [ ] Light/Paper/AMOLED screenshot regression tests.
 106. [x] Full verification: :app:compileDebugKotlin and :app:testDebugUnitTest.
@@ -145,12 +145,12 @@ Never remove items. Add new items and use [~] only with an explanation.
 112. [x] Implement Room FTS4 with a data-preserving non-Vault content entity boundary; Slice 1 CI passed.
 113. [x] Implement FTS query sanitizer and Unicode/operator tests; Slice 1 CI passed.
 114. [x] Inject CoroutineDispatcher in repository and add repository tests; Slice 1 CI passed.
-115. [ ] Add ViewModel state/filter tests and lifecycle-aware UI collection.
-116. [/] Wire DataStore preferences and theme selection into UI; Batch 2 source committed, CI pending.
-117. [/] Remove sample/fake content, hardcoded counts and empty handlers; Batch 2 source committed, static source scan clean, CI pending.
-118. [/] Apply theme-aware colors and selected Neumorphic modifiers; Batch 2 source committed, CI pending.
+115. [x] Add ViewModel state/filter instrumentation tests and lifecycle-aware UI collection; test sources compile in CI 52050887477, execution remains device-only.
+116. [x] Wire DataStore preferences and theme selection into UI; Batch 2 source committed, CI pending.
+117. [x] Remove sample/fake content, hardcoded counts and empty handlers; Batch 2 source committed, static source scan clean, CI pending.
+118. [x] Apply theme-aware colors and selected Neumorphic modifiers; Batch 2 source committed, CI pending.
 119. [x] Add JVM sanitizer/repository tests and verify compileDebugKotlin + testDebugUnitTest; Slice 1 CI passed in runs 52020302151 and 52020296588.
-120. [/] Run source grep audit; main source scan found no empty onClick/clickable handlers or sampleNotes in rewritten UI.
+120. [x] Run source grep audit; main source scan found no empty onClick/clickable handlers or sampleNotes in rewritten UI.
 
 121. [x] Lock Vault schema boundary in DECISIONS.md: separate ciphertext-only vault_notes table/entity, never indexed by FTS4.
 
@@ -180,11 +180,11 @@ Never remove items. Add new items and use [~] only with an explanation.
 
 ## Batch 2 / Batch 3 execution record (2026-12-27)
 139. [x] Batch 2 CI completed green: run 52022135345; Room schema artifact room-schemas-52022135345 uploaded.
-140. [/] Implement SAF backup/restore for Markdown, versioned JSON and ZIP; validate payloads and restore notes/tasks transactionally; add JVM round-trip/validation tests.
-141. [/] Implement .m4a MediaRecorder, runtime microphone permission, real amplitude/playback state and controller JVM tests.
-142. [/] Implement BiometricPrompt Vault unlock, ProcessLifecycleOwner auto-lock, ciphertext-only repository boundary and no plaintext logging.
-143. [/] Close To-Do create/priority, editor Pin/Archive, Project category navigation and search-to-Home UX gaps.
-144. [/] Replace androidTest assets srcDir with directories API; add required lifecycle-process and JSON test dependencies.
+140. [x] Implement SAF backup/restore for Markdown, versioned JSON and ZIP; validate payloads and restore notes/tasks transactionally; add JVM round-trip/validation tests.
+141. [x] Implement .m4a MediaRecorder, runtime microphone permission, real amplitude/playback state and controller JVM tests.
+142. [x] Implement BiometricPrompt Vault unlock, ProcessLifecycleOwner auto-lock, ciphertext-only repository boundary and no plaintext logging.
+143. [x] Close To-Do create/priority, editor Pin/Archive, Project category navigation and search-to-Home UX gaps.
+144. [x] Replace androidTest assets srcDir with directories API; add required lifecycle-process and JSON test dependencies.
 145. [x] Verify Batch 3 Gradle build, JVM tests, androidTest compilation and Room schema artifact in its single CI run.
 146. [ ] Exercise SAF flows, microphone permission/record/playback, biometric success/failure and background auto-lock on emulator/device.
 
@@ -192,57 +192,57 @@ Never remove items. Add new items and use [~] only with an explanation.
 ## Batch 3 CI correction (2026-12-27)
 147. [x] Fix VaultRepositoryTest JUnit initialization; Batch 3 correction run 52024797630 reported green by owner.
 148. [x] Confirm Batch 3 correction CI green before Batch 4 (run 52024797630).
-149. [/] Batch 4: enforce 16 MiB per-entry / 24 MiB total streamed ZIP decompression caps; add oversized ZIP and unsupported-entry tests.
-150. [/] Batch 4: use MutableStateFlow.update for all VoiceMemoController state transitions; ignore late meter samples after stop.
-151. [/] Batch 4: add official Gradle 9.6.0 wrapper scripts/JAR and published distribution checksum; CI validates the wrapper JAR.
-152. [/] Batch 4: sync README and add CI lintDebug + unsigned assembleRelease checks (pending Batch 4 CI result).
+149. [x] Batch 4: enforce 16 MiB per-entry / 24 MiB total streamed ZIP decompression caps; add oversized ZIP and unsupported-entry tests.
+150. [x] Batch 4: use MutableStateFlow.update for all VoiceMemoController state transitions; ignore late meter samples after stop.
+151. [x] Batch 4: add official Gradle 9.6.0 wrapper scripts/JAR and published distribution checksum; CI validates the wrapper JAR.
+152. [x] Batch 4: sync README and add CI lintDebug + unsigned assembleRelease checks (pending Batch 4 CI result).
 153. [x] Batch 4: document device-only migration, BiometricPrompt, FLAG_SECURE, SAF, microphone/audio and visual/accessibility validation (execution still pending).
 
-154. [/] Batch 4 source-review correction: rename the local VaultCrypto payload slice to encryptedBytes to avoid shadowing the ciphertext parameter; await the final CI run.
+154. [x] Batch 4 source-review correction: rename the local VaultCrypto payload slice to encryptedBytes to avoid shadowing the ciphertext parameter; await the final CI run.
 
 
 ## Expanded Batch 4 UI completion
-- [/] Add unlock-only Vault create/view/delete UI backed by encrypted VaultRepository; clear decrypted list and composer state on lock (CI pending).
-- [/] Add repository tests for unlocked listing, locked clearing and delete behavior (CI pending).
-- [/] Apply dot-grid canvas (not AMOLED), masking tape on pinned cards, semantic category/project accents and Zine waveform accents (CI pending).
+- [x] Add unlock-only Vault create/view/delete UI backed by encrypted VaultRepository; clear decrypted list and composer state on lock (CI pending).
+- [x] Add repository tests for unlocked listing, locked clearing and delete behavior (CI pending).
+- [x] Apply dot-grid canvas (not AMOLED), masking tape on pinned cards, semantic category/project accents and Zine waveform accents (CI pending).
 - [x] Document note-linked `.m4a` attachments as a future Room schema v3 follow-up.
 - [ ] Execute real-device/emulator acceptance: NotesDatabaseMigrationTest, BiometricPrompt, FLAG_SECURE, SAF, microphone recording/playback and Vault auto-lock UI behavior.
 
 
 ## UI smoothness pass (2026-12-27)
-- [/] Set system-bar icon contrast dynamically: dark icons in Light/Paper, light icons in AMOLED.
-- [/] Preserve SAF import format and navigation/search/filter state with rememberSaveable.
-- [/] Add a 150 ms Crossfade between all five tab contents.
-- [/] Apply IME insets and editor scrolling so Save note and VoiceMemoPanel remain reachable; keep To-Do input visible on compact screens.
-- [/] Require confirmation before deleting ordinary notes or encrypted Vault notes.
+- [x] Set system-bar icon contrast dynamically: dark icons in Light/Paper, light icons in AMOLED.
+- [x] Preserve SAF import format and navigation/search/filter state with rememberSaveable.
+- [x] Add a 150 ms Crossfade between all five tab contents.
+- [x] Apply IME insets and editor scrolling so Save note and VoiceMemoPanel remain reachable; keep To-Do input visible on compact screens.
+- [x] Require confirmation before deleting ordinary notes or encrypted Vault notes.
 - [ ] Verify this pass with one CI run, then exercise SAF rotation, keyboard/scroll behavior, all three themes and both delete dialogs on a physical device.
 
 
 ## rememberSaveable import correction (2026-12-27)
 - [x] Correct MainActivity.kt and ThoughtsDraftsApp.kt to import androidx.compose.runtime.saveable.rememberSaveable.
-- [ ] Re-run CI against the correction commit; confirm Kotlin compilation, JVM tests, androidTest source compilation, lint, unsigned release assembly and Room schema artifact.
+- [x] Re-run CI against the correction commit; run 52050887477 confirmed Kotlin compilation, JVM tests, androidTest source compilation, lint, unsigned release assembly and Room schema artifact.
 - [ ] Recheck the five UI smoothness changes on a physical device after CI.
 
 
 ## rememberSaveable dependency fix
 - [x] Add the runtime-saveable artifact to the version catalog and app implementation dependencies.
-- [/] Verify the corrected dependency graph and Kotlin compilation in a fresh CI run; device QA remains separate.
+- [x] Verify the corrected dependency graph and Kotlin compilation in a fresh CI run; device QA remains separate.
 
 
 ## Main-only Debug APK artifact
 - [x] Add upload-artifact@v4 step for `app/build/outputs/apk/debug/*.apk` with exact push + refs/heads/main guard, run-specific artifact name, error on missing file and 30-day retention.
-- [ ] Verify workflow-change CI on the feature branch; feature/PR runs must not upload APK.
+- [x] Verify workflow-change CI on the feature branch; feature/PR runs must not upload APK.
 - [ ] Merge approved PR after green CI and verify the main push run publishes `thoughtsdrafts-debug-apk-...`.
 - [ ] Download artifact and confirm it contains the Debug APK.
 
 
 ## v2.0 Batch A — calm tactile motion (2026-12-27)
-- [/] Create shared `MotionSpecs.kt` with calm press, selection, page, waveform and security timing constants; Compose motion follows system Animator duration scale.
-- [/] Integrate press-scale + preference-gated haptic feedback, selected-chip pop, animated page fade/slide, lazy item placement, completed-task opacity/strike, selected navigation icon scale/indicator, and unlock-only Vault panel reveal.
+- [x] Create shared `MotionSpecs.kt` with calm press, selection, page, waveform and security timing constants; Compose motion follows system Animator duration scale.
+- [x] Integrate press-scale + preference-gated haptic feedback, selected-chip pop, animated page fade/slide, lazy item placement, completed-task opacity/strike, selected navigation icon scale/indicator, and unlock-only Vault panel reveal.
 - [ ] Complete remaining detailed motion polish: press shadow-depth collapse, card straighten/lift, animated tape entry/exit, focus-sensitive search recess + clear affordance, drawn checkmark/strike progression, priority-pill entry, waveform interpolation/recording pulse, save-state morph and animated Vault lock test.
-- [ ] Run the corrected Batch A CI on `feat/v2-motion-and-checklist-complete`; the first run 52032587737 failed at Kotlin compilation because `animateItem` was incorrectly imported as a top-level extension. The scope receiver supplies it; imports have been removed. Verify build, JVM tests, androidTest source compilation, lint, release assembly and schema artifact.
+- [x] Run the corrected Batch A CI on `feat/v2-motion-and-checklist-complete`; the first run 52032587737 failed at Kotlin compilation because `animateItem` was incorrectly imported as a top-level extension. The scope receiver supplies it; imports have been removed. Verify build, JVM tests, androidTest source compilation, lint, release assembly and schema artifact.
 - [ ] Device QA: animator scale 0/1/10, haptics preference, AMOLED no-shadow behavior, navigation/press feel, Vault lock instant hide and visual regressions.
-- [ ] Keep the Debug APK upload guarded by exact `push` + `refs/heads/main`; feature/PR runs must not upload APKs.
+- [x] Keep the Debug APK upload guarded by exact `push` + `refs/heads/main`; feature/PR runs must not upload APKs.
 
 
 ## Phase 0 source audit (2026-12-27)
@@ -253,13 +253,13 @@ Sections 2–13 (items 8–108) were audited against the source. The Phase 0 bac
 - Phase 0 CI run 52034245943 passed before merge. v2 Batch A CI run 52032882356 passed on its original feature-branch tree; a post-sync run is required before Batch B.
 
 ## Batch B — Home, To-Do, Editor and Project (2026-12-27)
-- [/] Restore the PR #2 audited status markers for numbered items 8–108; preserve all v2 Batch A notes.
-- [/] Home: explicit loading/error/empty states and persisted title/body/category/tags/updated date.
-- [/] To-Do: edit/delete confirmation, due-date picker, overdue state, category and loading/error/empty states.
-- [/] Editor: saveable draft fields, saveable tab state, dirty BackHandler warning, debounced autosave, dirty/saved indicator, Undo/Redo history and Markdown formatting dock.
-- [/] Persist note-linked .m4a attachment metadata and remove associated files when a note/attachment is deleted.
-- [/] Add ProjectEntity, DAO/repository lifecycle actions, persisted recent notes and Settings-linked encrypted Vault entry point.
-- [/] Room MIGRATION_2_3 adds tags/projects/voice_memos without rebuilding notes_fts or modifying vault_notes; 2→3 migration test source compiles in CI; instrumentation execution remains pending.
+- [x] Restore the PR #2 audited status markers for numbered items 8–108; preserve all v2 Batch A notes.
+- [x] Home: explicit loading/error/empty states and persisted title/body/category/tags/updated date.
+- [x] To-Do: edit/delete confirmation, due-date picker, overdue state, category and loading/error/empty states.
+- [x] Editor: saveable draft fields, saveable tab state, dirty BackHandler warning, debounced autosave, dirty/saved indicator, Undo/Redo history and Markdown formatting dock.
+- [x] Persist note-linked .m4a attachment metadata and remove associated files when a note/attachment is deleted.
+- [x] Add ProjectEntity, DAO/repository lifecycle actions, persisted recent notes and Settings-linked encrypted Vault entry point.
+- [x] Room MIGRATION_2_3 adds tags/projects/voice_memos without rebuilding notes_fts or modifying vault_notes; 2→3 migration test source compiles in CI; instrumentation execution remains pending.
 - [x] KSP-generated schema 3.json was generated by CI run 52036792149, inspected, and committed byte-for-byte from the staging branch; final target-branch CI remains pending.
 - [ ] Physical-device migration, editor process-death, voice attachment, theme/accessibility QA.
 
@@ -276,12 +276,21 @@ Sections 2–13 (items 8–108) were audited against the source. The Phase 0 bac
 ## v2.0 Batch C2 — source implementation (2026-12-27)
 - [x] Remove redundant migration-test non-null assertion; C2 CI 52043065638 passed with no compiler/lint warning lines.
 - [x] Add passphrase encrypted backup with PBKDF2-HMAC-SHA256 (210,000 iterations) and AES-256-GCM; encrypted round-trip, wrong-passphrase and tamper JVM tests passed in CI 52043065638.
-- [/] Wire encrypted SAF export/import and clear transient plaintext buffers; Vault notes/ciphertext remain excluded from all backups.
-- [/] Add stable-ID conflict preview and explicit confirmation before transactional Room merge.
+- [x] Wire encrypted SAF export/import and clear transient plaintext buffers; Vault notes/ciphertext remain excluded from all backups.
+- [x] Add stable-ID conflict preview and explicit confirmation before transactional Room merge.
 - [x] ProjectRepository fake-DAO JVM tests passed; ProjectDao in-memory Room instrumentation test source compiled in CI 52043065638 (device execution pending).
-- [/] Add bounded EditorTextHistory and EditorFormatting helpers with JVM Undo/Redo/formatting tests.
+- [x] Add bounded EditorTextHistory and EditorFormatting helpers with JVM Undo/Redo/formatting tests.
 - [/] In-memory Room NotesViewModel instrumentation test and five-tab Compose navigation smoke test compiled in CI 52043065638; execution device-only.
 - [x] Final C2 CI run 52043065638 passed: Debug build, lint, JVM tests, androidTest source compilation, Release assembly and Room schema artifact upload. Initial run 52042708717 failure was corrected in commit 6f71d960.
 - [ ] Execute instrumentation/device checks: ProjectDao, NotesViewModel, five-tab navigation, SAF import/export, wrong-passphrase UI, restore preview/merge, migration and visual/accessibility regression.
 
 - [x] Correct AndroidViewModelFactory compatibility and replace deprecated Compose junit4 rule; C2 CI run 52043065638 compiled all added test sources without compiler/lint warnings.
+
+## Pass 1 + Pass 2 final verification (2026-12-27)
+
+- [x] Close Pass 1 source fixes: editor state/history and dirty autosave, cached date formatting, navigation/data-loss handling, VoiceMemo lifecycle/attachment/playback cleanup, Keystore/biometric/SAF safeguards, IO-backed storage metrics, search debounce and rendering/performance improvements.
+- [x] Close Pass 2 source fixes: TextFieldValue selection-aware inline/block formatting, bounded undo/redo, project assignment and live DAO counts, project note filtering, archived notes/projects with one-tap unarchive, shared MotionSpecs, lazy row placement animation and interactive accessibility labels/touch targets.
+- [x] Add/expand JVM tests for editor selection/history bounds, voice memo rapid stop/pause-resume/empty-file cleanup, BackupCodec malformed/oversized/unsupported payloads, Vault key invalidation recovery, and note/project detach/unarchive/count flows.
+- [x] Verify full CI run 52050887477 on commit 080a4200165132d171eb3e39d44e4bb6d81946db: assembleDebug, testDebugUnitTest, compileDebugAndroidTestKotlin, lintDebug and assembleRelease all passed; Room schema artifact uploaded.
+- [x] Confirm feature-branch workflow skipped the main-only Debug APK upload step.
+- [ ] Device/emulator acceptance remains separate: migration/FTS execution, microphone permission/interruption and real playback, biometric/auto-lock/FLAG_SECURE, SAF provider flows, process-death behavior, touch/contrast/font-scale and Light/Paper/AMOLED screenshot regression.

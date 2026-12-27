@@ -22,6 +22,9 @@ interface ProjectDao {
     @Query("SELECT * FROM projects WHERE archived = 0 ORDER BY updatedAt DESC")
     fun observeProjects(): Flow<List<ProjectEntity>>
 
+    @Query("SELECT * FROM projects WHERE archived = 1 ORDER BY updatedAt DESC")
+    fun observeArchivedProjects(): Flow<List<ProjectEntity>>
+
     @Query("SELECT * FROM projects WHERE id = :id LIMIT 1")
     suspend fun getProject(id: String): ProjectEntity?
 
@@ -34,11 +37,17 @@ interface ProjectDao {
     @Query("UPDATE projects SET archived = 1, updatedAt = :updatedAt WHERE id = :id")
     suspend fun archiveProject(id: String, updatedAt: Long)
 
+    @Query("UPDATE projects SET archived = 0, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun unarchiveProject(id: String, updatedAt: Long)
+
     @Query("UPDATE notes SET projectId = NULL, updatedAt = :updatedAt WHERE projectId = :id")
     suspend fun detachNotes(id: String, updatedAt: Long)
 
     @Query("DELETE FROM projects WHERE id = :id")
     suspend fun deleteProject(id: String)
+
+    @Query("SELECT COUNT(*) FROM notes WHERE projectId = :id AND archived = 0")
+    fun observeActiveNoteCount(id: String): Flow<Int>
 
     @Query("SELECT COUNT(*) FROM notes WHERE projectId = :id AND archived = 0")
     suspend fun activeNoteCount(id: String): Int

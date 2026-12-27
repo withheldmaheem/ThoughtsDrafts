@@ -11,6 +11,8 @@ import java.io.File
 
 interface VoiceRecorder { fun start(file: File); fun pause(); fun resume(); fun amplitude(): Int; fun stop(): File; fun release() }
 interface VoicePlayback { fun play(file: File, complete: () -> Unit); fun stop() }
+private inline fun quietly(action: () -> Unit) { try { action() } catch (_: Exception) { } }
+
 data class VoiceMemoState(val recording:Boolean=false,val paused:Boolean=false,val playing:Boolean=false,val file:File?=null,val amplitude:Int=0,val amplitudeSamples:List<Int> = emptyList(),val elapsedMillis:Long=0,val error:String?=null)
 
 class VoiceMemoController(private val recorder:VoiceRecorder,private val playback:VoicePlayback,private val scope:CoroutineScope, private val meterDispatcher:CoroutineDispatcher=Dispatchers.IO, private val clock:()->Long={System.nanoTime()/1_000_000L}) {
@@ -19,28 +21,32 @@ class VoiceMemoController(private val recorder:VoiceRecorder,private val playbac
  private var meter:Job?=null
  private var segmentStartedAt=0L
  private var accumulatedMillis=0L
+ companion object { private const val MIN_RECORDING_DURATION_MS = 500L }
+ private val recorderLock = Any()
+ private var recorderActive = false
  fun start(file:File) {
   if(mutable.value.recording)return
   try {
-   recorder.start(file)
+   synchronized(recorderLock) { recorder.start(file); recorderActive = true }
    segmentStartedAt=clock()
    accumulatedMillis=0L
    mutable.update{it.copy(recording=true,paused=false,playing=false,file=file,amplitude=0,amplitudeSamples=emptyList(),elapsedMillis=0,error=null)}
    meter=scope.launch(meterDispatcher){while(isActive){
-    val level=recorder.amplitude().coerceIn(0,32767)
+    val level=synchronized(recorderLock) { if (recorderActive && mutable.value.recording && !mutable.value.paused) recorder.amplitude().coerceIn(0,32767) else 0 }
     mutable.update{current->if(!current.recording || current.paused) current else current.copy(amplitude=level,amplitudeSamples=(current.amplitudeSamples+level).takeLast(48),elapsedMillis=accumulatedMillis+(clock()-segmentStartedAt))}
     delay(100)
    }}
   } catch(e:Exception) {
    mutable.update{it.copy(recording=false,error=e.message?:"Recording failed")}
-   recorder.release()
+   synchronized(recorderLock) { recorderActive = false; quietly { recorder.release() } }
+   file.delete()
   }
  }
  fun pause() {
   val current=mutable.value
   if(!current.recording || current.paused)return
   try {
-   recorder.pause()
+   synchronized(recorderLock) { if (!recorderActive) return; recorder.pause() }
    accumulatedMillis += (clock()-segmentStartedAt).coerceAtLeast(0L)
    mutable.update{it.copy(paused=true,elapsedMillis=accumulatedMillis,amplitude=0)}
   } catch(e:Exception) { mutable.update{it.copy(error=e.message?:"Recording could not pause")} }
@@ -49,7 +55,7 @@ class VoiceMemoController(private val recorder:VoiceRecorder,private val playbac
   val current=mutable.value
   if(!current.recording || !current.paused)return
   try {
-   recorder.resume()
+   synchronized(recorderLock) { if (!recorderActive) return; recorder.resume() }
    segmentStartedAt=clock()
    mutable.update{it.copy(paused=false,error=null)}
   } catch(e:Exception) { mutable.update{it.copy(error=e.message?:"Recording could not resume")} }
@@ -59,9 +65,26 @@ class VoiceMemoController(private val recorder:VoiceRecorder,private val playbac
   val elapsed=if(mutable.value.paused) accumulatedMillis else accumulatedMillis+(clock()-segmentStartedAt).coerceAtLeast(0L)
   mutable.update{it.copy(recording=false,paused=false,amplitude=0,elapsedMillis=elapsed)}
   meter?.cancel();meter=null
-  try{val saved=recorder.stop();mutable.update{it.copy(file=saved,error=null)}}
-  catch(e:Exception){mutable.update{it.copy(error=e.message?:"Recording could not stop")}}
-  finally{recorder.release()}
+  synchronized(recorderLock) {
+   var saved: File? = null
+   var failure: String? = null
+   if (recorderActive) {
+    try {
+     if (elapsed < MIN_RECORDING_DURATION_MS) failure = "Recording was too short to save"
+     else {
+      saved = recorder.stop().takeIf { it.isFile && it.length() > 0L }
+      if (saved == null) failure = "Recording produced no audio"
+     }
+    } catch(e:Exception) {
+     failure = e.message ?: "Recording could not stop"
+    } finally {
+     recorderActive = false
+     quietly { recorder.release() }
+    }
+   } else failure = "Recording is no longer active"
+   if (saved == null) mutable.value.file?.delete()
+   mutable.update { it.copy(file=saved,error=failure) }
+  }
  }
  fun play(){
   val file=mutable.value.file?:run{mutable.update{it.copy(error="Record a memo before playback")};return}
@@ -69,15 +92,16 @@ class VoiceMemoController(private val recorder:VoiceRecorder,private val playbac
   catch(e:Exception){mutable.update{it.copy(error=e.message?:"Playback failed")}}
  }
  fun stopPlayback(){try{playback.stop();mutable.update{it.copy(playing=false)}}catch(e:Exception){mutable.update{it.copy(playing=false,error=e.message?:"Playback could not stop")}}}
- fun release(){stop();meter?.cancel();meter=null;recorder.release();stopPlayback()}
+ fun release(){if(mutable.value.recording) stop(); synchronized(recorderLock){if(recorderActive){recorderActive=false;quietly{recorder.release()}}};meter?.cancel();meter=null;stopPlayback()}
 }
 class AndroidVoiceRecorder(private val context:Context):VoiceRecorder{
  private var recorder:MediaRecorder?=null
  private var file:File?=null
  @Suppress("DEPRECATION")
- override fun start(file:File){file.parentFile?.mkdirs();this.file=file
+ override fun start(file:File){file.parentFile?.mkdirs();file.delete()
   val instance=if(Build.VERSION.SDK_INT>=31)MediaRecorder(context) else MediaRecorder()
-  recorder=instance.apply{setAudioSource(MediaRecorder.AudioSource.MIC);setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);setAudioEncoder(MediaRecorder.AudioEncoder.AAC);setAudioEncodingBitRate(96000);setAudioSamplingRate(44100);setOutputFile(file.absolutePath);prepare();start()}
+  try { instance.apply{setAudioSource(MediaRecorder.AudioSource.MIC);setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);setAudioEncoder(MediaRecorder.AudioEncoder.AAC);setAudioEncodingBitRate(96000);setAudioSamplingRate(44100);setOutputFile(file.absolutePath);prepare();start()};this.file=file;recorder=instance }
+  catch(error:Exception){quietly{instance.release()};file.delete();throw error}
  }
  override fun pause() {
   check(Build.VERSION.SDK_INT >= 26) { "Recording pause requires Android 8.0 or newer" }
@@ -93,6 +117,25 @@ class AndroidVoiceRecorder(private val context:Context):VoiceRecorder{
 }
 class AndroidVoicePlayback:VoicePlayback{
  private var player:MediaPlayer?=null
- override fun play(file:File,complete:()->Unit){require(file.isFile&&file.length()>0){"Voice memo is missing or empty"};stop();player=MediaPlayer().apply{setDataSource(file.absolutePath);setOnCompletionListener{complete();release();player=null};prepare();start()}}
+ override fun play(file:File,complete:()->Unit){
+  require(file.isFile&&file.length()>0){"Voice memo is missing or empty"}
+  stop()
+  val candidate=MediaPlayer()
+  try {
+   candidate.setDataSource(file.absolutePath)
+   candidate.setOnCompletionListener {
+    complete()
+    if (player === candidate) player = null
+    candidate.release()
+   }
+   candidate.prepare()
+   candidate.start()
+   player=candidate
+  } catch(error:Exception) {
+   quietly { candidate.release() }
+   if (player === candidate) player = null
+   throw error
+  }
+ }
  override fun stop(){player?.let{p->try{if(p.isPlaying)p.stop()}finally{p.release();player=null}}}
 }

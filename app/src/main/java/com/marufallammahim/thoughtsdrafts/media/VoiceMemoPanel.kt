@@ -3,6 +3,11 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +21,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -31,7 +37,16 @@ fun VoiceMemoPanel(onSaved: (String) -> Unit = {}){
  val scope= rememberCoroutineScope()
  val controller= remember(context,scope){VoiceMemoController(AndroidVoiceRecorder(context),AndroidVoicePlayback(),scope)}
  val state by controller.state.collectAsStateWithLifecycle()
- LaunchedEffect(state.file, state.recording) { if (!state.recording) state.file?.let { onSaved(it.absolutePath) } }
+ val pulseTransition = rememberInfiniteTransition(label = "recording-pulse")
+ val recordingAlpha by pulseTransition.animateFloat(initialValue = 0.58f, targetValue = 1f, animationSpec = infiniteRepeatable(animation = tween(900), repeatMode = RepeatMode.Reverse), label = "recording-alpha")
+ var deliveredPath by remember { mutableStateOf<String?>(null) }
+ LaunchedEffect(state.file, state.recording) {
+  val completed = state.file?.takeIf { it.isFile && it.length() > 0L }
+  if (!state.recording && completed != null && deliveredPath != completed.absolutePath) {
+   deliveredPath = completed.absolutePath
+   onSaved(completed.absolutePath)
+  }
+ }
  var permissionDenied by remember { mutableStateOf(false) }
  val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
   permissionDenied = !granted
@@ -52,7 +67,7 @@ fun VoiceMemoPanel(onSaved: (String) -> Unit = {}){
    if(state.file!=null)Button(onClick=if(state.playing)controller::stopPlayback else controller::play){Text(if(state.playing)"Stop playback" else "Play")}
   }
   if(state.recording){
-   Text(if(state.paused) "Paused · ${state.elapsedMillis/1000}s" else "Recording · ${state.elapsedMillis/1000}s")
+   Text(if(state.paused) "Paused · ${state.elapsedMillis/1000}s" else "Recording · ${state.elapsedMillis/1000}s", modifier = Modifier.alpha(if (state.paused) 1f else recordingAlpha))
    if(!state.paused) LinearProgressIndicator(progress={ (state.amplitude/32767f).coerceIn(0f,1f) },modifier=Modifier.fillMaxWidth())
   }
   if(state.amplitudeSamples.isNotEmpty())Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(2.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
