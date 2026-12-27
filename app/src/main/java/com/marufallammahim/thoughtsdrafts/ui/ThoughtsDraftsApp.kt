@@ -155,14 +155,23 @@ fun ThoughtsDraftsApp(
     val categories = remember(notes) { notes.map { it.category }.distinct().sorted() }
     val filters = remember(destination, categories) { when (destination) {
         Destination.HOME -> listOf("All", "Pinned", "Archived") + categories
-        Destination.TODO -> listOf("All", "Open", "Done")
-        Destination.CREATE -> listOf("All", "Note", "Idea", "Work", "Code", "Personal")
-        Destination.PROJECT -> listOf("All") + categories
-        Destination.SETTINGS -> listOf("All", "Appearance", "Privacy", "Storage", "About")
+        Destination.TODO -> listOf("All", "Today", "Urgent", "Work", "Done")
+        Destination.CREATE -> listOf("Note", "To-Do", "Code", "Project", "Vault")
+        Destination.PROJECT -> listOf("All", "Active", "Paused", "Vault", "Archive")
+        Destination.SETTINGS -> listOf("All", "Theme", "Privacy", "Storage", "About")
     } }
     val filteredNotes = remember(notes, archivedNotes, filter) { if (filter == "Archived") archivedNotes else notes.filter { filter == "All" || (filter == "Pinned" && it.pinned) || it.category == filter } }
     val projectNotes = remember(notes, selectedProjectId) { notes.filter { it.projectId == selectedProjectId } }
-    val filteredTasks = remember(tasks, filter) { tasks.filter { filter == "All" || (filter == "Open" && !it.completed) || (filter == "Done" && it.completed) } }
+    val filteredTasks = remember(tasks, filter) {
+        val today = java.text.DateFormat.getDateInstance().format(java.util.Date())
+        tasks.filter { task ->
+            filter == "All" ||
+                (filter == "Today" && task.dueAt?.let { java.text.DateFormat.getDateInstance().format(java.util.Date(it)) == today } == true) ||
+                (filter == "Urgent" && !task.completed && task.priority <= 0) ||
+                (filter == "Work" && task.category.equals("Work", true)) ||
+                (filter == "Done" && task.completed)
+        }
+    }
     val recentNotes = remember(notes) { notes.sortedByDescending { it.updatedAt }.take(8) }
     val storageRefreshKey = remember(notes, voiceMemos) { 31 * notes.hashCode() + voiceMemos.hashCode() }
     Surface(color = colors.canvas, modifier = Modifier.fillMaxSize()) {
@@ -398,7 +407,7 @@ private fun SettingsContent(
     }
     Box {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (section == "All" || section == "Appearance") item {
+        if (section == "All" || section == "Theme" || section == "Appearance") item {
             SettingsPanel("Appearance") {
                 Text("Theme", fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
