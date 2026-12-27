@@ -173,3 +173,17 @@ Root cause: icon symbol unavailable through the declared Material icons artifact
 - PR #2 audited status markers for checklist items 8–108 are restored directly from commit 8c414764c97ff9a82bfbf6bf52e60337435cedd3; Batch A execution notes remain intact.
 - Batch B source adds note tags, ProjectEntity/ProjectDao/ProjectRepository, VoiceMemoEntity/DAO, task edit/delete/due-date flows, editor saveable state/autosave/history/formatting, persisted .m4a metadata and Room MIGRATION_2_3.
 - Do not claim Batch B CI success or physical-device verification until the generated schema artifact is inspected, exact 3.json is committed, and final target-branch CI completes.
+
+## Batch B verification results (2026-12-27)
+- PR #2 merged as 8c414764c97ff9a82bfbf6bf52e60337435cedd3; main→v2 two-parent sync commit 901d3c3e75ffb760c62ffb8947143f76885f3e27; sync CI #156 (52034980070) green.
+- PR #2 audited statuses for numbered checklist items 8–108 were restored from the merge commit. The 154-item ledger is now 42 [x], 84 [/], 28 [ ], 0 [~]. Batch A notes remain preserved.
+- Batch B staging CI #160 (52036792149) and schema-commit CI #161 (52037175864) passed. Debug build, JVM unit tests, Android-test source compilation, lint and release assembly all passed; #161 also committed the exact KSP-generated Room 3.json to the staging branch.
+- KSP schema v3 identity hash: 4d9a804382f9e963900b051ef6fffe47. Schema contains notes.tags defaultValue '', the original FTS4 unicode61 table with all four sync triggers, unchanged vault_notes ciphertext table, tasks, projects and voice_memos.
+- Batch B code is assembled for the target branch; target-branch CI must still pass before it is called fully verified. Device/emulator migration execution, process-death restore, audio playback/attachment lifecycle, and UI/accessibility regression remain pending.
+
+
+## Batch B target verification (2026-12-27)
+- Target feature-branch CI run 52037580385 passed on commit 418293a674b7171b76d083ea343a999739a7cc55: Debug build, JVM unit tests, Android-test source compilation, lint, sequential Release assembly and Room schema artifact upload succeeded. Debug APK correctly skipped off main.
+- The KSP-generated schema 3.json committed to the branch has identity hash 4d9a804382f9e963900b051ef6fffe47. The migration test source compiles, but MigrationTestHelper instrumentation was not executed on a device/emulator.
+- Batch A motion source remains present and has green CI runs 52032882356 and 52034980070. Detailed motion polish and device-level checks remain open.
+- No emulator/physical-device tests were run by this workflow; biometric, FLAG_SECURE, process-death, audio playback/attachment, SAF and Light/Paper/AMOLED visual acceptance remain pending.

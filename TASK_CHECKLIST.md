@@ -8,7 +8,7 @@ Never remove items. Add new items and use [~] only with an explanation.
 1. [x] Create Android application project and package namespace.
 2. [/] Stabilize Android SDK / Gradle CI build.
 3. [x] Add official Gradle 9.6.0 Wrapper scripts/JAR and pin published distribution SHA-256; CI wrapper validation is enabled.
-4. [ ] Verify AGP/Kotlin/KSP/Compose/Room compatibility with a green build.
+4. [x] Verify AGP/Kotlin/KSP/Compose/Room compatibility with a green build.
 5. [x] CI runs lintDebug, JVM unit tests, instrumentation-source compilation, release assembly and Room schema artifact upload; instrumentation execution remains device-only.
 6. [ ] Configure release signing without committing secrets.
 7. [x] Document reproducible wrapper-based build, test, lint and release-assembly commands.
@@ -47,18 +47,18 @@ Never remove items. Add new items and use [~] only with an explanation.
 32. [/] Persisted note editor with autosave.
 33. [/] Title/body editing and dirty/saved state.
 34. [/] Tags and category assignment.
-35. [ ] Checklist blocks.
-36. [ ] Code block support.
-37. [ ] Formatting dock actions (bold/italic/heading/list/code).
-38. [ ] Undo/redo with real history.
+35. [/] Checklist blocks.
+36. [/] Code block support.
+37. [/] Formatting dock actions (bold/italic/heading/list/code).
+38. [/] Undo/redo with real history.
 39. [/] Voice memo recording and playback.
-40. [ ] Editor accessibility and process-death restoration.
+40. [/] Editor accessibility and process-death restoration.
 
 ## 6. Project screen
-41. [ ] Project/folder entity, DAO and repository.
+41. [/] Project/folder entity, DAO and repository.
 42. [/] 3×2 folder grid backed by real project data.
-43. [ ] Project open/create/rename/archive/delete.
-44. [ ] Recent files backed by persisted data.
+43. [/] Project open/create/rename/archive/delete.
+44. [/] Recent files backed by persisted data.
 45. [/] Encrypted Vault entry point and session state.
 46. [/] No fabricated folder/file counts.
 
@@ -170,11 +170,11 @@ Never remove items. Add new items and use [~] only with an explanation.
 
 132. [x] Verify Slice 1 CI: app build, JVM unit tests and Android instrumentation source compilation passed in runs 52020302151 and 52020296588.
 133. [x] Confirm generated v2 schema appears in room-schemas-52020302151 and review Room identity, FTS createSql and all four sync triggers; exact 2.json added to repository.
-134. [ ] Execute Android migration tests on emulator/device; CI currently compiles instrumentation sources only.
+134. [/] Execute Android migration tests on emulator/device; CI currently compiles instrumentation sources only.
 135. [x] Implement Batch 2: themes/UserPreferences/FLAG_SECURE/branding, remove sample content/empty click handlers and use AutoMirrored NoteAdd.
 
 136. [x] Verify Batch 2 CI run 52022135345: build, JVM unit tests, androidTest compilation and generated Room schema artifact.
-137. [ ] Execute Room migration/FTS instrumentation tests on emulator/device.
+137. [/] Execute Room migration/FTS instrumentation tests on emulator/device.
 138. [ ] Perform UI screenshot/accessibility regression across Light, Paper and AMOLED; verify FLAG_SECURE behavior on a physical device.
 
 
@@ -185,7 +185,7 @@ Never remove items. Add new items and use [~] only with an explanation.
 142. [/] Implement BiometricPrompt Vault unlock, ProcessLifecycleOwner auto-lock, ciphertext-only repository boundary and no plaintext logging.
 143. [/] Close To-Do create/priority, editor Pin/Archive, Project category navigation and search-to-Home UX gaps.
 144. [/] Replace androidTest assets srcDir with directories API; add required lifecycle-process and JSON test dependencies.
-145. [ ] Verify Batch 3 Gradle build, JVM tests, androidTest compilation and Room schema artifact in its single CI run.
+145. [x] Verify Batch 3 Gradle build, JVM tests, androidTest compilation and Room schema artifact in its single CI run.
 146. [ ] Exercise SAF flows, microphone permission/record/playback, biometric success/failure and background auto-lock on emulator/device.
 
 
@@ -259,6 +259,6 @@ Sections 2–13 (items 8–108) were audited against the source. The Phase 0 bac
 - [/] Editor: saveable draft fields, saveable tab state, dirty BackHandler warning, debounced autosave, dirty/saved indicator, Undo/Redo history and Markdown formatting dock.
 - [/] Persist note-linked .m4a attachment metadata and remove associated files when a note/attachment is deleted.
 - [/] Add ProjectEntity, DAO/repository lifecycle actions, persisted recent notes and Settings-linked encrypted Vault entry point.
-- [/] Room MIGRATION_2_3 adds tags/projects/voice_memos without rebuilding notes_fts or modifying vault_notes; add 2→3 migration coverage.
-- [ ] Commit exact KSP-generated schema 3.json after CI artifact inspection; run final target-branch CI.
+- [/] Room MIGRATION_2_3 adds tags/projects/voice_memos without rebuilding notes_fts or modifying vault_notes; 2→3 migration test source compiles in CI; instrumentation execution remains pending.
+- [x] KSP-generated schema 3.json was generated by CI run 52036792149, inspected, and committed byte-for-byte from the staging branch; final target-branch CI remains pending.
 - [ ] Physical-device migration, editor process-death, voice attachment, theme/accessibility QA.
