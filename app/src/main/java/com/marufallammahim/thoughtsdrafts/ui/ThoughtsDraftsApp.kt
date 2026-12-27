@@ -224,11 +224,11 @@ fun ThoughtsDraftsApp(
                 Spacer(Modifier.height(10.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(filters) { item ->
-                        val selected = filter == item
+                        val selected = if (destination == Destination.CREATE) editorCategory == item else filter == item
                         Box(Modifier.height(36.dp)
                             .background(when { colors.isAmoled && selected -> colors.surface; colors.isAmoled -> colors.canvas; selected -> Color(0xFFEFE6D4); else -> Color(0xFFF3F2ED) }, RoundedCornerShape(50))
                             .border(1.dp, if (colors.isAmoled) (if (selected) colors.ink else colors.border) else if (selected) Color(0xFFCFC5B2) else Color(0xFFD8D6CE), RoundedCornerShape(50))
-                            .calmSelectionPop(selected).paperPress(hapticsEnabled = preferences.haptics, onClick = { filter = item }).padding(horizontal = 14.dp),
+                            .calmSelectionPop(selected).paperPress(hapticsEnabled = preferences.haptics, onClick = { if (destination == Destination.CREATE) editorCategory = item else filter = item }).padding(horizontal = 14.dp),
                             contentAlignment = Alignment.Center) {
                             Text(item, style = ThoughtsDraftsType.Chip, color = if (colors.isAmoled && !selected) colors.mutedInk else colors.ink, maxLines = 1)
                         }
