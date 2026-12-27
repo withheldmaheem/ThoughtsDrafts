@@ -45,7 +45,7 @@ class VoiceMemoControllerTest{
   override fun pause(){pauseCount++}
   override fun resume(){resumeCount++}
   override fun amplitude()=level
-  override fun stop()=file?:error("No active recording")
+  override fun stop()=(file?:error("No active recording")).apply { writeBytes(byteArrayOf(1)) }
   override fun release(){}
  }
  private class FakePlayback:VoicePlayback{
