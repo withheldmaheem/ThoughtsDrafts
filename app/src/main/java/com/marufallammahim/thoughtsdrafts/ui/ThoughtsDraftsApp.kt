@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -617,22 +618,42 @@ private fun categoryAccent(category: String, colors: ThoughtsDraftsColors): Colo
 @Composable
 private fun SettingsPanel(title: String, content: @Composable () -> Unit) {
     val colors = LocalThoughtsDraftsColors.current
-    Column(
-        Modifier.fillMaxWidth().background(colors.surface, RoundedCornerShape(5.dp))
-            .border(1.dp, colors.border, RoundedCornerShape(5.dp)).softExtruded().padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp)
-    ) {
-        Text(title, color = colors.ink, fontWeight = FontWeight.Bold)
+    val tint = when {
+        title.contains("Appearance", true) -> colors.mustard
+        title.contains("Privacy", true) -> colors.teal
+        title.contains("storage", true) || title.contains("Backup", true) -> colors.coral
+        else -> colors.paper
+    }
+    Column(Modifier.fillMaxWidth().background(if (colors.isAmoled) colors.paper else tint, RoundedCornerShape(3.dp))
+        .border(1.dp, colors.border.copy(alpha = if (colors.isAmoled) 1f else .18f), RoundedCornerShape(3.dp))
+        .then(if (colors.isAmoled) Modifier else Modifier.maskingTape(widthFraction = .18f, angleDegrees = -24f).maskingTape(widthFraction = .16f, angleDegrees = 22f))
+        .softExtruded(cornerRadius = 3.dp).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Text(title, color = if (colors.isAmoled) colors.ink else PaperPalette.Ink, fontWeight = FontWeight.Bold)
         content()
+    }
+}
+
+@Composable
+private fun PillToggle(checked: Boolean, onChecked: (Boolean) -> Unit) {
+    val colors = LocalThoughtsDraftsColors.current
+    val offset by androidx.compose.animation.core.animateDpAsState(if (checked) 22.dp else 3.dp,
+        animationSpec = androidx.compose.animation.core.spring(dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy),
+        label = "pill-toggle-offset")
+    val track by androidx.compose.animation.animateColorAsState(if (checked) colors.teal else Color(0xFFB9B29E),
+        animationSpec = tween(150), label = "pill-toggle-track")
+    Box(Modifier.size(width = 42.dp, height = 22.dp).background(if (colors.isAmoled) Color(0xFF343434) else track, RoundedCornerShape(50))
+        .clickable { onChecked(!checked) }, contentAlignment = Alignment.CenterStart) {
+        Box(Modifier.padding(start = offset).size(16.dp).background(Color(0xFFFAF9F5), CircleShape).softExtruded(cornerRadius = 8.dp))
     }
 }
 
 @Composable
 private fun PreferenceToggle(label: String, checked: Boolean, onChecked: (Boolean) -> Unit) {
     val colors = LocalThoughtsDraftsColors.current
-    Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().height(38.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f), color = colors.ink)
-        Switch(checked = checked, onCheckedChange = onChecked)
+        PillToggle(checked, onChecked)
     }
 }
 
