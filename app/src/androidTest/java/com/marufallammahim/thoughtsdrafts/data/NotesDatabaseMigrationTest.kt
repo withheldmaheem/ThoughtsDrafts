@@ -54,24 +54,24 @@ class NotesDatabaseMigrationTest {
         try {
             assertEquals(
                 listOf("note-1"),
-                database.notesDao().searchNotes("\"বাংলা\"*").first().map { it.id }
+                database.notesDao().searchNotes("\"বাংলা\"*", "", false).first().map { it.id }
             )
-            assertTrue(database.notesDao().searchNotes("\"archived\"*").first().isEmpty())
+            assertTrue(database.notesDao().searchNotes("\"archived\"*", "", false).first().isEmpty())
             val fresh = NoteEntity(id = "note-2", title = "Fresh searchable", body = "trigger verification")
             database.notesDao().upsertNote(fresh)
             assertEquals(
                 listOf("note-2"),
-                database.notesDao().searchNotes("\"Fresh\"*").first().map { it.id }
+                database.notesDao().searchNotes("\"Fresh\"*", "", false).first().map { it.id }
             )
             database.notesDao().upsertNote(fresh.copy(title = "Updated searchable"))
-            assertTrue(database.notesDao().searchNotes("\"Fresh\"*").first().isEmpty())
-            assertEquals(listOf("note-2"), database.notesDao().searchNotes("\"Updated\"*").first().map { it.id })
+            assertTrue(database.notesDao().searchNotes("\"Fresh\"*", "", false).first().isEmpty())
+            assertEquals(listOf("note-2"), database.notesDao().searchNotes("\"Updated\"*", "", false).first().map { it.id })
             database.notesDao().deleteNote("note-2")
-            assertTrue(database.notesDao().searchNotes("\"Updated\"*").first().isEmpty())
+            assertTrue(database.notesDao().searchNotes("\"Updated\"*", "", false).first().isEmpty())
             database.vaultDao().upsertVaultNote(
                 VaultNoteEntity(id = "vault-1", ciphertext = "ciphertext-only-payload")
             )
-            assertTrue(database.notesDao().searchNotes("\"ciphertext\"*").first().isEmpty())
+            assertTrue(database.notesDao().searchNotes("\"ciphertext\"*", "", false).first().isEmpty())
             assertEquals(
                 "ciphertext-only-payload",
                 database.vaultDao().getVaultNote("vault-1")?.ciphertext
@@ -166,7 +166,7 @@ class NotesDatabaseMigrationTest {
                 ?: error("Migrated note was not found")
             assertEquals("migration keyword", migratedNote.title)
             assertEquals("", migratedNote.tags)
-            assertEquals(listOf("kept-note"), database.notesDao().searchNotes("\"migration\"*").first().map { it.id })
+            assertEquals(listOf("kept-note"), database.notesDao().searchNotes("\"migration\"*", "", false).first().map { it.id })
 
             database.openHelper.readableDatabase.query("SELECT title, dueAt, category FROM tasks WHERE id = 'kept-task'").use { cursor ->
                 assertTrue(cursor.moveToFirst())
@@ -183,8 +183,8 @@ class NotesDatabaseMigrationTest {
             assertEquals(1, database.voiceMemoDao().observeForNote("kept-note").first().size)
 
             database.notesDao().upsertNote(migratedNote.copy(title = "updated migration keyword"))
-            assertTrue(database.notesDao().searchNotes("\"migration\"*").first().isEmpty())
-            assertEquals(listOf("kept-note"), database.notesDao().searchNotes("\"updated\"*").first().map { it.id })
+            assertTrue(database.notesDao().searchNotes("\"migration\"*", "", false).first().isEmpty())
+            assertEquals(listOf("kept-note"), database.notesDao().searchNotes("\"updated\"*", "", false).first().map { it.id })
         } finally {
             database.close()
             context.deleteDatabase(TEST_DATABASE)
