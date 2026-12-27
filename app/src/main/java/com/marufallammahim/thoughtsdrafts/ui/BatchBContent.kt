@@ -1,0 +1,218 @@
+package com.marufallammahim.thoughtsdrafts.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
+import com.marufallammahim.thoughtsdrafts.data.NoteEntity
+import com.marufallammahim.thoughtsdrafts.data.ProjectEntity
+import com.marufallammahim.thoughtsdrafts.data.TaskEntity
+import com.marufallammahim.thoughtsdrafts.data.VoiceMemoEntity
+import com.marufallammahim.thoughtsdrafts.media.VoiceMemoPanel
+import com.marufallammahim.thoughtsdrafts.ui.theme.LocalThoughtsDraftsColors
+import kotlinx.coroutines.delay
+import java.text.DateFormat
+import java.util.Date
+import java.util.Calendar
+import java.util.UUID
+
+@Composable
+fun BatchBStatus(status: ContentStatus) {
+    val colors = LocalThoughtsDraftsColors.current
+    if (status.loading) Text("Loading…", Modifier.fillMaxWidth().background(colors.surface).padding(8.dp), color = colors.mutedInk)
+    status.error?.let { Text(it, Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer).padding(8.dp), color = MaterialTheme.colorScheme.onErrorContainer) }
+}
+
+@Composable
+fun BatchBTodoContent(tasks: List<TaskEntity>, status: ContentStatus, onToggle: (TaskEntity, Boolean) -> Unit, onSave: (TaskEntity) -> Unit, onDelete: (String) -> Unit) {
+    val colors = LocalThoughtsDraftsColors.current
+    var title by rememberSaveable { mutableStateOf("") }
+    var category by rememberSaveable { mutableStateOf("Personal") }
+    var priority by rememberSaveable { mutableIntStateOf(1) }
+    var dueAt by rememberSaveable { mutableStateOf<Long?>(null) }
+    var editing by remember { mutableStateOf<TaskEntity?>(null) }
+    var deleting by remember { mutableStateOf<TaskEntity?>(null) }
+    var dateDialog by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedTextField(title, { title = it }, Modifier.weight(1f), singleLine = true, label = { Text("Task title") })
+            Button(enabled = title.isNotBlank(), onClick = {
+                val old = editing
+                onSave(TaskEntity(old?.id ?: UUID.randomUUID().toString(), title.trim(), old?.completed ?: false, priority, dueAt, category))
+                title = ""; category = "Personal"; priority = 1; dueAt = null; editing = null
+            }) { Text(if (editing == null) "Add" else "Save") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+            (0..3).forEach { p -> FilterChip(selected = priority == p, onClick = { priority = p }, label = { Text("P" + p) }) }
+            OutlinedButton(onClick = { dateDialog = true }) { Text(dueAt?.let { DateFormat.getDateInstance().format(Date(it)) } ?: "Due date") }
+            if (dueAt != null) TextButton(onClick = { dueAt = null }) { Text("Clear") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf("Personal", "Work", "Study", "Health", "Other").forEach { c -> FilterChip(selected = category == c, onClick = { category = c }, label = { Text(c) }) }
+        }
+        BatchBStatus(status)
+        if (tasks.isEmpty() && !status.loading && status.error == null) Text("No tasks yet. Add one above.", color = colors.mutedInk)
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(tasks, key = { it.id }) { task ->
+                val overdue = !task.completed && task.dueAt?.let { it < todayStart() } == true
+                Row(Modifier.fillMaxWidth().background(colors.surface, RoundedCornerShape(5.dp)).border(1.dp, if (overdue) colors.coral else colors.border, RoundedCornerShape(5.dp)).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(task.completed, { onToggle(task, it) })
+                    Column(Modifier.weight(1f)) {
+                        Text(task.title, color = colors.ink, textDecoration = if (task.completed) TextDecoration.LineThrough else TextDecoration.None)
+                        Text(task.category + (task.dueAt?.let { " · " + DateFormat.getDateInstance().format(Date(it)) } ?: "") + if (overdue) " · OVERDUE" else "", color = if (overdue) colors.coral else colors.mutedInk, style = MaterialTheme.typography.labelSmall)
+                    }
+                    TextButton(onClick = { editing = task; title = task.title; category = task.category; priority = task.priority; dueAt = task.dueAt }) { Text("Edit") }
+                    TextButton(onClick = { deleting = task }) { Text("Delete", color = colors.coral) }
+                }
+            }
+        }
+    }
+    if (dateDialog) {
+        val picker = rememberDatePickerState(initialSelectedDateMillis = dueAt)
+        DatePickerDialog(onDismissRequest = { dateDialog = false }, confirmButton = { TextButton(onClick = { dueAt = picker.selectedDateMillis; dateDialog = false }) { Text("Set") } }, dismissButton = { TextButton(onClick = { dateDialog = false }) { Text("Cancel") } }) { DatePicker(picker) }
+    }
+    deleting?.let { task -> AlertDialog(onDismissRequest = { deleting = null }, title = { Text("Delete task?") }, text = { Text("This task will be permanently removed.") }, confirmButton = { TextButton(onClick = { deleting = null; onDelete(task.id) }) { Text("Delete") } }, dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } }) }
+}
+
+private fun todayStart(): Long = Calendar.getInstance().apply {
+    set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+}.timeInMillis
+
+@Composable
+fun BatchBProjectContent(projects: List<ProjectEntity>, recent: List<NoteEntity>, status: ContentStatus, onCreate: (String) -> Unit, onRename: (String, String) -> Unit, onArchive: (String) -> Unit, onDelete: (String) -> Unit, onOpen: (NoteEntity) -> Unit, onOpenVault: () -> Unit) {
+    val colors = LocalThoughtsDraftsColors.current
+    var name by rememberSaveable { mutableStateOf("") }
+    var editing by remember { mutableStateOf<ProjectEntity?>(null) }
+    var deleting by remember { mutableStateOf<ProjectEntity?>(null) }
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(name, { name = it }, Modifier.weight(1f), singleLine = true, label = { Text("Project name") })
+            Button(enabled = name.isNotBlank(), onClick = { val old = editing; if (old == null) onCreate(name) else onRename(old.id, name); name = ""; editing = null }) { Text(if (editing == null) "Create" else "Rename") }
+        }
+        BatchBStatus(status)
+        if (projects.isEmpty() && !status.loading && status.error == null) Text("No projects yet.", color = colors.mutedInk)
+        LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            items(projects, key = { it.id }) { p ->
+                Row(Modifier.fillMaxWidth().background(colors.paper, RoundedCornerShape(5.dp)).border(1.dp, colors.border, RoundedCornerShape(5.dp)).padding(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(p.name, Modifier.weight(1f), color = colors.ink, fontWeight = FontWeight.Bold)
+                    TextButton(onClick = { editing = p; name = p.name }) { Text("Rename") }
+                    TextButton(onClick = { onArchive(p.id) }) { Text("Archive") }
+                    TextButton(onClick = { deleting = p }) { Text("Delete") }
+                }
+            }
+        }
+        Text("Recent files", color = colors.ink, fontWeight = FontWeight.Bold)
+        if (recent.isEmpty()) Text("No recent notes.", color = colors.mutedInk)
+        recent.forEach { note ->
+            TextButton(onClick = { onOpen(note) }, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth()) {
+                    Text(note.title.ifBlank { "Untitled" }, color = colors.ink)
+                    Text(DateFormat.getDateTimeInstance().format(Date(note.updatedAt)), color = colors.mutedInk, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+        OutlinedButton(onClick = onOpenVault) { Text("Open encrypted Vault") }
+        Text("Vault content remains encrypted and authentication-gated.", color = colors.mutedInk, style = MaterialTheme.typography.bodySmall)
+    }
+    deleting?.let { p -> AlertDialog(onDismissRequest = { deleting = null }, title = { Text("Delete project?") }, text = { Text("Notes will be kept and detached from this project.") }, confirmButton = { TextButton(onClick = { deleting = null; onDelete(p.id) }) { Text("Delete") } }, dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } }) }
+}
+
+@Composable
+fun BatchBEditorContent(note: NoteEntity?, category: String, attachments: List<VoiceMemoEntity>, onSave: (NoteEntity) -> Unit, onAutosave: (NoteEntity) -> Unit, onDelete: (NoteEntity) -> Unit, onDirty: (Boolean) -> Unit, onAttach: (String, String) -> Unit, onDeleteAttachment: (String) -> Unit, onDiscard: () -> Unit) {
+    val colors = LocalThoughtsDraftsColors.current
+    var title by rememberSaveable(note?.id) { mutableStateOf(note?.title.orEmpty()) }
+    var tags by rememberSaveable(note?.id) { mutableStateOf(note?.tags.orEmpty()) }
+    var body by rememberSaveable(note?.id) { mutableStateOf(note?.body.orEmpty()) }
+    var draftId by rememberSaveable(note?.id) { mutableStateOf(note?.id ?: UUID.randomUUID().toString()) }
+    var pinned by rememberSaveable(note?.id) { mutableStateOf(note?.pinned ?: false) }
+    var archived by rememberSaveable(note?.id) { mutableStateOf(note?.archived ?: false) }
+    var savedLabel by rememberSaveable(note?.id) { mutableStateOf("Saved") }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var confirmDiscard by remember { mutableStateOf(false) }
+    var history by rememberSaveable(note?.id) { mutableStateOf(listOf(body)) }
+    var historyIndex by rememberSaveable(note?.id) { mutableIntStateOf(0) }
+    val dirty = title != note?.title.orEmpty() || tags != note?.tags.orEmpty() || body != note?.body.orEmpty() || pinned != (note?.pinned ?: false) || archived != (note?.archived ?: false)
+    fun updateBody(value: String) {
+        body = value
+        history = (history.take(historyIndex + 1) + value).takeLast(80)
+        historyIndex = history.lastIndex
+    }
+    fun format(mark: String) {
+        val transformed = if (mark == "- [ ] " || mark == "- " || mark == "### ") body.lines().joinToString("\n") { if (it.isBlank()) it else mark + it }
+            else if (mark == "CODE") "    " + body.replace("\n", "\n    ")
+            else mark + body + mark
+        updateBody(transformed)
+    }
+    LaunchedEffect(dirty) { onDirty(dirty) }
+    BackHandler(dirty) { confirmDiscard = true }
+    LaunchedEffect(title, tags, body, pinned, archived, category, note?.id) {
+        if (title.isBlank() && body.isBlank()) { savedLabel = "Draft"; return@LaunchedEffect }
+        savedLabel = "Saving…"
+        delay(650)
+        val now = System.currentTimeMillis()
+        onAutosave(NoteEntity(note?.id ?: draftId, title.trim().ifBlank { "Untitled" }, body, category, note?.projectId, pinned, archived, note?.createdAt ?: now, now, tags.trim()))
+        savedLabel = "Saved ✓"
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(category, color = colors.coral, fontWeight = FontWeight.Bold)
+            Text(if (dirty) "Unsaved changes" else savedLabel, color = if (dirty) colors.coral else colors.mutedInk)
+        }
+        if (note != null) Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Pinned", Modifier.weight(1f), color = colors.ink); Switch(pinned, { pinned = it })
+            Text("Archived", Modifier.weight(1f), color = colors.ink); Switch(archived, { archived = it })
+        }
+        OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text("Title") }, singleLine = true)
+        OutlinedTextField(tags, { tags = it }, Modifier.fillMaxWidth(), label = { Text("Tags (comma separated)") }, singleLine = true)
+        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            TextButton(enabled = historyIndex > 0, onClick = { historyIndex--; body = history[historyIndex] }) { Text("Undo") }
+            TextButton(enabled = historyIndex < history.lastIndex, onClick = { historyIndex++; body = history[historyIndex] }) { Text("Redo") }
+            TextButton(onClick = { format("**") }) { Text("Bold") }
+            TextButton(onClick = { format("_") }) { Text("Italic") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            TextButton(onClick = { format("### ") }) { Text("Heading") }
+            TextButton(onClick = { format("- ") }) { Text("Bullet") }
+            TextButton(onClick = { format("- [ ] ") }) { Text("Checklist") }
+            TextButton(onClick = { format("CODE") }) { Text("Code") }
+        }
+        OutlinedTextField(body, ::updateBody, Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 420.dp), minLines = 5, maxLines = 18, label = { Text("Write your thought…") })
+        VoiceMemoPanel(onSaved = { path ->
+            val now = System.currentTimeMillis()
+            val ownerId = note?.id ?: draftId
+            if (note == null && (title.isNotBlank() || body.isNotBlank())) {
+                onAutosave(NoteEntity(ownerId, title.trim().ifBlank { "Untitled" }, body, category, null, pinned, archived, now, now, tags.trim()))
+            }
+            onAttach(ownerId, path)
+        })
+        if (attachments.isNotEmpty()) {
+            Text("Attached voice memos", color = colors.ink, fontWeight = FontWeight.Bold)
+            attachments.forEach { a -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(a.filePath.substringAfterLast('/'), Modifier.weight(1f), color = colors.ink)
+                TextButton(onClick = { onDeleteAttachment(a.id) }) { Text("Remove") }
+            } }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = {
+                val now = System.currentTimeMillis()
+                onSave(NoteEntity(note?.id ?: draftId, title.trim().ifBlank { "Untitled" }, body, category, note?.projectId, pinned, archived, note?.createdAt ?: now, now, tags.trim()))
+            }, modifier = Modifier.weight(1f), enabled = title.isNotBlank() || body.isNotBlank()) { Text("Save note") }
+            if (note != null) TextButton(onClick = { confirmDelete = true }) { Text("Delete") }
+        }
+    }
+    if (confirmDelete && note != null) AlertDialog(onDismissRequest = { confirmDelete = false }, title = { Text("Delete note?") }, text = { Text("This note will be permanently deleted.") }, confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete(note) }) { Text("Delete") } }, dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } })
+    if (confirmDiscard) AlertDialog(onDismissRequest = { confirmDiscard = false }, title = { Text("Discard changes?") }, text = { Text("Unsaved editor changes will be discarded.") }, confirmButton = { TextButton(onClick = { confirmDiscard = false; onDiscard() }) { Text("Discard") } }, dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Keep editing") } })
+}

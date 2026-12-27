@@ -75,7 +75,7 @@ object BackupCodec{
  private fun toJson(s:BackupSnapshot):String{
   val root=JSONObject().put("format","thoughtsdrafts").put("version",VERSION)
   val ns=JSONArray()
-  s.notes.forEach{n->ns.put(JSONObject().put("id",n.id).put("title",n.title).put("body",n.body).put("category",n.category).put("projectId",n.projectId?:JSONObject.NULL).put("pinned",n.pinned).put("archived",n.archived).put("createdAt",n.createdAt).put("updatedAt",n.updatedAt))}
+  s.notes.forEach{n->ns.put(JSONObject().put("id",n.id).put("title",n.title).put("body",n.body).put("category",n.category).put("projectId",n.projectId?:JSONObject.NULL).put("pinned",n.pinned).put("archived",n.archived).put("createdAt",n.createdAt).put("updatedAt",n.updatedAt).put("tags",n.tags))}
   val ts=JSONArray()
   s.tasks.forEach{t->ts.put(JSONObject().put("id",t.id).put("title",t.title).put("completed",t.completed).put("priority",t.priority).put("dueAt",t.dueAt?:JSONObject.NULL).put("category",t.category).put("updatedAt",t.updatedAt))}
   return root.put("notes",ns).put("tasks",ts).toString()
@@ -84,7 +84,7 @@ object BackupCodec{
   val root=JSONObject(raw)
   if(root.getString("format")!="thoughtsdrafts"||root.getInt("version")!=VERSION)throw BackupValidationException("Unsupported backup format or version")
   val ns=root.getJSONArray("notes");val ts=root.getJSONArray("tasks")
-  val notes=(0 until ns.length()).map{i->val n=ns.getJSONObject(i);NoteEntity(n.getString("id"),n.getString("title"),n.getString("body"),n.getString("category"),if(n.isNull("projectId"))null else n.getString("projectId"),n.getBoolean("pinned"),n.getBoolean("archived"),n.getLong("createdAt"),n.getLong("updatedAt"))}
+  val notes=(0 until ns.length()).map{i->val n=ns.getJSONObject(i);NoteEntity(n.getString("id"),n.getString("title"),n.getString("body"),n.getString("category"),if(n.isNull("projectId"))null else n.getString("projectId"),n.getBoolean("pinned"),n.getBoolean("archived"),n.getLong("createdAt"),n.getLong("updatedAt"),n.optString("tags", ""))}
   val tasks=(0 until ts.length()).map{i->val t=ts.getJSONObject(i);TaskEntity(t.getString("id"),t.getString("title"),t.getBoolean("completed"),t.getInt("priority"),if(t.isNull("dueAt"))null else t.getLong("dueAt"),t.getString("category"),t.getLong("updatedAt"))}
   BackupSnapshot(notes,tasks)
  }catch(e:BackupValidationException){throw e}catch(e:Exception){throw BackupValidationException("Invalid backup data: required fields are missing or malformed")}
