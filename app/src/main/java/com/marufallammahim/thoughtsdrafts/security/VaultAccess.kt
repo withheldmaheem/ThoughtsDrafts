@@ -1,5 +1,6 @@
 package com.marufallammahim.thoughtsdrafts.security
 
+import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
@@ -54,17 +55,32 @@ class VaultAutoLockObserver(private val session: VaultSession) : DefaultLifecycl
 
 class BiometricVaultAuthenticator(private val activity: FragmentActivity) {
     fun authenticate(onResult: (Boolean, String?) -> Unit) {
+        val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or
+            BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        val availability = BiometricManager.from(activity).canAuthenticate(authenticators)
+        if (availability != BiometricManager.BIOMETRIC_SUCCESS) {
+            val message = when (availability) {
+                BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE -> "No supported biometric sensor is available. Use a secure device screen lock instead."
+                BiometricManager.BIOMETRIC_ERROR_HW_UNAVAILABLE -> "Biometric authentication is temporarily unavailable. Try again shortly."
+                BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> "No biometric or device screen lock is enrolled. Set up a fingerprint, face unlock, PIN, pattern or password first."
+                BiometricManager.BIOMETRIC_ERROR_SECURITY_UPDATE_REQUIRED -> "Update device security before unlocking the Vault."
+                else -> "Vault authentication is unavailable on this device."
+            }
+            onResult(false, message)
+            return
+        }
         val prompt = BiometricPrompt(activity, ContextCompat.getMainExecutor(activity),
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) { onResult(true, null) }
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) { onResult(false, errString.toString()) }
-                override fun onAuthenticationFailed() { onResult(false, "Biometric not recognized. Try again.") }
+                override fun onAuthenticationFailed() { onResult(false, "Authentication was not recognized. Try again.") }
             })
         val info = BiometricPrompt.PromptInfo.Builder()
             .setTitle("Unlock Vault")
-            .setSubtitle("Authenticate to access encrypted notes")
-            .setNegativeButtonText("Cancel")
+            .setSubtitle("Use biometrics or your device screen lock")
+            .setAllowedAuthenticators(authenticators)
             .build()
-        prompt.authenticate(info)
+        runCatching { prompt.authenticate(info) }
+            .onFailure { onResult(false, it.message ?: "Vault authentication could not start.") }
     }
 }
