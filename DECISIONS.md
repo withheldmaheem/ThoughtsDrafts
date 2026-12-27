@@ -169,3 +169,7 @@ Format: Date | Branch Name | Base | Purpose | Status | Key Files Touched
 - Destination content uses a small fade + horizontal slide; lazy content uses placement animation. AMOLED remains governed by existing border-based Neumorphic modifiers; do not add elevation shadows in the motion layer.
 - Vault panel entrance is animated only while unlocked; its exit timing is zero so lock/background state does not intentionally fade plaintext out. Verify actual composition removal and FLAG_SECURE on device.
 - Add the v2 branch to CI push triggers, but retain the exact main-only APK artifact guard without broadening it.
+
+
+## Lazy item animation API correction (2026-12-27)
+- Call `Modifier.animateItem()` inside LazyColumn/LazyVerticalGrid item content using the implicit LazyItemScope/LazyGridItemScope receiver; do not import `animateItem` from lazy package paths. CI run 52032587737 confirmed those imports are unresolved with the repository's Compose BOM.

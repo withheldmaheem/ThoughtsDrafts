@@ -153,3 +153,8 @@ Root cause: icon symbol unavailable through the declared Material icons artifact
 - Batch A adds reusable `ui/components/MotionSpecs.kt` and integrates press-scale/haptic feedback (respecting `AppPreferences.haptics`), chip selection pop, fade/slide destination transitions, lazy item placement animation, task completion opacity/strike, navigation icon pop/indicator, and animated Vault reveal. These changes are committed together with all four root ledgers.
 - Remaining motion details are explicitly pending in TASK_CHECKLIST.md; no claim of full tactile animation completion or CI verification until the single Batch A run finishes. Physical-device behavior remains unverified.
 - Android CI push trigger now includes this feature branch. Debug APK upload condition remains exactly `github.event_name == 'push' && github.ref == 'refs/heads/main'` and is therefore excluded from this branch and PR events.
+
+
+## Batch A compile correction (2026-12-27)
+- CI run `52032587737` failed in Kotlin compilation because `androidx.compose.foundation.lazy.animateItem` and `androidx.compose.foundation.lazy.grid.animateItem` were imported as top-level functions. In this Compose API the `animateItem()` extension is supplied by the implicit lazy item scope, so explicit imports are invalid and were removed.
+- The first run's schema artifact uploaded, but build/lint/tests did not complete successfully. A fresh CI run against the correction commit is required. No Batch A green status is claimed.
