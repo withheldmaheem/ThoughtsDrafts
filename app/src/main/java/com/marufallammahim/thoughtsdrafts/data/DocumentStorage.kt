@@ -2,6 +2,7 @@ package com.marufallammahim.thoughtsdrafts.data
 
 import android.content.ContentResolver
 import android.net.Uri
+import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.OutputStream
 
@@ -22,6 +23,42 @@ class BackupService(private val storage: DocumentStorage) {
         val bytes = BackupCodec.encode(snapshot, format)
         storage.openWrite(uri).use { it.write(bytes) }
     }
+
     fun import(uri: String, format: BackupFormat): BackupSnapshot =
-        storage.openRead(uri).use { BackupCodec.decode(it.readBytes(), format) }
+        storage.openRead(uri).use { input ->
+            BackupCodec.decode(input.readBounded(MAX_BACKUP_INPUT_BYTES), format)
+        }
+
+    private companion object {
+        const val MAX_BACKUP_INPUT_BYTES = 24 * 1024 * 1024
+    }
+}
+
+private fun InputStream.readBounded(maxBytes: Int): ByteArray {
+    val output = ByteArrayOutputStream(minOf(maxBytes, 8 * 1024))
+    val buffer = ByteArray(8 * 1024)
+    var totalBytes = 0
+
+    while (true) {
+        val count = read(buffer)
+        if (count < 0) break
+        if (count == 0) {
+            val singleByte = read()
+            if (singleByte < 0) break
+            if (totalBytes == maxBytes) {
+                throw BackupValidationException("Backup input exceeds the 24 MiB limit")
+            }
+            output.write(singleByte)
+            totalBytes++
+            continue
+        }
+
+        if (count > maxBytes - totalBytes) {
+            throw BackupValidationException("Backup input exceeds the 24 MiB limit")
+        }
+        output.write(buffer, 0, count)
+        totalBytes += count
+    }
+
+    return output.toByteArray()
 }

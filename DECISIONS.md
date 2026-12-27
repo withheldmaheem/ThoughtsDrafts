@@ -173,3 +173,11 @@ Format: Date | Branch Name | Base | Purpose | Status | Key Files Touched
 
 ## Lazy item animation API correction (2026-12-27)
 - Call `Modifier.animateItem()` inside LazyColumn/LazyVerticalGrid item content using the implicit LazyItemScope/LazyGridItemScope receiver; do not import `animateItem` from lazy package paths. CI run 52032587737 confirmed those imports are unresolved with the repository's Compose BOM.
+
+
+## Bounded backup import decision (2026-12-27)
+- Apply the 24 MiB maximum to the complete SAF input stream for JSON, Markdown and ZIP alike, not only to ZIP entries after archive parsing.
+- Read in fixed-size chunks and reject as soon as the next chunk would exceed the cap. Do not call readBytes() or allocate an unbounded input buffer.
+- Throw BackupValidationException before calling BackupCodec.decode(); close the SAF stream through use on both success and failure.
+- The JVM regression test uses oversized non-ZIP JSON input so the input boundary itself is tested independently of ZIP decompression limits.
+- Main-only Debug APK artifact guard is exactly if: github.ref == 'refs/heads/main'. No secrets or signing material are added.

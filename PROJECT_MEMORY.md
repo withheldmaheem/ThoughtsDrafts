@@ -158,3 +158,12 @@ Root cause: icon symbol unavailable through the declared Material icons artifact
 ## Batch A compile correction (2026-12-27)
 - CI run `52032587737` failed in Kotlin compilation because `androidx.compose.foundation.lazy.animateItem` and `androidx.compose.foundation.lazy.grid.animateItem` were imported as top-level functions. In this Compose API the `animateItem()` extension is supplied by the implicit lazy item scope, so explicit imports are invalid and were removed.
 - The first run's schema artifact uploaded, but build/lint/tests did not complete successfully. A fresh CI run against the correction commit is required. No Batch A green status is claimed.
+
+
+## Phase 0 blocker correction (2026-12-27)
+- Main baseline: 74b05becccbea9ad93508688978d42ad766c7f29.
+- Created blocker branch fix/v1.0-backup-import-limit from main before further v2 work.
+- BackupService.import() previously used unbounded InputStream.readBytes(); it now enforces a 24 MiB hard cap for every format using fixed-size streaming reads before decoding.
+- Added a JVM test using oversized non-ZIP JSON input to verify the cap before decoder invocation.
+- Updated the main-only Debug APK condition to the exact if: github.ref == 'refs/heads/main'.
+- Commit 8c414764c97ff9a82bfbf6bf52e60337435cedd3 was merged after green CI run 52034245943.
