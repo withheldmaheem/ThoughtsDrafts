@@ -116,26 +116,34 @@ class AndroidVoiceRecorder(private val context:Context):VoiceRecorder{
  override fun release(){recorder?.release();recorder=null;file=null}
 }
 class AndroidVoicePlayback:VoicePlayback{
+ private val lock = Any()
  private var player:MediaPlayer?=null
  override fun play(file:File,complete:()->Unit){
   require(file.isFile&&file.length()>0){"Voice memo is missing or empty"}
   stop()
   val candidate=MediaPlayer()
   try {
-   candidate.setDataSource(file.absolutePath)
-   candidate.setOnCompletionListener {
-    complete()
-    if (player === candidate) player = null
-    candidate.release()
+   synchronized(lock) {
+    candidate.setDataSource(file.absolutePath)
+    candidate.setOnCompletionListener { completed ->
+     val shouldComplete = synchronized(lock) {
+      if (player === completed) { player = null; true } else false
+     }
+     quietly { completed.release() }
+     if (shouldComplete) complete()
+    }
+    candidate.prepare()
+    candidate.start()
+    player = candidate
    }
-   candidate.prepare()
-   candidate.start()
-   player=candidate
   } catch(error:Exception) {
+   synchronized(lock) { if (player === candidate) player = null }
    quietly { candidate.release() }
-   if (player === candidate) player = null
    throw error
   }
  }
- override fun stop(){player?.let{p->try{if(p.isPlaying)p.stop()}finally{p.release();player=null}}}
+ override fun stop(){
+  val current = synchronized(lock) { player.also { player = null } } ?: return
+  quietly { if (current.isPlaying) current.stop() }
+  quietly { current.release() }
 }

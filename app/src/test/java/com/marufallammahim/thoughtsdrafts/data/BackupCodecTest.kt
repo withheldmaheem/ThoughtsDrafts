@@ -10,7 +10,8 @@ import java.util.zip.ZipOutputStream
 class BackupCodecTest{
  private val snapshot=BackupSnapshot(
   notes=listOf(NoteEntity("n1","বাংলা note","line 1\nline 2","Idea",pinned=true,createdAt=10,updatedAt=20,tags="journal, personal")),
-  tasks=listOf(TaskEntity("t1","Finish backup",completed=true,priority=3,category="Work",updatedAt=30))
+  tasks=listOf(TaskEntity("t1","Finish backup",completed=true,priority=3,category="Work",updatedAt=30)),
+  projects=listOf(ProjectEntity("p1","Research",archived=true,createdAt=5,updatedAt=15))
  )
  @Test fun jsonRoundTripPreservesNotesAndTasks(){
   val restored=BackupCodec.decode(BackupCodec.encode(snapshot,BackupFormat.JSON),BackupFormat.JSON)
@@ -23,6 +24,10 @@ class BackupCodecTest{
  @Test fun zipRoundTripPreservesStructuredPayload(){
   val restored=BackupCodec.decode(BackupCodec.encode(snapshot,BackupFormat.ZIP),BackupFormat.ZIP)
   assertEquals(snapshot,restored)
+ }
+ @Test fun legacyV1BackupWithoutProjectsStillRestores(){
+  val legacy="""{"format":"thoughtsdrafts","version":1,"notes":[],"tasks":[]}""".toByteArray()
+  assertEquals(BackupSnapshot(emptyList(),emptyList()),BackupCodec.decode(legacy,BackupFormat.JSON))
  }
  @Test fun rejectsUnknownVersion(){
   val invalid="""{"format":"thoughtsdrafts","version":99,"notes":[],"tasks":[]}""".toByteArray()

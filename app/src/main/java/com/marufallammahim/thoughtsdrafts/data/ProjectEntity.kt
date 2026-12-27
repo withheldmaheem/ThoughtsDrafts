@@ -31,6 +31,12 @@ interface ProjectDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertProject(project: ProjectEntity)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertProjects(projects: List<ProjectEntity>)
+
+    @Query("SELECT * FROM projects ORDER BY updatedAt DESC")
+    suspend fun exportProjects(): List<ProjectEntity>
+
     @Query("UPDATE projects SET name = :name, updatedAt = :updatedAt WHERE id = :id")
     suspend fun renameProject(id: String, name: String, updatedAt: Long)
 

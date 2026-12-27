@@ -16,6 +16,11 @@ class ProjectRepositoryTest {
         assertEquals("Research", project.name)
         assertEquals(project, dao.projects.single())
     }
+    @Test fun createRejectsBlankNames() = runBlocking {
+        val repository = ProjectRepository(FakeProjectDao())
+        assertTrue(runCatching { repository.create("   ") }.isFailure)
+    }
+
     @Test fun renameRejectsBlankAndPersistsTrimmedName() = runBlocking {
         val dao = FakeProjectDao().apply { upsertProject(ProjectEntity("p1", "Old")) }
         val repository = ProjectRepository(dao)
