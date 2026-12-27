@@ -139,3 +139,10 @@ Root cause: icon symbol unavailable through the declared Material icons artifact
 - Source review confirmed the imports in MainActivity.kt and ThoughtsDraftsApp.kt already use androidx.compose.runtime.saveable.rememberSaveable. The actual unresolved-reference cause was the missing explicit runtime-saveable artifact, not the import package.
 - Added the version-catalog alias for androidx.compose.runtime:runtime-saveable and declared implementation(libs.androidx.compose.runtime.saveable) in app/build.gradle.kts. The existing Compose BOM manages its version.
 - Fresh CI is required to verify dependency resolution and re-evaluate the previous compiler diagnostics. No local Gradle build or device test is claimed.
+
+
+## Main-only Debug APK artifact (2026-12-27)
+- Added a Debug APK upload step after the build/test step. Its condition is exactly `github.event_name == 'push' && github.ref == 'refs/heads/main'`; PRs, feature-branch pushes and workflow-dispatch runs do not upload APK artifacts.
+- Artifact name is `thoughtsdrafts-debug-apk-${{ github.run_id }}`, source is `app/build/outputs/apk/debug/*.apk`, missing APKs fail the step, retention is 30 days.
+- Dependency fix commit `cab0f013e46c44cbf51e1357f9d4532eee8ced54` passed Android CI run `52029159613` (build, lint, JVM tests, androidTest source compilation and Room schema artifact upload). Instrumentation tests were compiled, not run on a device/emulator.
+- Workflow change is on the feature branch and must pass its own CI before PR merge. Main-only APK is produced only by a successful push run on `main` after merge.

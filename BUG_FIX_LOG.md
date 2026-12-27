@@ -56,3 +56,6 @@ Format: ID | Date | Branch | File/Component | Error/Mismatch | Root Cause | Exac
 
 
 | OBS-026 | 2026-12-27 | feat/production-local-first-compose-app | gradle/libs.versions.toml / app/build.gradle.kts | rememberSaveable remained unresolved although both source imports were correct | runtime-saveable was missing from the explicit app dependency graph | Added the runtime-saveable catalog alias and app implementation dependency, managed by the existing Compose BOM | Committed in this correction; fresh CI run pending. |
+
+
+| OBS-027 | 2026-12-27 | feat/production-local-first-compose-app | .github/workflows/android-ci.yml | No downloadable Debug APK artifact was published for main builds | CI uploaded Room schemas only | Added upload-artifact@v4 for app/build/outputs/apk/debug/*.apk with exact `github.event_name == 'push' && github.ref == 'refs/heads/main'` guard, run-specific artifact name, fail-on-missing and 30-day retention | Dependency fix CI run 52029159613 is green; workflow change awaits its own CI, then main push artifact verification. |

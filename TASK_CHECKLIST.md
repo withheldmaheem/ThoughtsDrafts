@@ -227,3 +227,10 @@ Never remove items. Add new items and use [~] only with an explanation.
 ## rememberSaveable dependency fix
 - [x] Add the runtime-saveable artifact to the version catalog and app implementation dependencies.
 - [/] Verify the corrected dependency graph and Kotlin compilation in a fresh CI run; device QA remains separate.
+
+
+## Main-only Debug APK artifact
+- [x] Add upload-artifact@v4 step for `app/build/outputs/apk/debug/*.apk` with exact push + refs/heads/main guard, run-specific artifact name, error on missing file and 30-day retention.
+- [ ] Verify workflow-change CI on the feature branch; feature/PR runs must not upload APK.
+- [ ] Merge approved PR after green CI and verify the main push run publishes `thoughtsdrafts-debug-apk-...`.
+- [ ] Download artifact and confirm it contains the Debug APK.

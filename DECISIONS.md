@@ -155,3 +155,9 @@ Format: Date | Branch Name | Base | Purpose | Status | Key Files Touched
 - Keep both source imports as androidx.compose.runtime.saveable.rememberSaveable; they were already correct at branch head 80bbccb.
 - Declare androidx.compose.runtime:runtime-saveable explicitly through the Compose BOM version catalog alias androidx-compose-runtime-saveable and app dependency libs.androidx.compose.runtime.saveable. Do not add an independent version while the Compose BOM is applied.
 - Treat CI run 52027736762's unresolved symbol as a missing runtime-saveable module; fresh CI must determine whether any other diagnostics remain.
+
+
+## Main-only Debug APK distribution (2026-12-27)
+- Debug APK artifacts are published only from a push event whose ref is exactly `refs/heads/main`; pull requests, feature branches and manual workflow dispatch are intentionally excluded.
+- Upload is a required step on main (`if-no-files-found: error`) and retains the run-specific APK artifact for 30 days. The artifact is not a signed release and does not imply Play Store readiness.
+- Merge is gated on the feature-branch workflow change passing CI. Download readiness is confirmed only after the post-merge main run completes and the APK artifact is listed.
