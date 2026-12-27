@@ -127,3 +127,9 @@ Root cause: icon symbol unavailable through the declared Material icons artifact
 - The content viewport applies imePadding; the editor scrolls vertically with a bounded body-field height so Save note and VoiceMemoPanel remain reachable on compact screens. The To-Do input stays at the top of its reduced viewport.
 - Note and Vault-note deletion require an AlertDialog confirmation. Device behavior and visual fit still require emulator/physical-device QA.
 - Added the explicit Compose animation artifact for the 150 ms Crossfade. This batch awaits its single CI run; no local Gradle/device test is claimed.
+
+
+## rememberSaveable import correction (2026-12-27)
+- CI run 52027736762 failed at Kotlin compilation because rememberSaveable was imported from androidx.compose.runtime in MainActivity.kt and ThoughtsDraftsApp.kt. The API is in androidx.compose.runtime.saveable.
+- Corrected both imports to androidx.compose.runtime.saveable.rememberSaveable. The downstream when/getValue/type-inference diagnostics appeared after the unresolved symbol and will be re-evaluated by the fresh CI run; no independent fix is applied without evidence.
+- This correction commit updates all four root ledgers. Fresh CI is the verification gate; no local Gradle or device test is claimed.

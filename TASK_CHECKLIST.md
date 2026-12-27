@@ -216,3 +216,9 @@ Never remove items. Add new items and use [~] only with an explanation.
 - [/] Apply IME insets and editor scrolling so Save note and VoiceMemoPanel remain reachable; keep To-Do input visible on compact screens.
 - [/] Require confirmation before deleting ordinary notes or encrypted Vault notes.
 - [ ] Verify this pass with one CI run, then exercise SAF rotation, keyboard/scroll behavior, all three themes and both delete dialogs on a physical device.
+
+
+## rememberSaveable import correction (2026-12-27)
+- [x] Correct MainActivity.kt and ThoughtsDraftsApp.kt to import androidx.compose.runtime.saveable.rememberSaveable.
+- [ ] Re-run CI against the correction commit; confirm Kotlin compilation, JVM tests, androidTest source compilation, lint, unsigned release assembly and Room schema artifact.
+- [ ] Recheck the five UI smoothness changes on a physical device after CI.

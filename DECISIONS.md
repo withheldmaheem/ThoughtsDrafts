@@ -144,3 +144,8 @@ Format: Date | Branch Name | Base | Purpose | Status | Key Files Touched
 - Apply IME padding to the content viewport and vertical scrolling to the editor. Keep editor body height bounded so Save note and VoiceMemoPanel can scroll into view on compact devices; the To-Do input remains at the top.
 - Deletion of ordinary notes and Vault notes is destructive and requires explicit AlertDialog confirmation. Confirmation does not change repository/DAO deletion contracts.
 - Add androidx.compose.animation:animation explicitly for Crossfade. Device validation remains required for rotation/SAF, keyboard insets, theme-specific system bars and dialog UX.
+
+
+## rememberSaveable import correction (2026-12-27)
+- rememberSaveable is provided by androidx.compose.runtime.saveable, not androidx.compose.runtime. Both app entry/UI source imports must use the saveable package.
+- Treat the remaining diagnostics from run 52027736762 as potentially cascading from the unresolved import; only address any diagnostics that persist in the fresh compiler output.
