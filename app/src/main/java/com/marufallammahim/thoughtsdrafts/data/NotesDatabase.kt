@@ -30,7 +30,7 @@ interface NotesDao {
     @Query("""
         SELECT notes.* FROM notes
         INNER JOIN notes_fts ON notes.rowid = notes_fts.docid
-        WHERE (:includeArchived = 1 OR notes.archived = 0) AND (notes_fts MATCH :matchQuery OR notes.tags LIKE '%' || :tagQuery || '%')
+        WHERE (:includeArchived = 1 OR notes.archived = 0) AND (notes_fts MATCH :matchQuery OR (:tagQuery != '' AND notes.tags LIKE '%' || :tagQuery || '%'))
         ORDER BY notes.updatedAt DESC
     """)
     fun searchNotes(matchQuery: String, tagQuery: String, includeArchived: Boolean): Flow<List<NoteEntity>>
