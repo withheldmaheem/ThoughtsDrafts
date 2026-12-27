@@ -55,7 +55,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -404,7 +403,7 @@ private fun SettingsContent(
                 Text("Theme", fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("LIGHT" to "Light", "PAPER" to "Paper", "AMOLED" to "AMOLED").forEach { (value, label) ->
-                        FilterChip(selected = preferences.theme == value, onClick = { onChange(preferences.copy(theme = value)) }, label = { Text(label) })
+                        PaperShellChip(label, preferences.theme == value) { onChange(preferences.copy(theme = value)) }
                     }
                 }
                 PreferenceToggle("Card tilt", preferences.cardTilt) { onChange(preferences.copy(cardTilt = it)) }
@@ -419,9 +418,7 @@ private fun SettingsContent(
                 Text("Vault auto-lock")
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(0 to "Immediate", 1 to "1 min", 5 to "5 min").forEach { (minutes, label) ->
-                        FilterChip(selected = preferences.autoLockMinutes == minutes,
-                            onClick = { onChange(preferences.copy(autoLockMinutes = minutes)) },
-                            label = { Text(label) })
+                        PaperShellChip(label, preferences.autoLockMinutes == minutes) { onChange(preferences.copy(autoLockMinutes = minutes)) }
                     }
                 }
                 if (vaultUnlocked) {
@@ -489,9 +486,7 @@ private fun SettingsContent(
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Use at least 8 characters. This passphrase cannot be recovered.")
-                        OutlinedTextField(value = backupPassphrase, onValueChange = { backupPassphrase = it },
-                            singleLine = true, label = { Text("Backup passphrase") },
-                            visualTransformation = PasswordVisualTransformation())
+                        BasicTextField(value = backupPassphrase, onValueChange = { backupPassphrase = it }, modifier = Modifier.fillMaxWidth().background(colors.surface, RoundedCornerShape(8.dp)).padding(10.dp), singleLine = true, textStyle = ThoughtsDraftsType.Body.copy(color = colors.ink), visualTransformation = PasswordVisualTransformation(), decorationBox = { inner -> Box { if (backupPassphrase.isEmpty()) Text("Backup passphrase", color = colors.mutedInk); inner() } })
                     }
                 },
                 confirmButton = {
@@ -527,15 +522,7 @@ private fun VaultNotesPanel(
     var pendingVaultDelete by remember { mutableStateOf<VaultNoteContent?>(null) }
 
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        OutlinedTextField(
-            value = draft,
-            onValueChange = { draft = it; message = null },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Private note") },
-            placeholder = { Text("Write something only you can unlock...") },
-            minLines = 3,
-            maxLines = 5
-        )
+        BasicTextField(value = draft, onValueChange = { draft = it; message = null }, modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp).background(colors.surface, RoundedCornerShape(8.dp)).padding(10.dp), textStyle = ThoughtsDraftsType.Body.copy(color = colors.ink), decorationBox = { inner -> Column { if (draft.isEmpty()) Text("Write something only you can unlock...", color = colors.mutedInk); inner() } })
         Button(
             onClick = {
                 val content = draft.trim()
@@ -649,6 +636,17 @@ private fun PreferenceToggle(label: String, checked: Boolean, onChecked: (Boolea
     Row(Modifier.fillMaxWidth().height(38.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f), color = colors.ink)
         PillToggle(checked, onChecked)
+    }
+}
+
+
+@Composable
+private fun PaperShellChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val colors = LocalThoughtsDraftsColors.current
+    Box(Modifier.height(32.dp).background(if (selected) Color(0xFFEFE6D4) else Color(0xFFF3F2ED), RoundedCornerShape(50))
+        .border(1.dp, if (selected) Color(0xFFCFC5B2) else colors.border, RoundedCornerShape(50))
+        .clickable(onClick = onClick).padding(horizontal = 13.dp), contentAlignment = Alignment.Center) {
+        Text(label, color = colors.ink, style = ThoughtsDraftsType.Chip)
     }
 }
 
