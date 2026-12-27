@@ -294,3 +294,7 @@ Sections 2–13 (items 8–108) were audited against the source. The Phase 0 bac
 - [x] Verify full CI run 52050887477 on commit 080a4200165132d171eb3e39d44e4bb6d81946db: assembleDebug, testDebugUnitTest, compileDebugAndroidTestKotlin, lintDebug and assembleRelease all passed; Room schema artifact uploaded.
 - [x] Confirm feature-branch workflow skipped the main-only Debug APK upload step.
 - [ ] Device/emulator acceptance remains separate: migration/FTS execution, microphone permission/interruption and real playback, biometric/auto-lock/FLAG_SECURE, SAF provider flows, process-death behavior, touch/contrast/font-scale and Light/Paper/AMOLED screenshot regression.
+
+## Paper Cutout Zine UI pass (2026-12-27)
+- [x] Implement the Paper/Light/AMOLED design-token foundation, reusable torn-paper/tape/folder vector surfaces, custom shell controls, pastel Home and To-Do surfaces, editor paper card and waveform, Project folder tiles, and pastel Settings panels; source compiled and quality gates passed in CI run 52084622073.
+- [ ] Complete physical-device visual regression for all five screens, exact spacing/color comparison, system animator scales (0/1/10), accessibility/font scaling, and AMOLED privacy checks.
