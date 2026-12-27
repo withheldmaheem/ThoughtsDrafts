@@ -87,9 +87,7 @@ fun Modifier.softRecessed(enabled: Boolean = true, cornerRadius: Dp = 12.dp): Mo
         val inset = 1.dp.toPx()
         onDrawWithContent {
             drawContent()
-            if (colors.isAmoled) {
-                drawRoundRect(colors.border, cornerRadius = radius, style = Stroke(1.dp.toPx()))
-            } else {
+            if (!colors.isAmoled) {
                 drawRoundRect(colors.shadowDark.copy(alpha = .24f), topLeft = Offset(inset, inset),
                     size = Size((size.width - inset * 2f).coerceAtLeast(0f), (size.height - inset * 2f).coerceAtLeast(0f)),
                     cornerRadius = CornerRadius((radius.x - inset).coerceAtLeast(0f)), style = Stroke(1.dp.toPx()))

@@ -3,6 +3,7 @@ package com.marufallammahim.thoughtsdrafts
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
@@ -43,6 +44,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         userPreferences = UserPreferences(applicationContext)
         ProcessLifecycleOwner.get().lifecycle.addObserver(vaultAutoLock)
         setContent {
@@ -52,7 +54,9 @@ class MainActivity : FragmentActivity() {
             LaunchedEffect(preferences.autoLockMinutes) { vaultAutoLock.updateAutoLockMinutes(preferences.autoLockMinutes) }
             var backupMessage by remember { mutableStateOf<String?>(null) }
             var importFormat by rememberSaveable { mutableStateOf(BackupFormat.JSON) }
-            var importPassphrase by remember { mutableStateOf<String?>(null) }
+            var exportFormat by rememberSaveable { mutableStateOf(BackupFormat.JSON) }
+            var importPassphrase by remember { mutableStateOf<CharArray?>(null) }
+            var exportPassphrase by remember { mutableStateOf<CharArray?>(null) }
             var pendingRestoreSnapshot by remember { mutableStateOf<BackupSnapshot?>(null) }
             var restorePreview by remember { mutableStateOf<BackupRestorePreview?>(null) }
             val createMarkdown = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -88,43 +92,52 @@ class MainActivity : FragmentActivity() {
                         .onFailure { backupMessage = it.message ?: "Backup export failed." }
                 }
             }
-            val createEncryptedJson = androidx.activity.compose.rememberLauncherForActivityResult(
+            val createEncryptedBackup = androidx.activity.compose.rememberLauncherForActivityResult(
                 ActivityResultContracts.CreateDocument("application/octet-stream")
             ) { uri ->
-                val passphrase = importPassphrase
-                importPassphrase = null
-                if (uri != null && passphrase != null) lifecycleScope.launch {
-                    runCatching {
+                val passphrase = exportPassphrase
+                val format = exportFormat
+                exportPassphrase = null
+                if (uri == null) {
+                    passphrase?.fill('\u0000')
+                } else if (passphrase != null) lifecycleScope.launch {
+                    try {
                         val snapshot = notesViewModel.exportSnapshot()
                         withContext(Dispatchers.IO) {
                             BackupService(SafDocumentStorage(contentResolver)).exportEncrypted(
-                                uri.toString(), snapshot, BackupFormat.JSON, passphrase.toCharArray()
+                                uri.toString(), snapshot, format, passphrase
                             )
                         }
-                    }.onSuccess { backupMessage = "Encrypted backup saved. Keep the passphrase safe; it cannot be recovered." }
-                        .onFailure { backupMessage = it.message ?: "Encrypted backup export failed." }
+                        backupMessage = "Encrypted backup saved. Keep the passphrase safe; it cannot be recovered."
+                    } catch (error: Exception) {
+                        backupMessage = error.message ?: "Encrypted backup export failed."
+                    } finally {
+                        passphrase.fill('\u0000')
+                    }
                 }
             }
             val openBackup = androidx.activity.compose.rememberLauncherForActivityResult(
                 ActivityResultContracts.OpenDocument()
             ) { uri ->
                 if (uri == null) {
+                    importPassphrase?.fill('\u0000')
                     importPassphrase = null
                 } else lifecycleScope.launch {
+                    val passphrase = importPassphrase
+                    importPassphrase = null
                     try {
-                        val passphrase = importPassphrase
-                        importPassphrase = null
                         val service = BackupService(SafDocumentStorage(contentResolver))
                         val snapshot = withContext(Dispatchers.IO) {
                             if (passphrase == null) service.import(uri.toString(), importFormat)
-                            else service.importEncrypted(uri.toString(), importFormat, passphrase.toCharArray())
+                            else service.importEncrypted(uri.toString(), importFormat, passphrase)
                         }
                         pendingRestoreSnapshot = snapshot
                         restorePreview = notesViewModel.previewRestore(snapshot)
                         backupMessage = "Review the restore summary before applying changes."
                     } catch (error: Exception) {
-                        importPassphrase = null
                         backupMessage = error.message ?: "Backup restore failed."
+                    } finally {
+                        passphrase?.fill('\u0000')
                     }
                 }
             }
@@ -144,19 +157,25 @@ class MainActivity : FragmentActivity() {
                 ThoughtsDraftsApp(
                     viewModel = notesViewModel,
                     preferences = preferences,
-                    onPreferencesChange = { next -> lifecycleScope.launch { userPreferences.update { next } } },
+                    onPreferencesChange = { transform -> lifecycleScope.launch { userPreferences.update(transform) } },
                     vaultUnlocked = vaultUnlocked,
                     vaultMessage = vaultMessage,
                     onVaultUnlock = {
-                        BiometricVaultAuthenticator(this).authenticate { success, message ->
-                            if (success) vaultSession.unlock() else vaultSession.report(message)
+                        if (!preferences.biometricLock) {
+                            vaultSession.unlock()
+                        } else {
+                            BiometricVaultAuthenticator(this).authenticate { success, message ->
+                                if (success) vaultSession.unlock() else vaultSession.report(message)
+                            }
                         }
                     },
                     backupMessage = backupMessage,
                     onBackupExport = { format, passphrase ->
                         if (passphrase != null) {
-                            importPassphrase = passphrase
-                            createEncryptedJson.launch("ThoughtsDrafts-encrypted-backup.tdbk")
+                            exportFormat = format
+                            exportPassphrase?.fill('\u0000')
+                            exportPassphrase = passphrase.toCharArray()
+                            createEncryptedBackup.launch("ThoughtsDrafts-encrypted-backup.tdbk")
                         } else when (format) {
                             BackupFormat.MARKDOWN -> createMarkdown.launch("ThoughtsDrafts-backup.md")
                             BackupFormat.JSON -> createJson.launch("ThoughtsDrafts-backup.json")
@@ -165,7 +184,8 @@ class MainActivity : FragmentActivity() {
                     },
                     onBackupImport = { format, passphrase ->
                         importFormat = format
-                        importPassphrase = passphrase
+                        importPassphrase?.fill('\u0000')
+                        importPassphrase = passphrase?.toCharArray()
                         val mime = if (passphrase != null) arrayOf("application/octet-stream", "application/x-binary")
                         else when (format) {
                             BackupFormat.MARKDOWN -> arrayOf("text/markdown", "text/plain")

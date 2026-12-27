@@ -72,49 +72,51 @@ fun VoiceMemoPanel(onSaved: (String) -> Unit = {}) {
     Row(
         Modifier.fillMaxWidth().height(52.dp)
             .background(if (colors.isAmoled) colors.paper else androidx.compose.ui.graphics.Color(0xFFF2EBDA), RoundedCornerShape(4.dp))
-            .padding(horizontal = 7.dp),
+            .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp)
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
     ) {
-        IconButton(onClick = {
-            when {
-                state.file != null && state.playing -> controller.stopPlayback()
-                state.file != null -> controller.play()
+        IconButton(
+            onClick = {
+                if (state.recording) { if (state.paused) controller.resume() else controller.pause() }
+                else if (state.file != null && state.playing) controller.stopPlayback()
+                else if (state.file != null) controller.play()
+            },
+            enabled = state.recording || state.file != null,
+            modifier = Modifier.size(44.dp)
+        ) {
+            val icon = when {
+                state.recording && !state.paused -> Icons.Rounded.Pause
+                state.recording && state.paused -> Icons.Rounded.PlayArrow
+                state.playing -> Icons.Rounded.Stop
+                else -> Icons.Rounded.PlayArrow
             }
-        }, enabled = state.file != null && !state.recording, modifier = Modifier.size(48.dp)) {
-            val playbackIcon = if (state.file != null && state.playing) Icons.Rounded.Stop else if (state.file != null) Icons.Rounded.PlayArrow else Icons.Outlined.Mic
-            Icon(playbackIcon, contentDescription = if (state.file != null && state.playing) "Stop playback" else if (state.file != null) "Play voice memo" else "No recording to play", tint = colors.ink, modifier = Modifier.size(23.dp))
+            val tint = if (!state.recording && state.file == null) colors.mutedInk.copy(alpha = .45f) else colors.ink
+            Icon(icon, contentDescription = when {
+                state.recording && state.paused -> "Resume recording"
+                state.recording -> "Pause recording"
+                state.playing -> "Stop playback"
+                state.file != null -> "Play voice memo"
+                else -> "No recording to play"
+            }, tint = tint, modifier = Modifier.size(22.dp))
         }
         Row(Modifier.weight(1f).height(30.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-            val samples = state.amplitudeSamples.takeLast(32)
-            repeat(32) { index ->
-                val sample = samples.getOrNull(index)?.toFloat()?.div(32767f)?.coerceIn(0f, 1f) ?: .12f
-                val barHeight by animateDpAsState((4f + sample * 24f).dp, animationSpec = tween(90), label = "wave-bar")
-                Box(Modifier.weight(1f).height(barHeight).background(
-                    if (index % 3 == 0) colors.teal.copy(alpha = .82f) else colors.mutedInk.copy(alpha = .72f),
-                    RoundedCornerShape(50)))
+            val samples = state.amplitudeSamples.takeLast(20)
+            repeat(20) { index ->
+                val sample = samples.getOrNull(index)?.toFloat()?.div(32767f)?.coerceIn(0f, 1f) ?: .10f
+                val barHeight by animateDpAsState((4f + sample * 22f).dp, animationSpec = tween(90), label = "wave-bar")
+                Box(Modifier.weight(1f).height(barHeight).background(if (index % 3 == 0) colors.teal.copy(alpha = .82f) else colors.mutedInk.copy(alpha = .72f), RoundedCornerShape(50)))
             }
         }
+        Text("%d:%02d".format(state.elapsedMillis / 60000, (state.elapsedMillis / 1000) % 60), color = colors.ink, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
         IconButton(onClick = {
             if (state.recording) controller.stop()
             else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                 deliveredPath = null
-                controller.start(File(context.filesDir, "voice-memos/${UUID.randomUUID()}.m4a"))
-            } else {
-                permissionDenied = false
-                permission.launch(Manifest.permission.RECORD_AUDIO)
-            }
-        }, modifier = Modifier.size(48.dp)) {
-            Icon(if (state.recording) Icons.Rounded.Stop else Icons.Outlined.Mic,
-                contentDescription = if (state.recording) "Stop recording" else "Start a new voice recording",
-                tint = colors.ink, modifier = Modifier.size(20.dp).alpha(if (state.recording && !state.paused) pulseAlpha else 1f))
-        }
-        Text("%d:%02d".format(state.elapsedMillis / 60000, (state.elapsedMillis / 1000) % 60),
-            color = colors.ink, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-        if (state.recording) {
-            IconButton(onClick = if (state.paused) controller::resume else controller::pause, modifier = Modifier.size(48.dp)) {
-                Icon(if (state.paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, contentDescription = if (state.paused) "Resume recording" else "Pause recording", tint = colors.ink)
-            }
+                controller.start(File(context.filesDir, "voice-memos/" + UUID.randomUUID() + ".m4a"))
+            } else { permissionDenied = false; permission.launch(Manifest.permission.RECORD_AUDIO) }
+        }, modifier = Modifier.size(44.dp)) {
+            Icon(if (state.recording) Icons.Rounded.Stop else Icons.Outlined.Mic, contentDescription = if (state.recording) "Stop recording" else "Start a new voice recording", tint = colors.ink, modifier = Modifier.size(20.dp).alpha(if (state.recording && !state.paused) pulseAlpha else 1f))
         }
     }
     if (permissionDenied) Text("Microphone permission was denied. Allow microphone access in app settings to record a memo.", color = androidx.compose.material3.MaterialTheme.colorScheme.error)

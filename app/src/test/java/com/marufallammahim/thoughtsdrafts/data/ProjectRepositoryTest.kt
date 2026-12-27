@@ -65,6 +65,8 @@ class ProjectRepositoryTest {
         override fun observeActiveNoteCount(id: String): Flow<Int> = flowOf(attached.count { (noteId, projectId) -> projectId == id && noteId !in archivedNotes })
         override suspend fun getProject(id: String) = projects.firstOrNull { it.id == id }
         override suspend fun upsertProject(project: ProjectEntity) { projects.removeAll { it.id == project.id }; projects += project }
+        override suspend fun upsertProjects(projects: List<ProjectEntity>) { projects.forEach { upsertProject(it) } }
+        override suspend fun exportProjects(): List<ProjectEntity> = projects.toList()
         override suspend fun renameProject(id: String, name: String, updatedAt: Long) {
             val i = projects.indexOfFirst { it.id == id }; if (i >= 0) projects[i] = projects[i].copy(name = name, updatedAt = updatedAt)
         }

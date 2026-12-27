@@ -6,6 +6,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import com.marufallammahim.thoughtsdrafts.ui.components.FolderTabShape
@@ -96,12 +98,12 @@ fun BatchBTodoContent(tasks: List<TaskEntity>, status: ContentStatus, onToggle: 
                 title = ""; category = "Personal"; priority = 1; dueAt = null; editing = null
             }) { Text(if (editing == null) "Add" else "Save") }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
             (0..3).forEach { p -> PaperChoiceChip("P$p", priority == p) { priority = p } }
             OutlinedButton(onClick = { dateDialog = true }) { Text(dueAt?.let { dateFormatter.format(Date(it)) } ?: "Due date") }
             if (dueAt != null) TextButton(onClick = { dueAt = null }) { Text("Clear") }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             listOf("Personal", "Work", "Study", "Health", "Other").forEach { c -> PaperChoiceChip(c, category == c) { category = c } }
         }
         BatchBStatus(status)
@@ -120,7 +122,7 @@ fun BatchBTodoContent(tasks: List<TaskEntity>, status: ContentStatus, onToggle: 
                     Text(task.title, Modifier.weight(1f), color = colors.ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         textDecoration = if (task.completed) TextDecoration.LineThrough else TextDecoration.None)
                     val badge = if (task.completed) "Done" else if (overdue) "Overdue" else task.dueAt?.let { dueDateFormat.format(Date(it)) } ?: "P${task.priority}"
-                    Box(Modifier.background(Color.White.copy(alpha = .32f), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 4.dp)) {
+                    Box(Modifier.background(if (colors.isAmoled) colors.surface.copy(alpha = .75f) else Color.White.copy(alpha = .32f), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 4.dp)) {
                         Text(badge, color = colors.ink, style = MaterialTheme.typography.labelSmall, maxLines = 1)
                     }
                     Box {
@@ -168,14 +170,11 @@ private fun PaperChoiceChip(label: String, selected: Boolean, onClick: () -> Uni
 private fun PaperCheckbox(checked: Boolean, onChecked: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val colors = LocalThoughtsDraftsColors.current
     val progress by androidx.compose.animation.core.animateFloatAsState(if (checked) 1f else 0f, animationSpec = androidx.compose.animation.core.tween(180), label = "paper-checkbox")
-    Canvas(modifier.size(48.dp).paperPress(onClick = { onChecked(!checked) })) {
-        val boxSize = 20.dp.toPx()
-        val left = (size.width - boxSize) / 2f
-        val top = (size.height - boxSize) / 2f
-        drawRoundRect(colors.ink.copy(alpha = .72f), topLeft = androidx.compose.ui.geometry.Offset(left, top),
-            size = androidx.compose.ui.geometry.Size(boxSize, boxSize), cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()),
-            style = Stroke(width = 1.6.dp.toPx()))
-        if (progress > 0f) {
+    val touchModifier = modifier.size(48.dp).paperPress(onClick = { onChecked(!checked) })
+        .drawWithCache {
+            val boxSize = 20.dp.toPx()
+            val left = (size.width - boxSize) / 2f
+            val top = (size.height - boxSize) / 2f
             val fullPath = androidx.compose.ui.graphics.Path().apply {
                 moveTo(left + boxSize * .22f, top + boxSize * .52f)
                 lineTo(left + boxSize * .43f, top + boxSize * .72f)
@@ -183,10 +182,19 @@ private fun PaperCheckbox(checked: Boolean, onChecked: (Boolean) -> Unit, modifi
             }
             val measure = androidx.compose.ui.graphics.PathMeasure().apply { setPath(fullPath, false) }
             val animatedPath = androidx.compose.ui.graphics.Path()
-            measure.getSegment(0f, measure.length * progress, animatedPath, true)
-            drawPath(animatedPath, colors.ink, style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round))
+            onDrawWithContent {
+                drawContent()
+                drawRoundRect(colors.ink.copy(alpha = .72f), topLeft = androidx.compose.ui.geometry.Offset(left, top),
+                    size = androidx.compose.ui.geometry.Size(boxSize, boxSize), cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()),
+                    style = Stroke(width = 1.6.dp.toPx()))
+                if (progress > 0f) {
+                    animatedPath.reset()
+                    measure.getSegment(0f, measure.length * progress, animatedPath, true)
+                    drawPath(animatedPath, colors.ink, style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round))
+                }
+            }
         }
-    }
+    Canvas(touchModifier) { }
 }
 
 private fun todayStart(): Long = Calendar.getInstance().apply {
@@ -229,12 +237,12 @@ fun BatchBProjectContent(
                             3 -> PaperPalette.WarmIvory
                             else -> PaperPalette.OliveMustard
                         }
-                        Box(Modifier.weight(1f).height(112.dp).softExtruded(cornerRadius = 8.dp)
+                        Box(Modifier.weight(1f).height(112.dp).clip(FolderTabShape).softExtruded(cornerRadius = 8.dp)
                             .background(folderColor, FolderTabShape)
                             .then(if (colors.isAmoled) Modifier else Modifier.maskingTape(widthFraction = .22f, angleDegrees = 12f))
                             .paperPress(onClick = { onSelectProject(p.id) }).padding(start = 9.dp, top = 19.dp, end = 7.dp, bottom = 7.dp)) {
                             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
-                                Text(p.name, color = colors.ink, fontWeight = FontWeight.Bold, maxLines = 1)
+                                Text(p.name, Modifier.padding(end = 28.dp), color = colors.ink, fontWeight = FontWeight.Bold, maxLines = 1)
                                 Text("• $activeCount notes", color = colors.ink, style = MaterialTheme.typography.labelSmall)
                                 Box(Modifier.fillMaxWidth().height(5.dp).background(Color.Black.copy(alpha = .12f), RoundedCornerShape(50))) {
                                     Box(Modifier.fillMaxWidth(animatedProgress).height(5.dp).background(colors.ink.copy(alpha = .55f), RoundedCornerShape(50)))
@@ -307,24 +315,38 @@ fun BatchBProjectContent(
 }
 
 @Composable
-fun BatchBEditorContent(note: NoteEntity?, category: String, projects: List<ProjectEntity>, attachments: List<VoiceMemoEntity>, onSave: (NoteEntity) -> Unit, onAutosave: suspend (NoteEntity) -> Unit, onDelete: (NoteEntity) -> Unit, onDirty: (Boolean) -> Unit, onAttach: suspend (String, String) -> Unit, onDeleteAttachment: (String) -> Unit, onDiscard: () -> Unit) {
+fun BatchBEditorContent(note: NoteEntity?, category: String, sessionKey: String, projects: List<ProjectEntity>, attachments: List<VoiceMemoEntity>, onSave: (NoteEntity) -> Unit, onAutosave: suspend (NoteEntity) -> Unit, onDelete: (NoteEntity) -> Unit, onDirty: (Boolean) -> Unit, onAttach: suspend (String, String) -> Unit, onDeleteAttachment: (String) -> Unit, onDiscard: () -> Unit) {
     val colors = LocalThoughtsDraftsColors.current
     val scope = rememberCoroutineScope()
-    var title by rememberSaveable(note?.id) { mutableStateOf(note?.title.orEmpty()) }
-    var tags by rememberSaveable(note?.id) { mutableStateOf(note?.tags.orEmpty()) }
-    var bodyValue by remember(note?.id) { mutableStateOf(TextFieldValue(note?.body.orEmpty(), TextRange(note?.body.orEmpty().length))) }
+    var title by rememberSaveable(sessionKey) { mutableStateOf(note?.title.orEmpty()) }
+    var tags by rememberSaveable(sessionKey) { mutableStateOf(note?.tags.orEmpty()) }
+    var bodyValue by rememberSaveable(sessionKey, stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(note?.body.orEmpty(), TextRange(note?.body.orEmpty().length))) }
     val body = bodyValue.text
-    var draftId by rememberSaveable(note?.id) { mutableStateOf(note?.id ?: UUID.randomUUID().toString()) }
-    var pinned by rememberSaveable(note?.id) { mutableStateOf(note?.pinned ?: false) }
-    var archived by rememberSaveable(note?.id) { mutableStateOf(note?.archived ?: false) }
-    var projectId by remember(note?.id) { mutableStateOf(note?.projectId) }
+    var draftId by rememberSaveable(sessionKey) { mutableStateOf(note?.id ?: sessionKey) }
+    var pinned by rememberSaveable(sessionKey) { mutableStateOf(note?.pinned ?: false) }
+    var archived by rememberSaveable(sessionKey) { mutableStateOf(note?.archived ?: false) }
+    var projectId by rememberSaveable(sessionKey) { mutableStateOf(note?.projectId) }
     var projectMenuExpanded by remember { mutableStateOf(false) }
-    var savedLabel by rememberSaveable(note?.id) { mutableStateOf("Saved") }
+    var savedLabel by rememberSaveable(sessionKey) { mutableStateOf("Saved") }
     var confirmDelete by remember { mutableStateOf(false) }
     var confirmDiscard by remember { mutableStateOf(false) }
-    var historyEntries by remember(note?.id) { mutableStateOf(listOf(body)) }
-    var historyIndex by remember(note?.id) { mutableIntStateOf(0) }
+    var historyEntries by rememberSaveable(sessionKey) { mutableStateOf(listOf(body)) }
+    var historyIndex by rememberSaveable(sessionKey) { mutableIntStateOf(0) }
     val history = EditorTextHistory(historyEntries, historyIndex)
+    LaunchedEffect(note?.id) {
+        if (note != null && draftId == sessionKey && title.isEmpty() && tags.isEmpty() &&
+            body.isEmpty() && historyEntries == listOf("")) {
+            draftId = note.id
+            title = note.title
+            tags = note.tags
+            bodyValue = TextFieldValue(note.body, TextRange(note.body.length))
+            pinned = note.pinned
+            archived = note.archived
+            projectId = note.projectId
+            historyEntries = listOf(note.body)
+            historyIndex = 0
+        }
+    }
     val dirty = title != note?.title.orEmpty() || tags != note?.tags.orEmpty() || body != note?.body.orEmpty() || pinned != (note?.pinned ?: false) || archived != (note?.archived ?: false) || projectId != note?.projectId
     fun updateBody(value: TextFieldValue) {
         bodyValue = value
@@ -345,28 +367,29 @@ fun BatchBEditorContent(note: NoteEntity?, category: String, projects: List<Proj
         savedLabel = "Saved ✓"
     }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 8.dp)
+        Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp)
             .softExtruded(cornerRadius = 3.dp)
             .background(if (colors.isAmoled) colors.paper else PaperPalette.WarmIvory, RoundedCornerShape(3.dp))
             .then(if (colors.isAmoled) Modifier else Modifier.dotGridBackground(Color(0x40A9A497), 12.dp, .65.dp))
             .then(if (colors.isAmoled) Modifier else Modifier
                 .maskingTape(widthFraction = .18f, angleDegrees = -28f, anchor = TapeAnchor.TopStart)
                 .maskingTape(widthFraction = .23f, angleDegrees = -1f, anchor = TapeAnchor.TopCenter)
-                .maskingTape(widthFraction = .18f, angleDegrees = -26f, anchor = TapeAnchor.BottomEnd))
-            .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                .maskingTape(widthFraction = .18f, angleDegrees = -26f, anchor = TapeAnchor.BottomEnd))) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(category, color = colors.coral, fontWeight = FontWeight.Bold)
                 Text(if (dirty) "Unsaved" else savedLabel.removeSuffix(" ✓"), color = if (dirty) colors.coral else colors.mutedInk)
             }
-            if (note != null) Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Pinned", Modifier.weight(1f), color = colors.ink); PaperPillToggle(pinned) { pinned = it }
                 Text("Archived", Modifier.weight(1f), color = colors.ink); PaperPillToggle(archived) { archived = it }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 PaperInput(title, { title = it }, Modifier.weight(1f), "Title", 22.sp)
                 tags.split(',').map { it.trim() }.filter { it.isNotEmpty() }.take(3).forEachIndexed { index, tag ->
-                    Box(Modifier.background(listOf(colors.mustard, colors.coral, colors.teal)[index % 3], RoundedCornerShape(50))
+                    Box(Modifier.background(if (colors.isAmoled) colors.surface else listOf(colors.mustard, colors.coral, colors.teal)[index % 3], RoundedCornerShape(50))
+                        .border(1.dp, if (colors.isAmoled) colors.border else Color.Transparent, RoundedCornerShape(50))
                         .padding(horizontal = 7.dp, vertical = 4.dp)) {
                         Text("#$tag", color = colors.ink, style = MaterialTheme.typography.labelSmall, maxLines = 1)
                     }
@@ -388,10 +411,6 @@ fun BatchBEditorContent(note: NoteEntity?, category: String, projects: List<Proj
             VoiceMemoPanel(onSaved = { path ->
                 scope.launch {
                     val ownerId = note?.id ?: draftId
-                    if (note == null && title.isBlank() && body.isBlank()) {
-                        java.io.File(path).delete()
-                        return@launch
-                    }
                     if (note == null) {
                         val now = System.currentTimeMillis()
                         onAutosave(NoteEntity(ownerId, title.trim().ifBlank { "Untitled" }, body, category, projectId, pinned, archived, now, now, tags.trim()))

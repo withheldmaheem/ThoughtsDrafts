@@ -15,9 +15,8 @@ class NotesRepository(
     fun observeTasks(): Flow<List<TaskEntity>> = dao.observeTasks().flowOn(dispatchers.io)
 
     fun searchNotes(query: String, includeArchived: Boolean = false): Flow<List<NoteEntity>> {
-        val matchQuery = FtsQuerySanitizer.toMatchQuery(query)
-        return if (matchQuery == null) searchNotesLike(query, includeArchived)
-        else dao.searchNotes(matchQuery, query.trim().removePrefix("#"), includeArchived).flowOn(dispatchers.io)
+        val matchQuery = FtsQuerySanitizer.toMatchQuery(query) ?: return flowOf(emptyList())
+        return dao.searchNotes(matchQuery, query.trim().removePrefix("#"), includeArchived).flowOn(dispatchers.io)
     }
 
     fun searchNotesLike(query: String, includeArchived: Boolean = false): Flow<List<NoteEntity>> =

@@ -3,6 +3,8 @@ package com.marufallammahim.thoughtsdrafts.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -129,7 +131,7 @@ private enum class Destination(val label: String) {
 fun ThoughtsDraftsApp(
     viewModel: NotesViewModel,
     preferences: AppPreferences,
-    onPreferencesChange: (AppPreferences) -> Unit,
+    onPreferencesChange: (AppPreferences) -> AppPreferences,
     vaultUnlocked: Boolean,
     vaultMessage: String?,
     onVaultUnlock: () -> Unit,
@@ -155,6 +157,8 @@ fun ThoughtsDraftsApp(
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf("All") }
     var editingNoteId by rememberSaveable { mutableStateOf<String?>(null) }
+    var editorSessionKey by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
+    var editorCategory by rememberSaveable { mutableStateOf("Note") }
     var selectedProjectId by rememberSaveable { mutableStateOf<String?>(null) }
     val editingNoteFlow = remember(editingNoteId) { editingNoteId?.let(viewModel::observeNoteById) }
     val editingNote = editingNoteFlow?.collectAsStateWithLifecycle(initialValue = null)?.value
@@ -176,11 +180,12 @@ fun ThoughtsDraftsApp(
     } }
     val filteredNotes = remember(notes, archivedNotes, filter) { if (filter == "Archived") archivedNotes else notes.filter { filter == "All" || (filter == "Pinned" && it.pinned) || it.category == filter } }
     val projectNotes = remember(notes, selectedProjectId) { notes.filter { it.projectId == selectedProjectId } }
-    val filteredTasks = remember(tasks, filter) {
-        val today = java.text.DateFormat.getDateInstance().format(java.util.Date())
+    val taskDateFormatter = remember { java.text.DateFormat.getDateInstance() }
+    val filteredTasks = remember(tasks, filter, taskDateFormatter) {
+        val today = taskDateFormatter.format(java.util.Date())
         tasks.filter { task ->
             filter == "All" ||
-                (filter == "Today" && task.dueAt?.let { java.text.DateFormat.getDateInstance().format(java.util.Date(it)) == today } == true) ||
+                (filter == "Today" && task.dueAt?.let { taskDateFormatter.format(java.util.Date(it)) == today } == true) ||
                 (filter == "Urgent" && !task.completed && task.priority <= 0) ||
                 (filter == "Work" && task.category.equals("Work", true)) ||
                 (filter == "Done" && task.completed)
@@ -246,7 +251,7 @@ fun ThoughtsDraftsApp(
                             cardTilt = preferences.cardTilt,
                             denseGrid = preferences.denseGrid,
                             archived = filter == "Archived",
-                            onOpen = { editingNoteId = it.id; filter = it.category; destination = Destination.CREATE },
+                            onOpen = { editingNoteId = it.id; editorCategory = it.category; editorSessionKey = UUID.randomUUID().toString(); destination = Destination.CREATE },
                             onUnarchive = { viewModel.unarchiveNote(it.id) }
                             )
                         }
@@ -259,7 +264,8 @@ fun ThoughtsDraftsApp(
                         )
                         Destination.CREATE -> BatchBEditorContent(
                             note = editingNote,
-                            category = filter.takeIf { it != "All" && it != "Archived" } ?: editingNote?.category ?: "Note",
+                            category = editorCategory,
+                            sessionKey = editorSessionKey,
                             projects = projects,
                             attachments = voiceMemos,
                             onSave = { viewModel.saveNote(it); editingNoteId = it.id; editorDirty = false; destination = Destination.HOME; filter = "All" },
@@ -285,7 +291,7 @@ fun ThoughtsDraftsApp(
                             onDelete = { viewModel.deleteProject(it) },
                             onSelectProject = { selectedProjectId = it },
                             onClearProject = { selectedProjectId = null },
-                            onOpen = { editingNoteId = it.id; destination = Destination.CREATE; filter = it.category },
+                            onOpen = { editingNoteId = it.id; editorCategory = it.category; editorSessionKey = UUID.randomUUID().toString(); destination = Destination.CREATE },
                             onOpenVault = { destination = Destination.SETTINGS; filter = "Privacy" },
                             vaultNoteCount = vaultNotes.size,
                             vaultUnlocked = vaultUnlocked
@@ -295,10 +301,10 @@ fun ThoughtsDraftsApp(
                     }
                 }
             }
-            BottomNavigation(destination) {
+            BottomNavigation(destination, preferences.haptics) {
                 if (destination == Destination.CREATE && editorDirty && it != Destination.CREATE) { pendingDestination = it; confirmLeaveEditor = true }
                 else {
-                    if (it == Destination.CREATE) editingNoteId = null
+                    if (it == Destination.CREATE) { editingNoteId = null; editorCategory = "Note"; editorSessionKey = UUID.randomUUID().toString() }
                     destination = it
                     filter = "All"
                 }
@@ -394,7 +400,7 @@ private fun HomeContent(notes: List<NoteEntity>, cardTilt: Boolean, denseGrid: B
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(note.category, color = colors.ink, style = MaterialTheme.typography.labelSmall, modifier = Modifier.background(notePillColor(note.category), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp))
+                    Text(note.category, color = colors.ink, style = MaterialTheme.typography.labelSmall, modifier = Modifier.background(notePillColor(note.category, colors), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp))
                     if (note.pinned) {
                         Spacer(Modifier.width(5.dp))
                         Text("Pinned", color = colors.coral, style = MaterialTheme.typography.labelSmall)
@@ -409,10 +415,10 @@ private fun HomeContent(notes: List<NoteEntity>, cardTilt: Boolean, denseGrid: B
 
 @Composable
 private fun SettingsContent(
-    preferences: AppPreferences, section: String, onChange: (AppPreferences) -> Unit,
+    preferences: AppPreferences, section: String, onChange: (AppPreferences) -> AppPreferences,
     vaultUnlocked: Boolean, vaultMessage: String?, onVaultUnlock: () -> Unit,
     backupMessage: String?, onBackupExport: (BackupFormat, String?) -> Unit, onBackupImport: (BackupFormat, String?) -> Unit,
-    vaultNotes: List<VaultNoteContent>, onVaultSave: suspend (String) -> Unit,
+    vaultNotes: List<VaultNoteContent>, onVaultSave: suspend (String, String?) -> Unit,
     onVaultDelete: suspend (String) -> Unit, onVaultLock: () -> Unit,
     storageRefreshKey: Int
 ) {
@@ -440,21 +446,21 @@ private fun SettingsContent(
             SettingsPanel("Appearance") {
                 Text("Theme", fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    ThemeSegmentedBar(preferences.theme, preferences.haptics) { onChange(preferences.copy(theme = it)) }
+                    ThemeSegmentedBar(preferences.theme, preferences.haptics) { onChange { current -> current.copy(theme = it) } }
                 }
-                PreferenceToggle("Card tilt", preferences.cardTilt) { onChange(preferences.copy(cardTilt = it)) }
-                PreferenceToggle("Dense grid", preferences.denseGrid) { onChange(preferences.copy(denseGrid = it)) }
-                PreferenceToggle("Haptics", preferences.haptics) { onChange(preferences.copy(haptics = it)) }
+                PreferenceToggle("Card tilt", preferences.cardTilt) { onChange { current -> current.copy(cardTilt = it) } }
+                PreferenceToggle("Dense grid", preferences.denseGrid) { onChange { current -> current.copy(denseGrid = it) } }
+                PreferenceToggle("Haptics", preferences.haptics) { onChange { current -> current.copy(haptics = it) } }
             }
         }
         if (section == "All" || section == "Privacy") item {
             SettingsPanel("Privacy & Vault") {
-                PreferenceToggle("Hide previews (secure screen)", preferences.hidePreviews) { onChange(preferences.copy(hidePreviews = it)) }
-                PreferenceToggle("Biometric Lock", preferences.biometricLock) { onChange(preferences.copy(biometricLock = it)) }
+                PreferenceToggle("Hide previews (secure screen)", preferences.hidePreviews) { onChange { current -> current.copy(hidePreviews = it) } }
+                PreferenceToggle("Require device authentication to unlock Vault", preferences.biometricLock) { onChange { current -> current.copy(biometricLock = it) } }
                 Text("Vault auto-lock")
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(0 to "Immediate", 1 to "1 min", 5 to "5 min").forEach { (minutes, label) ->
-                        PaperShellChip(label, preferences.autoLockMinutes == minutes) { onChange(preferences.copy(autoLockMinutes = minutes)) }
+                        PaperShellChip(label, preferences.autoLockMinutes == minutes) { onChange { current -> current.copy(autoLockMinutes = minutes) } }
                     }
                 }
                 if (!vaultUnlocked) {
@@ -475,20 +481,20 @@ private fun SettingsContent(
             SettingsPanel("Offline & Backup") {
                 Text("Database: ${formatStorageSize(databaseBytes)}")
                 Text("Voice memos: ${formatStorageSize(voiceMemoBytes)}")
-                PreferenceToggle("Fast full-text search (FTS4)", preferences.ftsEnabled) { onChange(preferences.copy(ftsEnabled = it)) }
+                PreferenceToggle("Fast full-text search (FTS4)", preferences.ftsEnabled) { onChange { current -> current.copy(ftsEnabled = it) } }
                 Text(if (preferences.ftsEnabled) "Room FTS4 search is active." else "Standard SQL search is active.") 
                 Text("Notes and tasks are stored locally on this device.")
                 Text("Export backup")
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    TextButton(onClick = { onBackupExport(BackupFormat.MARKDOWN, null) }) { Text("Markdown") }
-                    TextButton(onClick = { onBackupExport(BackupFormat.JSON, null) }) { Text("JSON") }
-                    TextButton(onClick = { onBackupExport(BackupFormat.ZIP, null) }) { Text("ZIP") }
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    PaperShellChip("Markdown", false) { onBackupExport(BackupFormat.MARKDOWN, null) }
+                    PaperShellChip("JSON", false) { onBackupExport(BackupFormat.JSON, null) }
+                    PaperShellChip("ZIP", false) { onBackupExport(BackupFormat.ZIP, null) }
                 }
                 Text("Restore backup")
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    TextButton(onClick = { onBackupImport(BackupFormat.MARKDOWN, null) }) { Text("Markdown") }
-                    TextButton(onClick = { onBackupImport(BackupFormat.JSON, null) }) { Text("JSON") }
-                    TextButton(onClick = { onBackupImport(BackupFormat.ZIP, null) }) { Text("ZIP") }
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    PaperShellChip("Markdown", false) { onBackupImport(BackupFormat.MARKDOWN, null) }
+                    PaperShellChip("JSON", false) { onBackupImport(BackupFormat.JSON, null) }
+                    PaperShellChip("ZIP", false) { onBackupImport(BackupFormat.ZIP, null) }
                 }
                 Text("Encrypted export")
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -502,7 +508,7 @@ private fun SettingsContent(
                         TextButton(onClick = { encryptedAction = format to false; backupPassphrase = "" }) { Text(format.name) }
                     }
                 }
-                Text("Vault policy: Vault notes/ciphertext are excluded from every backup. Only ordinary notes and tasks are included.")
+                Text("Vault notes/ciphertext are excluded from every backup. Voice memo audio files remain on this device and are not included in single-file backups.")
                 backupMessage?.let { Text(it, color = if (it.contains("failed", true)) MaterialTheme.colorScheme.error else LocalThoughtsDraftsColors.current.mutedInk) }
             }
         }
@@ -547,12 +553,13 @@ private fun formatStorageSize(bytes: Long): String = when {
 @Composable
 private fun VaultNotesPanel(
     notes: List<VaultNoteContent>,
-    onSave: suspend (String) -> Unit,
+    onSave: suspend (String, String?) -> Unit,
     onDelete: suspend (String) -> Unit
 ) {
     val colors = LocalThoughtsDraftsColors.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var draft by remember { mutableStateOf("") }
+    var editingVaultId by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var pendingVaultDelete by remember { mutableStateOf<VaultNoteContent?>(null) }
 
@@ -563,16 +570,18 @@ private fun VaultNotesPanel(
                 val content = draft.trim()
                 scope.launch {
                     try {
-                        onSave(content)
+                        val updating = editingVaultId != null
+                        onSave(content, editingVaultId)
                         draft = ""
-                        message = "Encrypted note saved."
+                        editingVaultId = null
+                        message = if (updating) "Encrypted note updated." else "Encrypted note saved."
                     } catch (error: Exception) {
                         message = error.message ?: "Vault note could not be saved."
                     }
                 }
             },
             enabled = draft.isNotBlank()
-        ) { Text("Save encrypted note") }
+        ) { Text(if (editingVaultId == null) "Save encrypted note" else "Update encrypted note") }
         message?.let { Text(it, color = colors.mutedInk) }
 
         if (notes.isEmpty()) {
@@ -588,6 +597,7 @@ private fun VaultNotesPanel(
                 ) {
                     Text(note.content ?: (note.error ?: "Encrypted note unavailable"), color = colors.ink)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        if (note.content != null) TextButton(onClick = { draft = note.content; editingVaultId = note.id; message = null }) { Text("Edit", color = colors.ink) }
                         TextButton(onClick = { pendingVaultDelete = note }) {
                             Text("Delete", color = colors.coral)
                         }
@@ -621,17 +631,6 @@ private fun VaultNotesPanel(
     }
 }
 
-private fun categoryAccent(category: String, colors: ThoughtsDraftsColors): Color =
-    when {
-        category.contains("vault", ignoreCase = true) || category.contains("private", ignoreCase = true) ||
-            category.contains("code", ignoreCase = true) -> if (colors.isAmoled) colors.teal else colors.vault
-        category.contains("work", ignoreCase = true) || category.contains("study", ignoreCase = true) ||
-            category.contains("task", ignoreCase = true) -> colors.mustard
-        category.contains("idea", ignoreCase = true) || category.contains("personal", ignoreCase = true) ||
-            category.contains("life", ignoreCase = true) -> colors.teal
-        else -> colors.coral
-    }
-
 @Composable
 private fun SettingsPanel(title: String, content: @Composable () -> Unit) {
     val colors = LocalThoughtsDraftsColors.current
@@ -663,7 +662,7 @@ private fun SettingsPanel(title: String, content: @Composable () -> Unit) {
 @Composable
 private fun PreferenceToggle(label: String, checked: Boolean, onChecked: (Boolean) -> Unit) {
     val colors = LocalThoughtsDraftsColors.current
-    Row(Modifier.fillMaxWidth().height(38.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = checked, role = Role.Switch, onValueChange = onChecked), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f), color = colors.ink)
         PaperPillToggle(checked, onChecked)
     }
@@ -721,7 +720,7 @@ private fun EmptyState(title: String, message: String) {
 @Composable
 private fun BottomNavigation(selected: Destination, hapticsEnabled: Boolean = true, onSelect: (Destination) -> Unit) {
     val colors = LocalThoughtsDraftsColors.current
-    Box(Modifier.fillMaxWidth().background(if (colors.isAmoled) colors.canvas else Color(0xFFEEEDE7)).navigationBarsPadding().height(66.dp)) {
+    Box(Modifier.fillMaxWidth().background(if (colors.isAmoled) colors.canvas else Color(0xFFEEEDE7)).navigationBarsPadding().padding(top = 17.dp).height(66.dp)) {
         androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(36.dp).offset(y = (-18).dp)) {
             val center = size.width / 2f
             val path = androidx.compose.ui.graphics.Path().apply {
@@ -742,7 +741,7 @@ private fun BottomNavigation(selected: Destination, hapticsEnabled: Boolean = tr
                 val active = selected == destination
                 if (destination == Destination.CREATE) {
                     Column(Modifier.weight(1f).fillMaxSize().paperPress(hapticsEnabled = hapticsEnabled, onClick = { onSelect(destination) }), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(Modifier.size(52.dp).offset(y = (-17).dp).softExtruded(cornerRadius = 26.dp).background(colors.coral, CircleShape), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(52.dp).offset(y = (-17).dp).softExtruded(cornerRadius = 26.dp).background(colors.coral, CircleShape).paperPress(hapticsEnabled = hapticsEnabled, onClick = { onSelect(destination) }), contentAlignment = Alignment.Center) {
                             Icon(Icons.Rounded.Add, contentDescription = "Create", tint = Color(0xFF5E281E), modifier = Modifier.size(26.dp))
                         }
                         Text("Create", Modifier.offset(y = (-13).dp), fontSize = 11.sp, color = colors.ink)
@@ -773,7 +772,7 @@ private fun notePaperColor(category: String, colors: ThoughtsDraftsColors): Colo
     listOf("code", "story", "meeting").any { category.contains(it, true) } -> colors.teal
     else -> colors.paper
 }
-private fun notePillColor(category: String): Color = when {
+private fun notePillColor(category: String, colors: ThoughtsDraftsColors): Color = if (colors.isAmoled) colors.surface else when {
     category.contains("idea", true) || category.contains("reading", true) -> Color(0xFFDEC06B)
     category.contains("work", true) || category.contains("todo", true) -> Color(0xFFF3B3A5)
     category.contains("code", true) -> Color(0xFF9FC4C6)

@@ -49,6 +49,20 @@ class EditorTextHistoryTest {
         assertEquals("### one\n### two", EditorFormatting.apply("one\ntwo", "### "))
     }
 
+    @Test fun inlineFormattingToggleRemovesExistingMarkers() {
+        val wrapped = EditorFormatting.apply(TextFieldValue("**word**", TextRange(2, 6)), "**")
+        assertEquals("word", wrapped.text)
+        assertEquals(TextRange(0, 4), wrapped.selection)
+        val selectedWithMarkers = EditorFormatting.apply(TextFieldValue("**word**", TextRange(0, 8)), "**")
+        assertEquals("word", selectedWithMarkers.text)
+    }
+
+    @Test fun blockFormattingToggleRemovesExistingPrefixes() {
+        assertEquals("one\ntwo", EditorFormatting.apply("### one\n### two", "### "))
+        assertEquals("one\ntwo", EditorFormatting.apply("- one\n- two", "- "))
+        assertEquals("one\ntwo", EditorFormatting.apply("    one\n    two", "CODE"))
+    }
+
     @Test fun formattingHelpersProduceMarkdownAndCodeBlocks() {
         assertEquals("**thought**", EditorFormatting.apply("thought", "**"))
         assertEquals("_thought_", EditorFormatting.apply("thought", "_"))

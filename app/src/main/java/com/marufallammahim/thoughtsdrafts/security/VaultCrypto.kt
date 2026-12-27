@@ -13,7 +13,9 @@ import javax.crypto.spec.GCMParameterSpec
 /**
  * Authenticated encryption primitive for vault payloads.
  *
- * Call only after the app's biometric/device-credential gate has succeeded.
+ * Call only after the app's Vault access gate has succeeded. The gate may require
+ * biometrics/device credentials according to the user's privacy preference; the
+ * AES-GCM key configuration is deliberately stable for existing ciphertext.
  * The IV is stored with the ciphertext; AES-GCM authenticates both integrity
  * and confidentiality. Never log plaintext, IVs, or ciphertext.
  */
