@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.scaleIn
@@ -52,6 +53,8 @@ import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -147,7 +150,9 @@ fun NoteReaderEditorScreen(
     var showFormatStrip by remember { mutableStateOf(false) }
     var reminderShakeTrigger by remember { mutableIntStateOf(0) }
     var saveCompleted by remember { mutableStateOf(false) }
-    val bodyFlash = remember { Animatable(Color.Transparent, androidx.compose.animation.VectorConverter) }
+    val bodyFlash = remember { Animatable(Color.Transparent) }
+    val savePulse = remember { Animatable(1f) }
+    val reminderRotation = remember { Animatable(0f) }
     val undoNudge = remember { Animatable(0f) }
     val redoNudge = remember { Animatable(0f) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> reminderPermissionDenied = !granted }
@@ -166,6 +171,14 @@ fun NoteReaderEditorScreen(
     val bg by animateColorAsState(rawBg, tween(MotionSpecs.PaperBgMillis), label = "paper-bg-color")
     val animatedAccent by animateColorAsState(paperAccent, tween(MotionSpecs.PaperBgMillis), label = "paper-accent-color")
     LaunchedEffect(reminderAt) { if (reminderAt != null) reminderShakeTrigger++ }
+    LaunchedEffect(reminderShakeTrigger) {
+        if (reminderShakeTrigger > 0) {
+            reminderRotation.snapTo(0f)
+            reminderRotation.animateTo(-14f, tween(44)); reminderRotation.animateTo(14f, tween(44))
+            reminderRotation.animateTo(-8f, tween(44)); reminderRotation.animateTo(8f, tween(44))
+            reminderRotation.animateTo(0f, tween(44))
+        }
+    }
     val dirty = title != (note?.title.orEmpty()) || tags != (note?.tags.orEmpty()) ||
         body != (note?.body.orEmpty()) || paperColorKey != (note?.paperColorKey ?: "DEFAULT") ||
         reminderAt != note?.reminderAt || pinned != (note?.pinned ?: false) ||
@@ -225,9 +238,10 @@ fun NoteReaderEditorScreen(
             onSave(saved)
             noteId = saved.id
             saveCompleted = true
-            kotlinx.coroutines.delay(90)
+            savePulse.snapTo(1f)
+            savePulse.animateTo(1.22f, tween(90))
+            savePulse.animateTo(1f, tween(90))
             saveCompleted = false
-            kotlinx.coroutines.delay(90)
             mode = ReaderMode.VIEW
             showAudioPanel = false
             showFormatStrip = false
@@ -343,7 +357,7 @@ fun NoteReaderEditorScreen(
                     Icon(Icons.AutoMirrored.Rounded.Redo, contentDescription = "Redo", tint = colors.ink.copy(alpha = redoAlpha), modifier = Modifier.graphicsLayer { translationX = redoNudge.value.dp.toPx() })
                 }
                 IconButton(onClick = ::saveAndView, modifier = Modifier.size(48.dp)) {
-                    val saveScale by animateFloatAsState(if (saveCompleted) 1.22f else 1f, tween(90), label = "save-pulse")
+                    val saveScale = savePulse.value
                     val saveTint by animateColorAsState(if (saveCompleted) colors.teal else colors.coral, tween(180), label = "save-tint")
                     Icon(Icons.Rounded.Check, contentDescription = "Save note", tint = saveTint, modifier = Modifier.size(26.dp).graphicsLayer { scaleX = saveScale; scaleY = saveScale })
                 }
@@ -371,7 +385,7 @@ fun NoteReaderEditorScreen(
                             reminderAt?.let {
                             Surface(color = if (colors.isAmoled) colors.surface else PaperPalette.WarmIvory, shape = RoundedCornerShape(50)) {
                                 Row(Modifier.padding(horizontal = 7.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Outlined.Alarm, contentDescription = null, tint = colors.ink, modifier = Modifier.size(14.dp).graphicsLayer { rotationZ = if (reminderShakeTrigger > 0) 0f else 0f })
+                                    Icon(Icons.Outlined.Alarm, contentDescription = null, tint = colors.ink, modifier = Modifier.size(14.dp).graphicsLayer { rotationZ = reminderRotation.value })
                                     Text(DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it)), color = colors.ink, fontSize = 11.sp)
                                 }
                             }
@@ -401,10 +415,15 @@ fun NoteReaderEditorScreen(
                                         historyIndex = historyEntries.lastIndex
                                         scope.launch { onSave(makeNote(bodyOverride = updated)) }
                                     })
-                                    Text(label, Modifier.weight(1f).clickable { mode = ReaderMode.EDIT; scope.launch { bodyFocus.requestFocus() } }, color = colors.ink, fontSize = 16.sp)
+                                    val strikeProgress by animateFloatAsState(if (checked) 1f else 0f, tween(MotionSpecs.CheckboxMillis), label = "check-strike")
+                                    val textAlpha by animateFloatAsState(if (checked) .5f else 1f, tween(MotionSpecs.CheckboxMillis), label = "check-alpha")
+                                    Text(label, Modifier.weight(1f).drawWithContent {
+                                        drawContent()
+                                        if (strikeProgress > 0f) drawLine(colors.ink.copy(alpha = .65f), androidx.compose.ui.geometry.Offset(0f, size.height / 2f), androidx.compose.ui.geometry.Offset(size.width * strikeProgress, size.height / 2f), 1.5.dp.toPx())
+                                    }.graphicsLayer { alpha = textAlpha }.clickable { mode = ReaderMode.EDIT; scope.launch { bodyFocus.requestFocus(); bodyFlash.snapTo(paperAccent.copy(alpha = .14f)); bodyFlash.animateTo(Color.Transparent, tween(240)) } }, color = colors.ink, fontSize = 16.sp)
                                 }
                             }
-                            line.isNotBlank() -> Text(line, Modifier.fillMaxWidth().clickable { mode = ReaderMode.EDIT; scope.launch { bodyFocus.requestFocus() } }.padding(vertical = 3.dp), color = colors.ink, fontSize = 16.sp, lineHeight = 24.sp)
+                            line.isNotBlank() -> Text(line, Modifier.fillMaxWidth().clickable { mode = ReaderMode.EDIT; scope.launch { bodyFocus.requestFocus(); bodyFlash.snapTo(paperAccent.copy(alpha = .14f)); bodyFlash.animateTo(Color.Transparent, tween(240)) } }.padding(vertical = 3.dp), color = colors.ink, fontSize = 16.sp, lineHeight = 24.sp)
                             else -> Spacer(Modifier.height(8.dp))
                         }
                     }
@@ -459,11 +478,11 @@ fun NoteReaderEditorScreen(
                     BasicTextField(
                         value = bodyValue,
                         onValueChange = ::updateBody,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 300.dp).focusRequester(bodyFocus),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 300.dp).background(bodyFlash.value, RoundedCornerShape(6.dp)).focusRequester(bodyFocus),
                         textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.ink, fontSize = 16.sp, lineHeight = 24.sp),
                         decorationBox = { inner -> Column { if (body.isEmpty()) Text("Start typing...", color = colors.mutedInk, fontSize = 16.sp); inner() } }
                     )
-                    if (showAudioPanel) {
+                    AnimatedVisibility(visible = showAudioPanel, enter = expandVertically(tween(180)) + fadeIn(tween(160)), exit = shrinkVertically(tween(140)) + fadeOut(tween(110))) {
                         VoiceMemoPanel(onSaved = { path ->
                             scope.launch {
                                 val draft = makeNote().copy(title = title.trim().ifBlank { "Voice Note" })
@@ -480,7 +499,7 @@ fun NoteReaderEditorScreen(
 
         if (mode == ReaderMode.EDIT) {
             Column(Modifier.fillMaxWidth()) {
-                if (showFormatStrip) {
+                AnimatedVisibility(visible = showFormatStrip, enter = expandVertically(tween(160)) + fadeIn(tween(140)), exit = shrinkVertically(tween(120)) + fadeOut(tween(100))) {
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("Bold" to "**", "Italic" to "_", "Heading" to "### ", "Bullet" to "- ", "Code" to "CODE").forEach { pair ->
                             TextButton(onClick = {
@@ -513,6 +532,7 @@ fun NoteReaderEditorScreen(
                 }
             }
         } else {
+            AnimatedVisibility(visible = mode == ReaderMode.VIEW, enter = fadeIn(tween(160)) + slideInVertically(tween(160)) { it / 2 } + scaleIn(tween(160), initialScale = .85f), exit = fadeOut(tween(120)) + slideOutVertically(tween(120)) { it / 2 } + scaleOut(tween(120), targetScale = .85f)) {
             Box(Modifier.fillMaxWidth().padding(end = 16.dp, bottom = 12.dp), contentAlignment = Alignment.CenterEnd) {
                 Row(
                     Modifier.heightIn(min = 48.dp).softExtruded(cornerRadius = 24.dp)
@@ -525,6 +545,7 @@ fun NoteReaderEditorScreen(
                     Icon(Icons.Outlined.Edit, contentDescription = null, tint = PaperPalette.Ink)
                     Text("Edit", color = PaperPalette.Ink, fontWeight = FontWeight.Bold)
                 }
+            }
             }
         }
     }
@@ -695,11 +716,27 @@ private fun VoiceMemoPlaybackRowV3(path: String) {
     val playback = remember(path) { AndroidVoicePlayback() }
     var playing by remember(path) { mutableStateOf(false) }
     DisposableEffect(playback) { onDispose { playback.stop() } }
-    TextButton(onClick = {
-        if (playing) { playback.stop(); playing = false }
-        else {
-            val file = File(path)
-            if (file.isFile && file.length() > 0L) { playback.play(file) { playing = false }; playing = true }
+    val playScale by animateFloatAsState(if (playing) .92f else 1f, tween(120), label = "memo-play-pop")
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = {
+            if (playing) { playback.stop(); playing = false }
+            else {
+                val file = File(path)
+                if (file.isFile && file.length() > 0L) { playback.play(file) { playing = false }; playing = true }
+            }
+        }, modifier = Modifier.size(48.dp)) {
+            androidx.compose.animation.Crossfade(targetState = playing, animationSpec = tween(120), label = "memo-play-pause") { active ->
+                Icon(if (active) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = if (active) "Pause voice memo" else "Play voice memo", tint = LocalThoughtsDraftsColors.current.ink, modifier = Modifier.graphicsLayer { scaleX = playScale; scaleY = playScale })
+            }
         }
-    }) { Text(if (playing) "Stop" else "Play") }
+        AnimatedVisibility(visible = playing, enter = fadeIn(tween(120)), exit = fadeOut(tween(100))) {
+            val pulse = rememberInfiniteTransition(label = "memo-equalizer")
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                repeat(3) { index ->
+                    val height by pulse.animateFloat(4f, 11f + index * 2f, androidx.compose.animation.core.infiniteRepeatable(tween(260 + index * 70), repeatMode = RepeatMode.Reverse), label = "memo-bar-$index")
+                    Box(Modifier.width(2.5.dp).height(height.dp).background(LocalThoughtsDraftsColors.current.teal, RoundedCornerShape(50)))
+                }
+            }
+        }
+    }
 }
