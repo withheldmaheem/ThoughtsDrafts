@@ -130,6 +130,7 @@ fun ThoughtsDraftsAppV3(
     vaultMessage: String?,
     onVaultUnlock: () -> Unit,
     backupMessage: String?,
+    restoreInProgress: Boolean,
     onBackupExport: (BackupFormat, String?) -> Unit,
     onBackupImport: (BackupFormat, String?) -> Unit,
     restorePreview: BackupRestorePreview?,
@@ -175,7 +176,11 @@ fun ThoughtsDraftsAppV3(
     var selectedProjectId by rememberSaveable { mutableStateOf<String?>(null) }
     var openVaultSection by rememberSaveable { mutableStateOf(false) }
     var restoreInProgress by remember { mutableStateOf(false) }
-    LaunchedEffect(backupMessage) { if (backupMessage != null) restoreInProgress = false }
+    var previousBackupMessage by remember { mutableStateOf(backupMessage) }
+    LaunchedEffect(backupMessage) {
+        if (backupMessage != null && backupMessage != previousBackupMessage) restoreInProgress = false
+        previousBackupMessage = backupMessage
+    }
     var month by rememberSaveable { mutableStateOf(YearMonth.now()) }
     LaunchedEffect(preferences.viewMode) {
         var previousIndex = 0
@@ -528,6 +533,7 @@ fun ThoughtsDraftsAppV3(
                             onVaultDelete = viewModel::deleteVaultNote,
                             openVaultSection = openVaultSection,
                             backupMessage = backupMessage,
+                            restoreInProgress = restoreInProgress,
                             onBackupExport = onBackupExport,
                             onBackupImport = onBackupImport
                         )
@@ -908,8 +914,12 @@ private fun V3SettingsContent(
                 Text("Database: " + databaseBytes / 1024 + " KB", color = colors.mutedInk)
                 Text("Voice memos: " + voiceMemoBytes / 1024 + " KB", color = colors.mutedInk)
                 Text("Version " + BuildConfig.VERSION_NAME + " · Build " + BuildConfig.VERSION_CODE, color = colors.mutedInk, style = MaterialTheme.typography.labelSmall)
+                if (restoreInProgress) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Text("Restoring backup…", color = colors.mutedInk)
+                }
                 backupMessage?.let { message ->
-                    val success = message.contains("success", true) || message.contains("complete", true)
+                    val success = message.contains("success", true) || message.contains("complete", true) || (message.contains("restor", true) && !message.contains("fail", true) && !message.contains("error", true))
                     val messageColor by animateColorAsState(if (success) colors.teal else colors.mutedInk, tween(180), label = "backup-status-color")
                     AnimatedVisibility(visible = true, enter = fadeIn(tween(160))) { Text(message, color = messageColor) }
                 }
