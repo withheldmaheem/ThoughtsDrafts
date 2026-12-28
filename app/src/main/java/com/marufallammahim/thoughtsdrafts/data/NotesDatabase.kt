@@ -111,11 +111,11 @@ abstract class NotesDatabase : RoomDatabase() {
                 db.execSQL("INSERT INTO notes_new (id, title, body, category, projectId, pinned, archived, createdAt, updatedAt) SELECT id, title, body, category, projectId, pinned, archived, createdAt, updatedAt FROM notes WHERE inVault = 0")
                 db.execSQL("DROP TABLE notes")
                 db.execSQL("ALTER TABLE notes_new RENAME TO notes")
-                db.execSQL("CREATE VIRTUAL TABLE IF NOT EXISTS notes_fts USING FTS4(\`title\` TEXT NOT NULL, \`body\` TEXT NOT NULL, tokenize=unicode61, content=\`notes\`)")
-                db.execSQL("CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_notes_fts_BEFORE_UPDATE BEFORE UPDATE ON \`notes\` BEGIN DELETE FROM \`notes_fts\` WHERE \`docid\`=OLD.\`rowid\`; END")
-                db.execSQL("CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_notes_fts_BEFORE_DELETE BEFORE DELETE ON \`notes\` BEGIN DELETE FROM \`notes_fts\` WHERE \`docid\`=OLD.\`rowid\`; END")
-                db.execSQL("CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_notes_fts_AFTER_UPDATE AFTER UPDATE ON \`notes\` BEGIN INSERT INTO \`notes_fts\`(\`docid\`, \`title\`, \`body\`) VALUES (NEW.\`rowid\`, NEW.\`title\`, NEW.\`body\`); END")
-                db.execSQL("CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_notes_fts_AFTER_INSERT AFTER INSERT ON \`notes\` BEGIN INSERT INTO \`notes_fts\`(\`docid\`, \`title\`, \`body\`) VALUES (NEW.\`rowid\`, NEW.\`title\`, NEW.\`body\`); END")
+                db.execSQL("CREATE VIRTUAL TABLE IF NOT EXISTS notes_fts USING FTS4(title TEXT NOT NULL, body TEXT NOT NULL, tokenize=unicode61, content=notes)")
+                db.execSQL("CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_notes_fts_BEFORE_UPDATE BEFORE UPDATE ON notes BEGIN DELETE FROM notes_fts WHERE docid=OLD.rowid; END")
+                db.execSQL("CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_notes_fts_BEFORE_DELETE BEFORE DELETE ON notes BEGIN DELETE FROM notes_fts WHERE docid=OLD.rowid; END")
+                db.execSQL("CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_notes_fts_AFTER_UPDATE AFTER UPDATE ON notes BEGIN INSERT INTO notes_fts(docid, title, body) VALUES (NEW.rowid, NEW.title, NEW.body); END")
+                db.execSQL("CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_notes_fts_AFTER_INSERT AFTER INSERT ON notes BEGIN INSERT INTO notes_fts(docid, title, body) VALUES (NEW.rowid, NEW.title, NEW.body); END")
                 db.execSQL("INSERT INTO notes_fts(notes_fts) VALUES('rebuild')")
             }
         }
