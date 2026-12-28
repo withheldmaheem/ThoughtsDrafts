@@ -155,6 +155,7 @@ fun NoteReaderEditorScreen(
     val reminderRotation = remember { Animatable(0f) }
     val undoNudge = remember { Animatable(0f) }
     val redoNudge = remember { Animatable(0f) }
+    val checklistPulse = remember { Animatable(1f) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> reminderPermissionDenied = !granted }
     val titleFocus = remember { FocusRequester() }
     val bodyFocus = remember { FocusRequester() }
@@ -521,10 +522,11 @@ fun NoteReaderEditorScreen(
                         Icon(Icons.Outlined.GraphicEq, contentDescription = "Audio", tint = colors.ink)
                     }
                     IconButton(onClick = {
+                        scope.launch { checklistPulse.snapTo(1f); checklistPulse.animateTo(1.15f, tween(90)); checklistPulse.animateTo(1f, tween(90)) }
                         val next = EditorFormatting.apply(bodyValue, "- [ ] ")
                         updateBody(next)
                     }, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Outlined.CheckBox, contentDescription = "Checklist", tint = colors.ink)
+                        Icon(Icons.Outlined.CheckBox, contentDescription = "Checklist", tint = colors.ink, modifier = Modifier.graphicsLayer { scaleX = checklistPulse.value; scaleY = checklistPulse.value })
                     }
                     TextButton(onClick = { showFormatStrip = !showFormatStrip }, modifier = Modifier.size(48.dp)) {
                         Text("T", color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 22.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif)
@@ -569,17 +571,20 @@ fun NoteReaderEditorScreen(
                     "Tonight 8:00 PM" to { Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 20); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); if (timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, 1) }.timeInMillis },
                     "Tomorrow 9:00 AM" to { Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 1); set(Calendar.HOUR_OF_DAY, 9); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0) }.timeInMillis }
                 ).forEach { (label, time) ->
-                    TextButton(onClick = {
-                        val triggerAt = time()
-                        reminderAt = triggerAt
-                        reminderSheetOpen = false
-                        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        } else if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
-                            reminderPermissionDenied = true
-                        }
-                        scope.launch { onSave(makeNote(reminderOverride = triggerAt)) }
-                    }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(label, color = colors.ink) }
+                    Box(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).paperPress(onClick = {
+                            val triggerAt = time()
+                            reminderAt = triggerAt
+                            reminderSheetOpen = false
+                            if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+                                reminderPermissionDenied = true
+                            }
+                            scope.launch { onSave(makeNote(reminderOverride = triggerAt)) }
+                        }).padding(horizontal = 10.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) { Text(label, color = colors.ink) }
                 }
                 TextButton(onClick = {
                     reminderSheetOpen = false
