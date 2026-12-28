@@ -714,6 +714,17 @@ private fun V3SettingsContent(
             }
         }
     }
+
+    vaultDeleteId?.let { id ->
+        AlertDialog(
+            onDismissRequest = { vaultDeleteId = null },
+            title = { Text("Delete Vault note?") },
+            text = { Text("This permanently deletes the encrypted note.") },
+            confirmButton = { TextButton(onClick = { vaultDeleteId = null; scope.launch { onVaultDelete(id) } }) { Text("Delete", color = colors.coral) } },
+            dismissButton = { TextButton(onClick = { vaultDeleteId = null }) { Text("Cancel") } }
+        )
+    }
+
 }
 
 @Composable
@@ -754,16 +765,6 @@ private fun ToggleLineV3(label: String, checked: Boolean, onChange: (Boolean) ->
         Text(label, Modifier.weight(1f), color = colors.ink)
         Switch(checked = checked, onCheckedChange = { onChange(it) })
     }
-    vaultDeleteId?.let { id ->
-        AlertDialog(
-            onDismissRequest = { vaultDeleteId = null },
-            title = { Text("Delete Vault note?") },
-            text = { Text("This permanently deletes the encrypted note.") },
-            confirmButton = { TextButton(onClick = { vaultDeleteId = null; scope.launch { onVaultDelete(id) } }) { Text("Delete", color = colors.coral) } },
-            dismissButton = { TextButton(onClick = { vaultDeleteId = null }) { Text("Cancel") } }
-        )
-    }
-
 }
 
 private fun formatMinorV3(amount: Long): String =

@@ -491,6 +491,15 @@ fun NoteReaderEditorScreen(
         }
     }
 
+    if (reminderPermissionDenied) {
+        AlertDialog(
+            onDismissRequest = { reminderPermissionDenied = false },
+            title = { Text("Notifications are disabled") },
+            text = { Text("Your reminder is saved on this device, but Android will not show it until notification permission is enabled for ThoughtsDrafts.") },
+            confirmButton = { TextButton(onClick = { reminderPermissionDenied = false }) { Text("OK") } }
+        )
+    }
+
     if (reminderSheetOpen) {
         ModalBottomSheet(onDismissRequest = { reminderSheetOpen = false }, containerColor = colors.surface) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
