@@ -21,6 +21,14 @@ class TransactionMathTest {
         assertNull(TransactionMath.parseAmountMinor("0"))
     }
 
+    @Test fun amountInputRejectsMultipleDotsAndMoreThanTwoDecimals() {
+        assertEquals(true, TransactionMath.isValidAmountInput("12.34"))
+        assertEquals(false, TransactionMath.isValidAmountInput("12.3.4"))
+        assertEquals(false, TransactionMath.isValidAmountInput("12.345"))
+        assertEquals(false, TransactionMath.isValidAmountInput("12a"))
+        assertNull(TransactionMath.parseAmountMinor("12.3.4"))
+    }
+
     @Test fun sumsOnlyMatchingMonthRangeAndType() {
         val entries = listOf(
             tx("food", 5_025L, TransactionEntity.TYPE_EXPENSE, 100L),

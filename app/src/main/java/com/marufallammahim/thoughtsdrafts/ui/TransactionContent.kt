@@ -96,12 +96,12 @@ fun TransactionContent(
                 val selected = filter == value
                 Box(
                     Modifier.height(36.dp)
-                        .background(if (selected && !colors.isAmoled) colors.mustard else colors.surface, RoundedCornerShape(50))
-                        .border(1.dp, colors.border, RoundedCornerShape(50))
+                        .background(if (selected) { if (colors.isAmoled) colors.mustard.copy(alpha = .18f) else colors.mustard } else colors.surface, RoundedCornerShape(50))
+                        .border(if (selected && colors.isAmoled) 2.dp else 1.dp, if (selected && colors.isAmoled) colors.mustard else colors.border, RoundedCornerShape(50))
                         .paperPress(onClick = { filter = value })
                         .padding(horizontal = 13.dp),
                     contentAlignment = Alignment.Center
-                ) { Text(value, color = colors.ink, style = MaterialTheme.typography.labelMedium) }
+                ) { Text(value, color = colors.ink, style = MaterialTheme.typography.labelMedium, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal) }
             }
         }
         if (filtered.isEmpty()) {
@@ -204,6 +204,7 @@ private fun TransactionQuickAddSheet(
     var category by remember(existing?.id) { mutableStateOf(existing?.category ?: "Food") }
     var occurredAt by remember(existing?.id) { mutableStateOf(existing?.occurredAt ?: System.currentTimeMillis()) }
     var datePickerOpen by remember { mutableStateOf(false) }
+    var amountInputError by remember { mutableStateOf(false) }
     LaunchedEffect(existing?.id) {
         if (existing == null) {
             kotlinx.coroutines.delay(180)
@@ -227,7 +228,12 @@ private fun TransactionQuickAddSheet(
             Spacer(Modifier.width(8.dp))
             BasicTextField(
                 value = amountText,
-                onValueChange = { amountText = it.filter { char -> char.isDigit() || char == '.' }.take(14) },
+                onValueChange = { candidate ->
+                    if (TransactionMath.isValidAmountInput(candidate)) {
+                        amountText = candidate
+                        amountInputError = false
+                    } else amountInputError = true
+                },
                 modifier = Modifier.weight(1f).focusRequester(focusRequester),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -235,18 +241,31 @@ private fun TransactionQuickAddSheet(
                 decorationBox = { inner -> Box { if (amountText.isEmpty()) Text("0.00", color = colors.mutedInk, fontSize = 28.sp); inner() } }
             )
         }
+        if (amountInputError) Text("Use digits and one decimal point, with up to 2 decimal places.", color = colors.coral, style = MaterialTheme.typography.bodySmall)
         Text("Category", color = colors.ink, fontWeight = FontWeight.SemiBold)
         TransactionEntity.CATEGORIES.toList().chunked(3).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 row.forEach { item ->
                     val selected = category == item
-                    Box(
-                        Modifier.weight(1f).heightIn(min = 48.dp)
-                            .background(if (selected && !colors.isAmoled) colors.mustard else colors.surface, RoundedCornerShape(8.dp))
-                            .border(1.dp, colors.border, RoundedCornerShape(8.dp))
-                            .paperPress(onClick = { category = item }).padding(horizontal = 4.dp),
-                        contentAlignment = Alignment.Center
-                    ) { Text(item, color = colors.ink, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal) }
+                    val categoryIcon = when (item) {
+                        "Food" -> Icons.Filled.Fastfood
+                        "Travel" -> Icons.Filled.DirectionsBus
+                        "Groceries" -> Icons.Filled.ShoppingCart
+                        "Bills" -> Icons.Filled.ReceiptLong
+                        "Salary" -> Icons.Filled.AccountBalanceWallet
+                        else -> Icons.Filled.Category
+                    }
+                    Column(
+                        Modifier.weight(1f).heightIn(min = 56.dp)
+                            .background(if (selected) { if (colors.isAmoled) colors.mustard.copy(alpha = .18f) else colors.mustard } else colors.surface, RoundedCornerShape(8.dp))
+                            .border(if (selected && colors.isAmoled) 2.dp else 1.dp, if (selected && colors.isAmoled) colors.mustard else colors.border, RoundedCornerShape(8.dp))
+                            .paperPress(onClick = { category = item }).padding(horizontal = 4.dp, vertical = 5.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Icon(categoryIcon, contentDescription = null, tint = colors.ink, modifier = Modifier.size(19.dp))
+                        Text(item, color = colors.ink, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, style = MaterialTheme.typography.labelSmall)
+                    }
                 }
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }

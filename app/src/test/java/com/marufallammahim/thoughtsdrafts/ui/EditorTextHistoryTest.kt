@@ -6,6 +6,12 @@ import org.junit.Assert.assertTrue
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import org.junit.Test
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 
 class EditorTextHistoryTest {
     @Test fun undoAndRedoRestorePreviousText() {
@@ -61,6 +67,40 @@ class EditorTextHistoryTest {
         assertEquals("one\ntwo", EditorFormatting.apply("### one\n### two", "### "))
         assertEquals("one\ntwo", EditorFormatting.apply("- one\n- two", "- "))
         assertEquals("one\ntwo", EditorFormatting.apply("    one\n    two", "CODE"))
+    }
+
+    @Test fun checklistFormattingToggleAddsAndRemovesPrefix() {
+        val marked = EditorFormatting.apply(TextFieldValue("milk", TextRange(0, 4)), "- [ ] ")
+        assertEquals("- [ ] milk", marked.text)
+        val unmarked = EditorFormatting.apply(marked.copy(selection = TextRange(0, marked.text.length)), "- [ ] ")
+        assertEquals("milk", unmarked.text)
+    }
+
+    @Test fun duplicateChecklistRowsToggleByIndexOnly() {
+        val body = "- [ ] Buy milk\n- [ ] Buy milk"
+        assertEquals("- [ ] Buy milk\n- [x] Buy milk", ChecklistFormatting.toggleLine(body, 1, true))
+        assertEquals("- [x] Buy milk\n- [ ] Buy milk", ChecklistFormatting.toggleLine(body, 0, true))
+    }
+
+    @Test fun replacingUndoTimerCancelsPreviousSnackbarExpiry() = runTest {
+        var active: Job? = null
+        val expired = mutableListOf<String>()
+        fun replace(label: String) {
+            active?.cancel()
+            active = launch {
+                delay(5_000)
+                expired += label
+            }
+        }
+        replace("A")
+        advanceTimeBy(4_000)
+        replace("B")
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertTrue(expired.isEmpty())
+        advanceTimeBy(4_000)
+        runCurrent()
+        assertEquals(listOf("B"), expired)
     }
 
     @Test fun formattingHelpersProduceMarkdownAndCodeBlocks() {

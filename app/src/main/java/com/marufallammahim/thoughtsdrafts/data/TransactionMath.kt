@@ -5,6 +5,14 @@ import java.math.RoundingMode
 
 /** Integer-minor-unit arithmetic shared by the ledger and its tests. */
 object TransactionMath {
+    fun isValidAmountInput(text: String): Boolean {
+        if (text.isEmpty()) return true
+        if (text.any { !it.isDigit() && it != '.' }) return false
+        if (text.count { it == '.' } > 1) return false
+        val decimal = text.substringAfter('.', "")
+        return '.' !in text || decimal.length <= 2
+    }
+
     fun parseAmountMinor(text: String): Long? = runCatching {
         BigDecimal(text.trim()).movePointRight(2)
             .setScale(0, RoundingMode.UNNECESSARY).longValueExact()

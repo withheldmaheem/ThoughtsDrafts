@@ -76,3 +76,22 @@ object EditorFormatting {
         )
     }
 }
+
+/** Updates one checklist row by position; identical neighboring labels remain independent. */
+object ChecklistFormatting {
+    fun toggleLine(body: String, targetIndex: Int, checked: Boolean): String {
+        val lines = body.lines()
+        if (targetIndex !in lines.indices) return body
+        return lines.mapIndexed { index, line ->
+            if (index != targetIndex) line
+            else {
+                val label = when {
+                    line.startsWith("- [ ] ") -> line.removePrefix("- [ ] ")
+                    line.startsWith("- [x] ", ignoreCase = true) -> line.removeRange(0, 6)
+                    else -> line
+                }
+                (if (checked) "- [x] " else "- [ ] ") + label
+            }
+        }.joinToString("\n")
+    }
+}

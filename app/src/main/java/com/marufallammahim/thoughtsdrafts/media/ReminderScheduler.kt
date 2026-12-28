@@ -58,7 +58,7 @@ class ReminderScheduler(context: Context) {
         }
         return PendingIntent.getBroadcast(
             appContext,
-            noteId.hashCode(),
+            requestCode(appContext, noteId),
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -69,6 +69,15 @@ class ReminderScheduler(context: Context) {
         const val ACTION_SHOW_REMINDER = "com.marufallammahim.thoughtsdrafts.SHOW_NOTE_REMINDER"
         const val EXTRA_NOTE_ID = "extra_note_id"
         const val EXTRA_TITLE = "extra_note_title"
+
+        fun requestCode(context: Context, noteId: String): Int {
+            val prefs = context.applicationContext.getSharedPreferences("reminder_pending_intents", Context.MODE_PRIVATE)
+            val existing = prefs.getInt(noteId, -1)
+            if (existing > 0) return existing
+            val next = prefs.getInt("next_request_code", 1).coerceAtLeast(1)
+            prefs.edit().putInt(noteId, next).putInt("next_request_code", if (next == Int.MAX_VALUE) 1 else next + 1).apply()
+            return next
+        }
 
         fun ensureNotificationChannel(context: Context) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -97,6 +106,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     NotesDatabase.get(context).notesDao().getNote(noteId)
                 }.getOrNull() ?: return@launch
                 if (note.archived || note.reminderAt == null) return@launch
+                if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return@launch
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                     ContextCompat.checkSelfPermission(
                         context,
@@ -111,7 +121,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 }
                 val contentIntent = PendingIntent.getActivity(
                     context,
-                    noteId.hashCode(),
+                    ReminderScheduler.requestCode(context, noteId),
                     openIntent,
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
@@ -119,7 +129,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     ?.take(120).orEmpty()
                 val title = note.title.ifBlank { fallbackTitle.ifBlank { "Note reminder" } }
                 val notification = NotificationCompat.Builder(context, ReminderScheduler.CHANNEL_ID)
-                    .setSmallIcon(R.drawable.ic_launcher_foreground)
+                    .setSmallIcon(R.drawable.ic_notification_note)
                     .setContentTitle(title)
                     .setContentText(snippet.ifBlank { "You asked to be reminded about this note." })
                     .setStyle(NotificationCompat.BigTextStyle().bigText(snippet.ifBlank {
@@ -130,9 +140,30 @@ class ReminderReceiver : BroadcastReceiver() {
                     .setPriority(NotificationCompat.PRIORITY_HIGH)
                     .build()
                 NotificationManagerCompat.from(context).notify(
-                    noteId.hashCode() and Int.MAX_VALUE,
+                    ReminderScheduler.requestCode(context, noteId),
                     notification
                 )
+            } finally {
+                pendingResult.finish()
+            }
+        }
+    }
+}
+
+/** Recreates future note alarms after Android clears alarms during device shutdown. */
+class ReminderBootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
+        val pendingResult = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val scheduler = ReminderScheduler(context)
+                val futureNotes = NotesDatabase.get(context).notesDao()
+                    .getFutureReminders(System.currentTimeMillis())
+                futureNotes.forEach { note ->
+                    val trigger = note.reminderAt ?: return@forEach
+                    scheduler.scheduleReminder(note.id, note.title.ifBlank { "Note reminder" }, trigger)
+                }
             } finally {
                 pendingResult.finish()
             }

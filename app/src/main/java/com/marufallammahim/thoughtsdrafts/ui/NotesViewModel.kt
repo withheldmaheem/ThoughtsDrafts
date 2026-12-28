@@ -119,7 +119,9 @@ class NotesViewModel private constructor(
         syncReminder(note)
     }
 
-    fun deleteNote(id: String) = viewModelScope.launch {
+    fun deleteNote(id: String) = viewModelScope.launch { deleteNoteAndWait(id) }
+
+    suspend fun deleteNoteAndWait(id: String) {
         try {
             val memos = database.withTransaction {
                 val attached = database.voiceMemoDao().getForNote(id)
@@ -133,23 +135,16 @@ class NotesViewModel private constructor(
                 memos.forEach { memo ->
                     val file = File(memo.filePath)
                     if (file.exists()) {
-                        try {
-                            if (!file.delete()) cleanupFailed = true
-                        } catch (_: Exception) {
-                            cleanupFailed = true
-                        }
+                        try { if (!file.delete()) cleanupFailed = true } catch (_: Exception) { cleanupFailed = true }
                     }
                 }
             }
-            notesStatusState.value = if (cleanupFailed) {
-                ContentStatus(loading = false, error = "Note deleted, but a voice memo file could not be removed")
-            } else {
-                ContentStatus(loading = false)
-            }
+            notesStatusState.value = if (cleanupFailed) ContentStatus(loading = false, error = "Note deleted, but a voice memo file could not be removed") else ContentStatus(loading = false)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
             notesStatusState.value = ContentStatus(loading = false, error = error.message ?: "Note could not be deleted")
+            throw error
         }
     }
 
@@ -190,11 +185,15 @@ class NotesViewModel private constructor(
     suspend fun previewRestore(snapshot: BackupSnapshot): BackupRestorePreview =
         repository.previewRestore(snapshot)
 
-    suspend fun restoreSnapshot(snapshot: BackupSnapshot) = database.withTransaction {
-        database.projectDao().upsertProjects(snapshot.projects)
-        database.notesDao().upsertNotes(snapshot.notes)
-        database.notesDao().upsertTasks(snapshot.tasks)
-        database.transactionDao().upsertAll(snapshot.transactions)
+    suspend fun restoreSnapshot(snapshot: BackupSnapshot) {
+        database.withTransaction {
+            database.projectDao().upsertProjects(snapshot.projects)
+            database.notesDao().upsertNotes(snapshot.notes)
+            database.notesDao().upsertTasks(snapshot.tasks)
+            database.transactionDao().upsertAll(snapshot.transactions)
+        }
+        val now = System.currentTimeMillis()
+        snapshot.notes.filter { !it.archived && it.reminderAt != null && it.reminderAt > now }.forEach(::syncReminder)
     }
 
     suspend fun saveVaultNote(text: String, id: String? = null) =

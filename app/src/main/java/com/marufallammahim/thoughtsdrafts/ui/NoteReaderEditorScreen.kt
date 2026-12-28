@@ -56,6 +56,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.marufallammahim.thoughtsdrafts.data.NoteEntity
+import com.marufallammahim.thoughtsdrafts.security.VaultNotePayload
+import androidx.core.app.NotificationManagerCompat
 import com.marufallammahim.thoughtsdrafts.data.ProjectEntity
 import com.marufallammahim.thoughtsdrafts.data.VoiceMemoEntity
 import com.marufallammahim.thoughtsdrafts.media.AndroidVoicePlayback
@@ -93,6 +95,7 @@ fun NoteReaderEditorScreen(
     onAttach: suspend (String, String) -> Unit,
     onDeleteAttachment: (String) -> Unit,
     onVaultSave: suspend (String, String?) -> Unit,
+    onDeletePermanently: suspend (String) -> Unit,
     onVaultUnlock: () -> Unit,
     initialBody: String = "",
     startAudioPanel: Boolean = false,
@@ -118,6 +121,8 @@ fun NoteReaderEditorScreen(
     var historyIndex by rememberSaveable(sessionId) { mutableIntStateOf(0) }
     var menuExpanded by remember { mutableStateOf(false) }
     var memoMenuId by remember { mutableStateOf<String?>(null) }
+    var pendingMemoDeleteId by remember { mutableStateOf<String?>(null) }
+    var reminderPermissionDenied by remember { mutableStateOf(false) }
     var paletteExpanded by remember { mutableStateOf(false) }
     var reminderSheetOpen by remember { mutableStateOf(false) }
     var pickDateTimeOpen by remember { mutableStateOf(false) }
@@ -127,11 +132,12 @@ fun NoteReaderEditorScreen(
     var leaveConfirmOpen by remember { mutableStateOf(false) }
     var showAudioPanel by rememberSaveable(sessionId) { mutableStateOf(startAudioPanel) }
     var showFormatStrip by remember { mutableStateOf(false) }
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> reminderPermissionDenied = !granted }
     val titleFocus = remember { FocusRequester() }
     val bodyFocus = remember { FocusRequester() }
     val body = bodyValue.text
     val history = EditorTextHistory(historyEntries, historyIndex)
+    val paperAccent = when (paperColorKey) { "MUSTARD" -> PaperPalette.Mustard; "CORAL" -> PaperPalette.Coral; "TEAL" -> PaperPalette.Teal; else -> PaperPalette.WarmIvory }
     val bg = when {
         colors.isAmoled -> if (paperColorKey == "DEFAULT" || paperColorKey == "IVORY") colors.canvas else colors.surface
         paperColorKey == "MUSTARD" -> PaperPalette.Mustard
@@ -212,10 +218,11 @@ fun NoteReaderEditorScreen(
     Column(
         Modifier.fillMaxSize().background(bg)
             .then(if (colors.isAmoled) Modifier else Modifier.dotGridBackground(colors.mutedInk.copy(alpha = .14f), 14.dp, .7.dp))
+            .then(if (colors.isAmoled && paperColorKey !in listOf("DEFAULT", "IVORY")) Modifier.border(1.dp, paperAccent.copy(alpha = .72f)) else Modifier)
             .statusBarsPadding().navigationBarsPadding().imePadding()
     ) {
         Row(
-            Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp),
+            Modifier.fillMaxWidth().height(56.dp).then(if (colors.isAmoled && paperColorKey !in listOf("DEFAULT", "IVORY")) Modifier.background(paperAccent.copy(alpha = .10f)) else Modifier).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = {
@@ -288,7 +295,8 @@ fun NoteReaderEditorScreen(
                     val previous = history.undo()
                     historyEntries = previous.entries
                     historyIndex = previous.index
-                    bodyValue = TextFieldValue(previous.current, TextRange(previous.current.length))
+                    val cursor = bodyValue.selection.start.coerceIn(0, previous.current.length)
+                    bodyValue = TextFieldValue(previous.current, TextRange(cursor))
                 }, enabled = history.canUndo, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = "Undo", tint = if (history.canUndo) colors.ink else colors.mutedInk.copy(alpha = .4f))
                 }
@@ -296,7 +304,8 @@ fun NoteReaderEditorScreen(
                     val next = history.redo()
                     historyEntries = next.entries
                     historyIndex = next.index
-                    bodyValue = TextFieldValue(next.current, TextRange(next.current.length))
+                    val cursor = bodyValue.selection.start.coerceIn(0, next.current.length)
+                    bodyValue = TextFieldValue(next.current, TextRange(cursor))
                 }, enabled = history.canRedo, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.AutoMirrored.Rounded.Redo, contentDescription = "Redo", tint = if (history.canRedo) colors.ink else colors.mutedInk.copy(alpha = .4f))
                 }
@@ -341,18 +350,14 @@ fun NoteReaderEditorScreen(
                         }
                     }
                     Spacer(Modifier.height(16.dp))
-                    body.lines().forEach { line ->
+                    body.lines().forEachIndexed { lineIndex, line ->
                         when {
                             line.startsWith("- [ ] ") || line.startsWith("- [x] ") || line.startsWith("- [X] ") -> {
                                 val checked = line.startsWith("- [x] ", true)
                                 val label = line.removeRange(0, 6)
                                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                                     PaperCheckbox(checked = checked, onChecked = { value ->
-                                        val updated = body.lines().map { current ->
-                                            if (current == line) {
-                                                if (value) "- [x] " + label else "- [ ] " + label
-                                            } else current
-                                        }.joinToString("\n")
+                                        val updated = ChecklistFormatting.toggleLine(body, lineIndex, value)
                                         bodyValue = TextFieldValue(updated, TextRange(updated.length))
                                         historyEntries = history.push(updated).entries
                                         historyIndex = historyEntries.lastIndex
@@ -380,13 +385,13 @@ fun NoteReaderEditorScreen(
                                 Text(memo.filePath.substringAfterLast('/'), Modifier.weight(1f).padding(start = 8.dp), color = colors.ink, maxLines = 1)
                                 VoiceMemoPlaybackRowV3(memo.filePath)
                                 Box {
-                                    IconButton(onClick = { memoMenuId = memo.id }, modifier = Modifier.size(40.dp)) {
+                                    IconButton(onClick = { memoMenuId = memo.id }, modifier = Modifier.size(48.dp)) {
                                         Icon(Icons.Rounded.MoreVert, contentDescription = "Voice memo actions", tint = colors.ink)
                                     }
                                     DropdownMenu(expanded = memoMenuId == memo.id, onDismissRequest = { memoMenuId = null }) {
                                         DropdownMenuItem(text = { Text("Remove") }, onClick = {
                                             memoMenuId = null
-                                            onDeleteAttachment(memo.id)
+                                            pendingMemoDeleteId = memo.id
                                         })
                                     }
                                 }
@@ -459,10 +464,8 @@ fun NoteReaderEditorScreen(
                         Icon(Icons.Outlined.GraphicEq, contentDescription = "Audio", tint = colors.ink)
                     }
                     IconButton(onClick = {
-                        val start = bodyValue.selection.start.coerceIn(0, body.length)
-                        val lineStart = body.lastIndexOf('\n', (start - 1).coerceAtLeast(0)).let { if (start == 0 || it < 0) 0 else it + 1 }
-                        val next = body.replaceRange(lineStart, lineStart, "- [ ] ")
-                        updateBody(TextFieldValue(next, TextRange(start + 6)))
+                        val next = EditorFormatting.apply(bodyValue, "- [ ] ")
+                        updateBody(next)
                     }, modifier = Modifier.size(48.dp)) {
                         Icon(Icons.Outlined.CheckBox, contentDescription = "Checklist", tint = colors.ink)
                     }
@@ -492,6 +495,7 @@ fun NoteReaderEditorScreen(
         ModalBottomSheet(onDismissRequest = { reminderSheetOpen = false }, containerColor = colors.surface) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Reminder", color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                if (reminderPermissionDenied) Text("Reminder saved, but notifications are disabled. Enable notifications in Android Settings to receive it.", color = colors.coral, style = MaterialTheme.typography.bodySmall)
                 listOf(
                     "In 1 hour" to { Calendar.getInstance().apply { add(Calendar.HOUR_OF_DAY, 1) }.timeInMillis },
                     "Tonight 8:00 PM" to { Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 20); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); if (timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, 1) }.timeInMillis },
@@ -503,6 +507,8 @@ fun NoteReaderEditorScreen(
                         reminderSheetOpen = false
                         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                             permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+                            reminderPermissionDenied = true
                         }
                         scope.launch { onSave(makeNote(reminderOverride = triggerAt)) }
                     }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(label, color = colors.ink) }
@@ -546,6 +552,8 @@ fun NoteReaderEditorScreen(
                     pickDateTimeOpen = false
                     if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                         permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+                        reminderPermissionDenied = true
                     }
                     scope.launch { onSave(makeNote(reminderOverride = triggerAt)) }
                 }) { Text("Set reminder") }
@@ -580,13 +588,24 @@ fun NoteReaderEditorScreen(
                     vaultConfirmOpen = false
                     if (!vaultUnlocked) onVaultUnlock()
                     else scope.launch {
-                        onVaultSave(body, noteId)
-                        note?.let(onDelete)
+                        val source = note ?: makeNote()
+                        onVaultSave(VaultNotePayload.encode(title, body, tags), noteId)
+                        onDeletePermanently(source.id)
                         onBack()
                     }
                 }) { Text(if (vaultUnlocked) "Encrypt and hide" else "Unlock Vault") }
             },
             dismissButton = { TextButton(onClick = { vaultConfirmOpen = false }) { Text("Cancel") } }
+        )
+    }
+
+    pendingMemoDeleteId?.let { memoId ->
+        AlertDialog(
+            onDismissRequest = { pendingMemoDeleteId = null },
+            title = { Text("Remove voice memo?") },
+            text = { Text("This permanently removes the attached audio file.") },
+            confirmButton = { TextButton(onClick = { pendingMemoDeleteId = null; onDeleteAttachment(memoId) }) { Text("Remove", color = colors.coral) } },
+            dismissButton = { TextButton(onClick = { pendingMemoDeleteId = null }) { Text("Cancel") } }
         )
     }
 

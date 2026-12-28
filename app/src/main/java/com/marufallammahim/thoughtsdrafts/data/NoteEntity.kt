@@ -25,7 +25,7 @@ data class NoteEntity(
 
 @Fts4(contentEntity = NoteEntity::class, tokenizer = FtsOptions.TOKENIZER_UNICODE61)
 @Entity(tableName = "notes_fts")
-data class NotesFtsEntity(val title: String, val body: String)
+data class NotesFtsEntity(val title: String, val body: String, val tags: String)
 
 @Entity(tableName = "tasks")
 data class TaskEntity(

@@ -78,6 +78,30 @@ class NotesDatabaseV4MigrationTest {
         }
     }
 
+    @Test fun versionFourRebuildsFtsAndIndexesTagsWithoutLosingNotes() {
+        helper.createDatabase(TEST_DATABASE, 4).apply {
+            execSQL(
+                "INSERT INTO notes (id, title, body, category, projectId, pinned, archived, createdAt, updatedAt, tags, reminderAt, paperColorKey) " +
+                    "VALUES ('tag-note', 'Visible title', 'Visible body', 'Note', NULL, 0, 0, 10, 20, 'migrationtag', NULL, 'DEFAULT')"
+            )
+            close()
+        }
+        val migrated = helper.runMigrationsAndValidate(TEST_DATABASE, 5, true, NotesDatabase.MIGRATION_4_5)
+        try {
+            migrated.query("SELECT title, tags FROM notes WHERE id = 'tag-note'").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("Visible title", cursor.getString(0))
+                assertEquals("migrationtag", cursor.getString(1))
+            }
+            migrated.query("SELECT docid FROM notes_fts WHERE notes_fts MATCH 'migrationtag'").use { cursor ->
+                assertTrue("Tags must be included in FTS4 after migration", cursor.moveToFirst())
+            }
+        } finally {
+            migrated.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(TEST_DATABASE)
+        }
+    }
+
     private companion object {
         const val TEST_DATABASE = "thoughtsdrafts-v4-migration-test.db"
     }
