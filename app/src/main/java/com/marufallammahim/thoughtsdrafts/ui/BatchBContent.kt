@@ -242,7 +242,7 @@ fun BatchBProjectContent(
     status: ContentStatus, onCreate: (String) -> Unit, onRename: (String, String) -> Unit,
     onArchive: (String) -> Unit, onUnarchive: (String) -> Unit, onDelete: (String) -> Unit,
     onSelectProject: (String) -> Unit, onClearProject: () -> Unit, onOpen: (NoteEntity) -> Unit, onOpenVault: () -> Unit,
-    vaultNoteCount: Int, vaultUnlocked: Boolean
+    vaultNoteCount: Int, vaultUnlocked: Boolean, hidePreviews: Boolean = false
 ) {
     val colors = LocalThoughtsDraftsColors.current
     var name by rememberSaveable { mutableStateOf("") }
@@ -330,7 +330,7 @@ fun BatchBProjectContent(
                 if (projectNotes.isEmpty()) item { Text("No notes in this project.", color = colors.mutedInk) }
                 items(projectNotes, key = { "project-note-" + it.id }) { note ->
                     TextButton(onClick = { onOpen(note) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                        Text(note.title.ifBlank { "Untitled" }, Modifier.fillMaxWidth(), color = colors.ink)
+                        Text(if (hidePreviews) "Private note" else note.title.ifBlank { "Untitled" }, Modifier.fillMaxWidth(), color = colors.ink)
                     }
                 }
             }
@@ -342,7 +342,7 @@ fun BatchBProjectContent(
                     .padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.Description, contentDescription = "Note file", tint = colors.mutedInk, modifier = Modifier.size(18.dp))
                     Column(Modifier.weight(1f).padding(start = 9.dp)) {
-                        Text(note.title.ifBlank { "Untitled" }, color = colors.ink, maxLines = 1)
+                        Text(if (hidePreviews) "Private note" else note.title.ifBlank { "Untitled" }, color = colors.ink, maxLines = 1)
                         Text(recentDateFormat.format(Date(note.updatedAt)), color = colors.mutedInk, style = MaterialTheme.typography.labelSmall)
                     }
                 }
