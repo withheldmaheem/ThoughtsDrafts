@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -75,6 +76,7 @@ import com.marufallammahim.thoughtsdrafts.data.VoiceMemoEntity
 import com.marufallammahim.thoughtsdrafts.media.AndroidVoicePlayback
 import com.marufallammahim.thoughtsdrafts.media.VoiceMemoPanel
 import com.marufallammahim.thoughtsdrafts.ui.theme.LocalThoughtsDraftsColors
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.DateFormat
@@ -250,7 +252,6 @@ fun BatchBProjectContent(
     var editing by remember { mutableStateOf<ProjectEntity?>(null) }
     var deleting by remember { mutableStateOf<ProjectEntity?>(null) }
     var menuProjectId by remember { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             PaperInput(name, { name = it }, Modifier.weight(1f), "Project name")
@@ -313,16 +314,20 @@ fun BatchBProjectContent(
                 item { Text("Archived projects", color = colors.ink, fontWeight = FontWeight.Bold) }
                 items(archivedProjects, key = { "archived-" + it.id }) { p ->
                     var unarchiving by remember(p.id) { mutableStateOf(false) }
-                    val slideX by animateDpAsState(if (unarchiving) 60.dp else 0.dp, tween(160), label = "unarchive-slide")
-                    val rowAlpha by animateFloatAsState(if (unarchiving) 0f else 1f, tween(160), label = "unarchive-fade")
-                    Row(Modifier.animateItem().graphicsLayer { translationX = slideX.toPx(); alpha = rowAlpha }.fillMaxWidth().background(colors.paper, RoundedCornerShape(5.dp)).border(1.dp, colors.border, RoundedCornerShape(5.dp)).padding(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(p.name, Modifier.weight(1f), color = colors.mutedInk)
-                        TextButton(onClick = {
-                            if (!unarchiving) {
-                                unarchiving = true
-                                scope.launch { delay(160); onUnarchive(p.id) }
+                    val slideX = remember(p.id) { Animatable(0f) }
+                    val rowAlpha = remember(p.id) { Animatable(1f) }
+                    LaunchedEffect(unarchiving) {
+                        if (unarchiving) {
+                            coroutineScope {
+                                launch { slideX.animateTo(60f, tween(160)) }
+                                launch { rowAlpha.animateTo(0f, tween(160)) }
                             }
-                        }, enabled = !unarchiving, modifier = Modifier.heightIn(min = 48.dp)) { Text("Unarchive") }
+                            onUnarchive(p.id)
+                        }
+                    }
+                    Row(Modifier.animateItem().graphicsLayer { translationX = slideX.value.dp.toPx(); alpha = rowAlpha.value }.fillMaxWidth().background(colors.paper, RoundedCornerShape(5.dp)).border(1.dp, colors.border, RoundedCornerShape(5.dp)).padding(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(p.name, Modifier.weight(1f), color = colors.mutedInk)
+                        TextButton(onClick = { unarchiving = true }, enabled = !unarchiving, modifier = Modifier.heightIn(min = 48.dp)) { Text("Unarchive") }
                     }
                 }
             }
