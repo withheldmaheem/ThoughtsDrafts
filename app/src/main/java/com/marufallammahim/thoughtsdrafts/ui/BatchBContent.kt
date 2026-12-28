@@ -2,6 +2,7 @@ package com.marufallammahim.thoughtsdrafts.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -9,7 +10,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateColorAsState
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -278,7 +279,7 @@ fun BatchBProjectContent(
                             else -> PaperPalette.OliveMustard
                         }
                         var folderPressed by remember(p.id) { mutableStateOf(false) }
-                        val folderLift by animateDpAsState(if (folderPressed) 5.dp else 0.dp, MotionSpecs.TactileSpring, label = "project-folder-lift")
+                        val folderLift by animateDpAsState(if (folderPressed) 5.dp else 0.dp, MotionSpecs.SlideSpring, label = "project-folder-lift")
                         val folderBorder by animateColorAsState(if (folderPressed) colors.ink else colors.border, tween(120), label = "project-folder-border")
                         Box(Modifier.weight(1f).heightIn(min = 112.dp).clip(FolderTabShape).graphicsLayer { shadowElevation = folderLift.toPx() }.softExtruded(cornerRadius = 8.dp)
                             .background(folderColor, FolderTabShape)
