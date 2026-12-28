@@ -131,7 +131,6 @@ fun ThoughtsDraftsAppV3(
     vaultMessage: String?,
     onVaultUnlock: () -> Unit,
     backupMessage: String?,
-    restoreInProgress: Boolean,
     onBackupExport: (BackupFormat, String?) -> Unit,
     onBackupImport: (BackupFormat, String?) -> Unit,
     restorePreview: BackupRestorePreview?,
