@@ -1,15 +1,27 @@
 package com.marufallammahim.thoughtsdrafts.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import com.marufallammahim.thoughtsdrafts.ui.components.FolderTabShape
 import com.marufallammahim.thoughtsdrafts.ui.components.MotionSpecs
 import com.marufallammahim.thoughtsdrafts.ui.components.maskingTape
@@ -38,6 +50,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material3.Icon
 import androidx.compose.material3.*
@@ -61,6 +74,7 @@ import com.marufallammahim.thoughtsdrafts.media.AndroidVoicePlayback
 import com.marufallammahim.thoughtsdrafts.media.VoiceMemoPanel
 import com.marufallammahim.thoughtsdrafts.ui.theme.LocalThoughtsDraftsColors
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
@@ -89,6 +103,14 @@ fun BatchBTodoContent(tasks: List<TaskEntity>, status: ContentStatus, onToggle: 
     var dateDialog by remember { mutableStateOf(false) }
     val todayStartMillis = remember { todayStart() }
     val dateFormatter = remember { DateFormat.getDateInstance() }
+    val scope = rememberCoroutineScope()
+    val pendingCompletions = remember { mutableStateMapOf<String, Boolean>() }
+    fun toggleTask(task: TaskEntity, checked: Boolean) {
+        if (!task.completed && checked) {
+            pendingCompletions[task.id] = true
+            scope.launch { delay(MotionSpecs.ChecklistDelayMillis); onToggle(task, true); pendingCompletions.remove(task.id) }
+        } else { pendingCompletions.remove(task.id); onToggle(task, checked) }
+    }
     val dueDateFormat = remember { java.text.SimpleDateFormat("MMM d", Locale.getDefault()) }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -111,17 +133,28 @@ fun BatchBTodoContent(tasks: List<TaskEntity>, status: ContentStatus, onToggle: 
         if (tasks.isEmpty() && !status.loading && status.error == null) Text("No tasks yet. Add one above.", color = colors.mutedInk)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(tasks, key = { it.id }) { task ->
+                val displayChecked = pendingCompletions[task.id] ?: task.completed
+                val strikeProgress by animateFloatAsState(if (displayChecked) 1f else 0f, tween(MotionSpecs.CheckboxMillis), label = "todo-strike")
+                val textAlpha by animateFloatAsState(if (displayChecked) .5f else 1f, tween(MotionSpecs.CheckboxMillis), label = "todo-text-alpha")
                 val overdue = !task.completed && task.dueAt?.let { it < todayStartMillis } == true
                 Row(Modifier.animateItem().fillMaxWidth().heightIn(min = 52.dp)
                     .softExtruded(cornerRadius = 2.dp)
                     .background(when { task.completed -> colors.teal; task.priority <= 0 || overdue -> colors.coral; task.priority == 1 -> colors.mustard; else -> colors.paper }, RoundedCornerShape(2.dp))
                     .then(if (!colors.isAmoled) Modifier.maskingTape(widthFraction = .16f, angleDegrees = if (task.id.hashCode() % 2 == 0) -12f else 12f) else Modifier)
-                    .paperPress(onClick = { onToggle(task, !task.completed) }).padding(horizontal = 4.dp),
+                    .paperPress(onClick = { toggleTask(task, !displayChecked) }).padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PaperCheckbox(task.completed, { onToggle(task, it) }, Modifier.semantics { contentDescription = if (task.completed) "Mark ${task.title} incomplete" else "Mark ${task.title} complete" })
-                    Text(task.title, Modifier.weight(1f), color = colors.ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        textDecoration = if (task.completed) TextDecoration.LineThrough else TextDecoration.None)
+                    PaperCheckbox(displayChecked, { toggleTask(task, it) }, Modifier.semantics { contentDescription = if (task.completed) "Mark ${task.title} incomplete" else "Mark ${task.title} complete" })
+                    Text(task.title, Modifier.weight(1f).drawWithContent {
+                        drawContent()
+                        if (strikeProgress > 0f) drawLine(
+                            color = colors.ink.copy(alpha = .65f),
+                            start = androidx.compose.ui.geometry.Offset(0f, size.height / 2f),
+                            end = androidx.compose.ui.geometry.Offset(size.width * strikeProgress, size.height / 2f),
+                            strokeWidth = 1.5.dp.toPx()
+                        )
+                    }.graphicsLayer { alpha = textAlpha }, color = colors.ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        textDecoration = TextDecoration.None)
                     val badge = if (task.completed) "Done" else if (overdue) "Overdue" else task.dueAt?.let { dueDateFormat.format(Date(it)) } ?: "P${task.priority}"
                     Box(Modifier.background(if (colors.isAmoled) colors.surface.copy(alpha = .75f) else Color.White.copy(alpha = .32f), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 4.dp)) {
                         Text(badge, color = colors.ink, style = MaterialTheme.typography.labelSmall, maxLines = 1)
@@ -230,7 +263,9 @@ fun BatchBProjectContent(
                     rowProjects.forEach { p ->
                         val countFlow = remember(p.id) { observeActiveNoteCount(p.id) }
                         val activeCount by countFlow.collectAsState(initial = 0)
-                        val animatedProgress by androidx.compose.animation.core.animateFloatAsState((activeCount / 20f).coerceIn(.04f, 1f), animationSpec = androidx.compose.animation.core.tween(300), label = "project-note-progress")
+                        var progressStarted by remember(p.id) { mutableStateOf(false) }
+                        LaunchedEffect(Unit) { progressStarted = true }
+                        val animatedProgress by animateFloatAsState(if (progressStarted) (activeCount / 20f).coerceIn(.04f, 1f) else 0f, animationSpec = tween(240), label = "project-note-progress")
                         val folderColor = if (colors.isAmoled) colors.paper else when (Math.floorMod(p.id.hashCode(), 5)) {
                             0 -> colors.mustard
                             1 -> colors.coral
@@ -238,10 +273,12 @@ fun BatchBProjectContent(
                             3 -> PaperPalette.WarmIvory
                             else -> PaperPalette.OliveMustard
                         }
-                        Box(Modifier.weight(1f).heightIn(min = 112.dp).clip(FolderTabShape).softExtruded(cornerRadius = 8.dp)
+                        var folderPressed by remember(p.id) { mutableStateOf(false) }
+                        val folderLift by animateDpAsState(if (folderPressed) 5.dp else 0.dp, MotionSpecs.TactileSpring, label = "project-folder-lift")
+                        Box(Modifier.weight(1f).heightIn(min = 112.dp).clip(FolderTabShape).graphicsLayer { shadowElevation = folderLift.toPx() }.softExtruded(cornerRadius = 8.dp)
                             .background(folderColor, FolderTabShape)
                             .then(if (colors.isAmoled) Modifier else Modifier.maskingTape(widthFraction = .22f, angleDegrees = 12f))
-                            .paperPress(onClick = { onSelectProject(p.id) }).padding(start = 9.dp, top = 19.dp, end = 7.dp, bottom = 7.dp)) {
+                            .paperPress(onPressState = { folderPressed = it }, onClick = { onSelectProject(p.id) }).padding(start = 9.dp, top = 19.dp, end = 7.dp, bottom = 7.dp)) {
                             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     Text(p.name, Modifier.weight(1f), color = colors.ink, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -269,9 +306,17 @@ fun BatchBProjectContent(
             if (archivedProjects.isNotEmpty()) {
                 item { Text("Archived projects", color = colors.ink, fontWeight = FontWeight.Bold) }
                 items(archivedProjects, key = { "archived-" + it.id }) { p ->
-                    Row(Modifier.animateItem().fillMaxWidth().background(colors.paper, RoundedCornerShape(5.dp)).border(1.dp, colors.border, RoundedCornerShape(5.dp)).padding(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    var unarchiving by remember(p.id) { mutableStateOf(false) }
+                    val slideX by animateDpAsState(if (unarchiving) 60.dp else 0.dp, tween(160), label = "unarchive-slide")
+                    val rowAlpha by animateFloatAsState(if (unarchiving) 0f else 1f, tween(160), label = "unarchive-fade")
+                    Row(Modifier.animateItem().graphicsLayer { translationX = slideX.toPx(); alpha = rowAlpha }.fillMaxWidth().background(colors.paper, RoundedCornerShape(5.dp)).border(1.dp, colors.border, RoundedCornerShape(5.dp)).padding(5.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(p.name, Modifier.weight(1f), color = colors.mutedInk)
-                        TextButton(onClick = { onUnarchive(p.id) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Unarchive") }
+                        TextButton(onClick = {
+                            if (!unarchiving) {
+                                unarchiving = true
+                                scope.launch { delay(160); onUnarchive(p.id) }
+                            }
+                        }, enabled = !unarchiving, modifier = Modifier.heightIn(min = 48.dp)) { Text("Unarchive") }
                     }
                 }
             }
@@ -306,7 +351,14 @@ fun BatchBProjectContent(
                 Row(Modifier.fillMaxWidth().height(48.dp).tornPaperHeader(paper = colors.vault, ink = colors.ink)
                     .then(if (colors.isAmoled) Modifier else Modifier.maskingTape(widthFraction = .13f, angleDegrees = -30f, anchor = TapeAnchor.TopStart).maskingTape(widthFraction = .13f, angleDegrees = 30f, anchor = TapeAnchor.TopEnd))
                     .paperPress(onClick = onOpenVault).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.Lock, contentDescription = "Encrypted Vault", tint = Color(0xFFCFCFC8), modifier = Modifier.size(20.dp))
+                    if (vaultUnlocked) {
+                        val unlockScale by animateFloatAsState(1.12f, MotionSpecs.TactileSpring, label = "vault-unlock-pop")
+                        Crossfade(targetState = true, animationSpec = tween(140), label = "vault-lock-icon") {
+                            Icon(Icons.Rounded.LockOpen, contentDescription = "Vault unlocked", tint = Color(0xFFCFCFC8), modifier = Modifier.size(20.dp).graphicsLayer { scaleX = unlockScale; scaleY = unlockScale })
+                        }
+                    } else {
+                        Icon(Icons.Outlined.Lock, contentDescription = "Encrypted Vault", tint = Color(0xFFCFCFC8), modifier = Modifier.size(20.dp))
+                    }
                     Text("Encrypted Vault", Modifier.weight(1f).padding(start = 8.dp), color = Color(0xFFF4F2EA), fontWeight = FontWeight.SemiBold)
                     Text(if (vaultUnlocked) "• $vaultNoteCount" else "Locked", color = Color(0xFFB7B7B0), style = MaterialTheme.typography.labelMedium)
                 }
