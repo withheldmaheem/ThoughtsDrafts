@@ -574,7 +574,7 @@ private fun V3BottomNavigation(selected: V3Tab, haptics: Boolean, onSelect: (V3T
         BoxWithConstraints(Modifier.fillMaxWidth().height(64.dp)) {
             val slotWidth = maxWidth / 5f
             val indicatorOffset by animateDpAsState(
-                targetValue = slotWidth * selected.ordinal,
+                targetValue = slotWidth * selected.ordinal.toFloat(),
                 animationSpec = MotionSpecs.SlideSpring,
                 label = "nav-pill-slide"
             )
@@ -963,7 +963,7 @@ private fun SettingLineV3(title: String, options: List<Pair<String, String>>, se
         Text(title, color = colors.ink, fontWeight = FontWeight.SemiBold)
         BoxWithConstraints(Modifier.fillMaxWidth().height(38.dp).background(colors.surface, RoundedCornerShape(10.dp)).border(1.dp, colors.border, RoundedCornerShape(10.dp))) {
             val slotWidth = maxWidth / options.size
-            val offset by animateDpAsState(slotWidth * selectedIndex, MotionSpecs.SlideSpring, label = "setting-segment-slide")
+            val offset by animateDpAsState(slotWidth * selectedIndex.toFloat(), MotionSpecs.SlideSpring, label = "setting-segment-slide")
             Box(Modifier.offset(x = offset).width(slotWidth).fillMaxHeight().padding(2.dp).background(selectedBg, RoundedCornerShape(8.dp)))
             Row(Modifier.fillMaxSize()) {
                 options.forEach { (value, label) ->
