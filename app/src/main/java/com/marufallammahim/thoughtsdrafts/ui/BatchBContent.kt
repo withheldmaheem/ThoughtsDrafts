@@ -7,6 +7,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -259,6 +261,7 @@ fun BatchBProjectContent(
         val recentDateFormat = remember { DateFormat.getDateTimeInstance() }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             items(projects.chunked(3), key = { row -> row.joinToString("-") { it.id } }) { rowProjects ->
+                AnimatedVisibility(visible = selectedProjectId == null, enter = slideInHorizontally(tween(180)) { -it / 5 } + fadeIn(tween(180)), exit = slideOutHorizontally(tween(160)) { -it } + fadeOut(tween(140))) {
                 Row(Modifier.animateItem().fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     rowProjects.forEach { p ->
                         val countFlow = remember(p.id) { observeActiveNoteCount(p.id) }
@@ -302,6 +305,7 @@ fun BatchBProjectContent(
                     }
                     repeat(3 - rowProjects.size) { Spacer(Modifier.weight(1f)) }
                 }
+                }
             }
             if (archivedProjects.isNotEmpty()) {
                 item { Text("Archived projects", color = colors.ink, fontWeight = FontWeight.Bold) }
@@ -322,15 +326,19 @@ fun BatchBProjectContent(
             }
             if (selectedProjectId != null) {
                 item {
+                    AnimatedVisibility(visible = true, enter = slideInHorizontally(tween(180)) { it } + fadeIn(tween(180)), exit = slideOutHorizontally(tween(140)) { it } + fadeOut(tween(120))) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("Project notes", Modifier.weight(1f), color = colors.ink, fontWeight = FontWeight.Bold)
                         TextButton(onClick = onClearProject, modifier = Modifier.heightIn(min = 48.dp)) { Text("All projects") }
                     }
+                    }
                 }
                 if (projectNotes.isEmpty()) item { Text("No notes in this project.", color = colors.mutedInk) }
                 items(projectNotes, key = { "project-note-" + it.id }) { note ->
-                    TextButton(onClick = { onOpen(note) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                        Text(if (hidePreviews) "Private note" else note.title.ifBlank { "Untitled" }, Modifier.fillMaxWidth(), color = colors.ink)
+                    AnimatedVisibility(visible = true, enter = slideInHorizontally(tween(180)) { it } + fadeIn(tween(180)), exit = slideOutHorizontally(tween(140)) { it } + fadeOut(tween(120))) {
+                        TextButton(onClick = { onOpen(note) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).animateItem()) {
+                            Text(if (hidePreviews) "Private note" else note.title.ifBlank { "Untitled" }, Modifier.fillMaxWidth(), color = colors.ink)
+                        }
                     }
                 }
             }
