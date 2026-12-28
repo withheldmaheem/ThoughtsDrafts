@@ -31,6 +31,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -59,10 +60,12 @@ import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -149,8 +152,12 @@ fun ThoughtsDraftsAppV3(
     val projectsStatus by viewModel.projectsStatus.collectAsStateWithLifecycle()
     val vaultNotes by viewModel.vaultNotes.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val homeListState = rememberLazyListState()
+    val homeGridState = rememberLazyGridState()
+    var isScrollingDown by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     var activeTab by rememberSaveable { mutableStateOf(V3Tab.HOME) }
+    val fabSize by animateDpAsState(if (activeTab == V3Tab.HOME && isScrollingDown) 52.dp else 56.dp, tween(180), label = "compact-home-fab")
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf("All") }
     var editorOpen by rememberSaveable { mutableStateOf(false) }
@@ -166,6 +173,19 @@ fun ThoughtsDraftsAppV3(
     var selectedProjectId by rememberSaveable { mutableStateOf<String?>(null) }
     var openVaultSection by rememberSaveable { mutableStateOf(false) }
     var month by rememberSaveable { mutableStateOf(YearMonth.now()) }
+    LaunchedEffect(preferences.viewMode) {
+        var previousIndex = 0
+        var previousOffset = 0
+        snapshotFlow {
+            if (preferences.viewMode == "LIST") homeListState.firstVisibleItemIndex to homeListState.firstVisibleItemScrollOffset
+            else homeGridState.firstVisibleItemIndex to homeGridState.firstVisibleItemScrollOffset
+        }.collect { (index, offset) ->
+            isScrollingDown = index > previousIndex || (index == previousIndex && offset > previousOffset)
+            if (index == 0 && offset == 0) isScrollingDown = false
+            previousIndex = index
+            previousOffset = offset
+        }
+    }
     LaunchedEffect(initialNoteId) {
         if (!initialNoteId.isNullOrBlank()) {
             editorNoteId = initialNoteId
@@ -253,6 +273,7 @@ fun ThoughtsDraftsAppV3(
     }
 
     fun beginTransactionDelete(id: String) {
+        hapticTick()
         scope.launch {
             val transaction = viewModel.getTransaction(id) ?: return@launch
             cancelPreviousUndo()
@@ -331,23 +352,28 @@ fun ThoughtsDraftsAppV3(
                         if (activeTab == V3Tab.HOME) {
                             AnimatedVisibility(
                                 visible = quickActionsExpanded,
-                                enter = fadeIn(tween(MotionSpecs.FabExpandMillis)) + androidx.compose.animation.slideInVertically(tween(MotionSpecs.FabExpandMillis)) { it / 3 },
-                                exit = fadeOut(tween(MotionSpecs.FabExpandMillis)) + androidx.compose.animation.slideOutVertically(tween(MotionSpecs.FabExpandMillis)) { it / 3 }
-                            ) { QuickActionPill("List", Icons.Outlined.CheckBox) { openNewNote("Note", initialBody = "- [ ] ") } }
+                                enter = fadeIn(tween(160)) + androidx.compose.animation.slideInVertically(tween(160)) { it / 3 } + scaleIn(tween(160), initialScale = .85f),
+                                exit = fadeOut(tween(120)) + androidx.compose.animation.slideOutVertically(tween(120)) { it / 3 } + scaleOut(tween(120), targetScale = .85f)
+                            ) { QuickActionPill("Audio", Icons.Outlined.Mic) { openNewNote("Note", startAudioPanel = true) } }
                             AnimatedVisibility(
                                 visible = quickActionsExpanded,
-                                enter = fadeIn(tween(MotionSpecs.FabExpandMillis, delayMillis = 35)) + androidx.compose.animation.slideInVertically(tween(MotionSpecs.FabExpandMillis, delayMillis = 35)) { it / 3 },
-                                exit = fadeOut(tween(MotionSpecs.FabExpandMillis)) + androidx.compose.animation.slideOutVertically(tween(MotionSpecs.FabExpandMillis)) { it / 3 }
-                            ) { QuickActionPill("Audio", Icons.Outlined.Mic) { openNewNote("Note", startAudioPanel = true) } }
+                                enter = fadeIn(tween(160, delayMillis = MotionSpecs.StaggerStepMillis.toInt())) + androidx.compose.animation.slideInVertically(tween(160, delayMillis = MotionSpecs.StaggerStepMillis.toInt())) { it / 3 } + scaleIn(tween(160, delayMillis = MotionSpecs.StaggerStepMillis.toInt()), initialScale = .85f),
+                                exit = fadeOut(tween(120)) + androidx.compose.animation.slideOutVertically(tween(120)) { it / 3 } + scaleOut(tween(120), targetScale = .85f)
+                            ) { QuickActionPill("List", Icons.Outlined.CheckBox) { openNewNote("Note", initialBody = "- [ ] ") } }
+                            val moreRotation by animateFloatAsState(if (quickActionsExpanded) 90f else 0f, MotionSpecs.TactileSpring, label = "fab-more-rotate")
                             Box(
                                 Modifier.size(48.dp).background(colors.surface, CircleShape)
                                     .border(1.dp, colors.border, CircleShape)
                                     .paperPress(hapticsEnabled = preferences.haptics, onClick = { quickActionsExpanded = !quickActionsExpanded }),
                                 contentAlignment = Alignment.Center
-                            ) { Text("⋯", color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 20.sp) }
+                            ) {
+                                Crossfade(targetState = quickActionsExpanded, animationSpec = tween(MotionSpecs.MenuMillis), label = "fab-more-icon") { expanded ->
+                                    Icon(if (expanded) Icons.Rounded.Close else Icons.Rounded.MoreHoriz, contentDescription = if (expanded) "Close quick actions" else "More quick actions", tint = colors.ink, modifier = Modifier.graphicsLayer { rotationZ = moreRotation })
+                                }
+                            }
                         }
                         Box(
-                            Modifier.size(56.dp).softExtruded(cornerRadius = 28.dp)
+                            Modifier.size(fabSize).softExtruded(cornerRadius = 28.dp)
                                 .background(colors.coral, CircleShape)
                                 .paperPress(hapticsEnabled = preferences.haptics, onClick = {
                                     if (activeTab == V3Tab.TRANSACTION) quickAddSignal++ else openNewNote()
@@ -358,6 +384,15 @@ fun ThoughtsDraftsAppV3(
                 }
             }
         ) { padding ->
+            Box(Modifier.fillMaxSize()) {
+            AnimatedVisibility(
+                visible = quickActionsExpanded && activeTab == V3Tab.HOME,
+                modifier = Modifier.fillMaxSize(),
+                enter = fadeIn(tween(150)),
+                exit = fadeOut(tween(130))
+            ) {
+                Box(Modifier.fillMaxSize().background(if (colors.isAmoled) Color.Black.copy(alpha = .55f) else colors.ink.copy(alpha = .24f)).clickable { quickActionsExpanded = false })
+            }
             Column(
                 Modifier.fillMaxSize().padding(padding).statusBarsPadding()
                     .padding(horizontal = 14.dp, vertical = 8.dp)
@@ -413,6 +448,8 @@ fun ThoughtsDraftsAppV3(
                                 layoutDensity = preferences.layoutDensity,
                                 cardTilt = preferences.cardTilt,
                                 hidePreviews = preferences.hidePreviews,
+                                listState = homeListState,
+                                gridState = homeGridState,
                                 onOpen = { note ->
                                     if (note.id != pendingDeleteId) {
                                         editorNoteId = note.id
@@ -508,6 +545,7 @@ fun ThoughtsDraftsAppV3(
                     dismissButton = { TextButton(onClick = onDismissRestore) { Text("Cancel") } }
                 )
             }
+            }
         }
 
     }
@@ -565,6 +603,8 @@ private fun HomeNotes(
     layoutDensity: String,
     cardTilt: Boolean,
     hidePreviews: Boolean,
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    gridState: androidx.compose.foundation.lazy.grid.LazyGridState,
     onOpen: (NoteEntity) -> Unit
 ) {
     val colors = LocalThoughtsDraftsColors.current
@@ -575,11 +615,12 @@ private fun HomeNotes(
         label = "home-view-mode"
     ) { targetMode ->
         if (targetMode == "LIST") {
-            LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(spacing), contentPadding = PaddingValues(bottom = 90.dp)) {
+            LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(spacing), contentPadding = PaddingValues(bottom = 90.dp)) {
                 items(notes, key = { it.id }) { note -> NoteCardV3(note, true, cardTilt, layoutDensity, hidePreviews, onOpen, Modifier.animateItem()) }
             }
         } else {
             LazyVerticalGrid(
+                state = gridState,
                 columns = GridCells.Fixed(if (layoutDensity == "COMPACT") 3 else 2),
                 modifier = Modifier.fillMaxSize(),
                 horizontalArrangement = Arrangement.spacedBy(spacing),
