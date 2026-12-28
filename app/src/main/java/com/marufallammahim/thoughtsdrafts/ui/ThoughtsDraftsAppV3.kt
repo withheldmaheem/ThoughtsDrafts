@@ -511,7 +511,8 @@ fun ThoughtsDraftsAppV3(
                             },
                             onOpenVault = { activeTab = V3Tab.SETTINGS; openVaultSection = true },
                             vaultNoteCount = vaultNotes.size,
-                            vaultUnlocked = vaultUnlocked
+                            vaultUnlocked = vaultUnlocked,
+                            hidePreviews = preferences.hidePreviews
                         )
                         V3Tab.SETTINGS -> V3SettingsContent(
                             preferences = preferences,
