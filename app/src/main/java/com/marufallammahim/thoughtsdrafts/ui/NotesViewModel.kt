@@ -182,13 +182,22 @@ class NotesViewModel private constructor(
     suspend fun deleteTransactionAndWait(id: String) =
         database.transactionDao().delete(id)
 
-    suspend fun exportSnapshot(): BackupSnapshot = repository.exportSnapshot(projectRepository.exportProjects())
-    suspend fun previewRestore(snapshot: BackupSnapshot): BackupRestorePreview = repository.previewRestore(snapshot)
+    suspend fun exportSnapshot(): BackupSnapshot =
+        repository.exportSnapshot(projectRepository.exportProjects()).copy(
+            transactions = database.transactionDao().getAll()
+        )
+
+    suspend fun previewRestore(snapshot: BackupSnapshot): BackupRestorePreview =
+        repository.previewRestore(snapshot)
+
     suspend fun restoreSnapshot(snapshot: BackupSnapshot) = database.withTransaction {
         database.projectDao().upsertProjects(snapshot.projects)
         database.notesDao().restoreSnapshot(snapshot.notes, snapshot.tasks)
+        database.transactionDao().upsertAll(snapshot.transactions)
     }
-    suspend fun saveVaultNote(text: String, id: String? = null) = vaultRepository.save(text, id ?: java.util.UUID.randomUUID().toString())
+
+    suspend fun saveVaultNote(text: String, id: String? = null) =
+        vaultRepository.save(text, id ?: java.util.UUID.randomUUID().toString())
     suspend fun deleteVaultNote(id: String) = vaultRepository.delete(id)
     fun lockVault() = VaultSession.appSession.lock()
 
