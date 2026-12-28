@@ -8,15 +8,28 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -132,19 +145,27 @@ fun NoteReaderEditorScreen(
     var leaveConfirmOpen by remember { mutableStateOf(false) }
     var showAudioPanel by rememberSaveable(sessionId) { mutableStateOf(startAudioPanel) }
     var showFormatStrip by remember { mutableStateOf(false) }
+    var reminderShakeTrigger by remember { mutableIntStateOf(0) }
+    var saveCompleted by remember { mutableStateOf(false) }
+    val bodyFlash = remember { Animatable(Color.Transparent, androidx.compose.animation.VectorConverter) }
+    val undoNudge = remember { Animatable(0f) }
+    val redoNudge = remember { Animatable(0f) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> reminderPermissionDenied = !granted }
     val titleFocus = remember { FocusRequester() }
     val bodyFocus = remember { FocusRequester() }
     val body = bodyValue.text
     val history = EditorTextHistory(historyEntries, historyIndex)
     val paperAccent = when (paperColorKey) { "MUSTARD" -> PaperPalette.Mustard; "CORAL" -> PaperPalette.Coral; "TEAL" -> PaperPalette.Teal; else -> PaperPalette.WarmIvory }
-    val bg = when {
+    val rawBg = when {
         colors.isAmoled -> if (paperColorKey == "DEFAULT" || paperColorKey == "IVORY") colors.canvas else colors.surface
         paperColorKey == "MUSTARD" -> PaperPalette.Mustard
         paperColorKey == "CORAL" -> PaperPalette.Coral
         paperColorKey == "TEAL" -> PaperPalette.Teal
         else -> PaperPalette.WarmIvory
     }
+    val bg by animateColorAsState(rawBg, tween(MotionSpecs.PaperBgMillis), label = "paper-bg-color")
+    val animatedAccent by animateColorAsState(paperAccent, tween(MotionSpecs.PaperBgMillis), label = "paper-accent-color")
+    LaunchedEffect(reminderAt) { if (reminderAt != null) reminderShakeTrigger++ }
     val dirty = title != (note?.title.orEmpty()) || tags != (note?.tags.orEmpty()) ||
         body != (note?.body.orEmpty()) || paperColorKey != (note?.paperColorKey ?: "DEFAULT") ||
         reminderAt != note?.reminderAt || pinned != (note?.pinned ?: false) ||
@@ -203,6 +224,10 @@ fun NoteReaderEditorScreen(
             val saved = makeNote()
             onSave(saved)
             noteId = saved.id
+            saveCompleted = true
+            kotlinx.coroutines.delay(90)
+            saveCompleted = false
+            kotlinx.coroutines.delay(90)
             mode = ReaderMode.VIEW
             showAudioPanel = false
             showFormatStrip = false
@@ -218,11 +243,11 @@ fun NoteReaderEditorScreen(
     Column(
         Modifier.fillMaxSize().background(bg)
             .then(if (colors.isAmoled) Modifier else Modifier.dotGridBackground(colors.mutedInk.copy(alpha = .14f), 14.dp, .7.dp))
-            .then(if (colors.isAmoled && paperColorKey !in listOf("DEFAULT", "IVORY")) Modifier.border(1.dp, paperAccent.copy(alpha = .72f)) else Modifier)
+            .then(if (colors.isAmoled && paperColorKey !in listOf("DEFAULT", "IVORY")) Modifier.border(1.dp, animatedAccent.copy(alpha = .72f)) else Modifier)
             .statusBarsPadding().navigationBarsPadding().imePadding()
     ) {
         Row(
-            Modifier.fillMaxWidth().height(56.dp).then(if (colors.isAmoled && paperColorKey !in listOf("DEFAULT", "IVORY")) Modifier.background(paperAccent.copy(alpha = .10f)) else Modifier).padding(horizontal = 8.dp),
+            Modifier.fillMaxWidth().height(56.dp).then(if (colors.isAmoled && paperColorKey !in listOf("DEFAULT", "IVORY")) Modifier.background(animatedAccent.copy(alpha = .10f)) else Modifier).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = {
@@ -233,7 +258,8 @@ fun NoteReaderEditorScreen(
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = colors.ink)
             }
             Spacer(Modifier.weight(1f))
-            if (mode == ReaderMode.VIEW) {
+            AnimatedContent(targetState = mode, transitionSpec = { (fadeIn(tween(160)) + androidx.compose.animation.slideInHorizontally(tween(160)) { it / 5 }) togetherWith (fadeOut(tween(120)) + androidx.compose.animation.slideOutHorizontally(tween(120)) { -it / 5 }) }, label = "editor-topbar-actions") { actionMode ->
+            if (actionMode == ReaderMode.VIEW) {
                 IconButton(onClick = {
                     val shareText = title + "\n\n" + body
                     val intent = Intent(Intent.ACTION_SEND).apply {
@@ -249,6 +275,7 @@ fun NoteReaderEditorScreen(
                         Icon(Icons.Outlined.Palette, contentDescription = "Paper color", tint = colors.ink)
                     }
                     DropdownMenu(expanded = paletteExpanded, onDismissRequest = { paletteExpanded = false }) {
+                        AnimatedVisibility(visible = true, enter = expandVertically(tween(160)) + fadeIn(tween(150)), exit = shrinkVertically(tween(120)) + fadeOut(tween(110))) {
                         Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             listOf("IVORY", "MUSTARD", "CORAL", "TEAL").forEach { key ->
                                 val swatch = when (key) {
@@ -267,9 +294,11 @@ fun NoteReaderEditorScreen(
                                         }),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    if (paperColorKey == key) Text("✓", color = PaperPalette.Ink, fontWeight = FontWeight.Bold)
+                                    val checkScale by animateFloatAsState(if (paperColorKey == key) 1f else 0f, MotionSpecs.TactileSpring, label = "paper-swatch-check")
+                                    if (paperColorKey == key) Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = PaperPalette.Ink, modifier = Modifier.graphicsLayer { scaleX = checkScale; scaleY = checkScale })
                                 }
                             }
+                        }
                         }
                     }
                 }
@@ -292,26 +321,33 @@ fun NoteReaderEditorScreen(
                 }
             } else {
                 IconButton(onClick = {
+                    scope.launch { undoNudge.animateTo(-4f, tween(60)); undoNudge.animateTo(0f, tween(60)) }
                     val previous = history.undo()
                     historyEntries = previous.entries
                     historyIndex = previous.index
                     val cursor = bodyValue.selection.start.coerceIn(0, previous.current.length)
                     bodyValue = TextFieldValue(previous.current, TextRange(cursor))
                 }, enabled = history.canUndo, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = "Undo", tint = if (history.canUndo) colors.ink else colors.mutedInk.copy(alpha = .4f))
+                    val undoAlpha by animateFloatAsState(if (history.canUndo) 1f else .38f, tween(120), label = "undo-alpha")
+                    Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = "Undo", tint = colors.ink.copy(alpha = undoAlpha), modifier = Modifier.graphicsLayer { translationX = undoNudge.value.dp.toPx() })
                 }
                 IconButton(onClick = {
+                    scope.launch { redoNudge.animateTo(4f, tween(60)); redoNudge.animateTo(0f, tween(60)) }
                     val next = history.redo()
                     historyEntries = next.entries
                     historyIndex = next.index
                     val cursor = bodyValue.selection.start.coerceIn(0, next.current.length)
                     bodyValue = TextFieldValue(next.current, TextRange(cursor))
                 }, enabled = history.canRedo, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.AutoMirrored.Rounded.Redo, contentDescription = "Redo", tint = if (history.canRedo) colors.ink else colors.mutedInk.copy(alpha = .4f))
+                    val redoAlpha by animateFloatAsState(if (history.canRedo) 1f else .38f, tween(120), label = "redo-alpha")
+                    Icon(Icons.AutoMirrored.Rounded.Redo, contentDescription = "Redo", tint = colors.ink.copy(alpha = redoAlpha), modifier = Modifier.graphicsLayer { translationX = redoNudge.value.dp.toPx() })
                 }
                 IconButton(onClick = ::saveAndView, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Rounded.Check, contentDescription = "Save note", tint = colors.coral, modifier = Modifier.size(26.dp))
+                    val saveScale by animateFloatAsState(if (saveCompleted) 1.22f else 1f, tween(90), label = "save-pulse")
+                    val saveTint by animateColorAsState(if (saveCompleted) colors.teal else colors.coral, tween(180), label = "save-tint")
+                    Icon(Icons.Rounded.Check, contentDescription = "Save note", tint = saveTint, modifier = Modifier.size(26.dp).graphicsLayer { scaleX = saveScale; scaleY = saveScale })
                 }
+            }
             }
         }
 
@@ -331,12 +367,14 @@ fun NoteReaderEditorScreen(
                     val metadata = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(note?.updatedAt ?: System.currentTimeMillis()))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(metadata + "  |  " + body.length + " characters", color = colors.mutedInk, fontSize = 12.sp)
-                        reminderAt?.let {
+                        AnimatedVisibility(visible = reminderAt != null, enter = fadeIn(tween(160)) + scaleIn(tween(160)), exit = fadeOut(tween(120))) {
+                            reminderAt?.let {
                             Surface(color = if (colors.isAmoled) colors.surface else PaperPalette.WarmIvory, shape = RoundedCornerShape(50)) {
                                 Row(Modifier.padding(horizontal = 7.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Outlined.Alarm, contentDescription = null, tint = colors.ink, modifier = Modifier.size(14.dp))
+                                    Icon(Icons.Outlined.Alarm, contentDescription = null, tint = colors.ink, modifier = Modifier.size(14.dp).graphicsLayer { rotationZ = if (reminderShakeTrigger > 0) 0f else 0f })
                                     Text(DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it)), color = colors.ink, fontSize = 11.sp)
                                 }
+                            }
                             }
                         }
                     }
