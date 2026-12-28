@@ -160,7 +160,9 @@ fun ThoughtsDraftsAppV3(
     var isScrollingDown by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     var activeTab by rememberSaveable { mutableStateOf(V3Tab.HOME) }
-    val fabSize by animateDpAsState(if (activeTab == V3Tab.HOME && isScrollingDown) 52.dp else 56.dp, tween(180), label = "compact-home-fab")
+    val compactFab = activeTab == V3Tab.HOME && isScrollingDown
+    val fabHeight by animateDpAsState(if (compactFab) 52.dp else 56.dp, tween(180), label = "compact-home-fab-height")
+    val fabWidth by animateDpAsState(if (compactFab) 52.dp else 100.dp, tween(180), label = "compact-home-fab-width")
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf("All") }
     var editorOpen by rememberSaveable { mutableStateOf(false) }
@@ -382,13 +384,20 @@ fun ThoughtsDraftsAppV3(
                             }
                         }
                         Box(
-                            Modifier.size(fabSize).softExtruded(cornerRadius = 28.dp)
-                                .background(colors.coral, CircleShape)
+                            Modifier.size(fabWidth, fabHeight).softExtruded(cornerRadius = 28.dp)
+                                .background(colors.coral, RoundedCornerShape(50))
                                 .paperPress(hapticsEnabled = preferences.haptics, onClick = {
                                     if (activeTab == V3Tab.TRANSACTION) quickAddSignal++ else openNewNote()
                                 }),
                             contentAlignment = Alignment.Center
-                        ) { Icon(Icons.Rounded.Add, contentDescription = if (activeTab == V3Tab.TRANSACTION) "Add transaction" else "Create note", tint = Color(0xFF5E281E), modifier = Modifier.size(28.dp)) }
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Icon(Icons.Rounded.Add, contentDescription = if (activeTab == V3Tab.TRANSACTION) "Add transaction" else "Create note", tint = Color(0xFF5E281E), modifier = Modifier.size(28.dp))
+                                AnimatedVisibility(visible = !compactFab, enter = fadeIn(tween(120)) + scaleIn(tween(120), initialScale = .8f), exit = fadeOut(tween(100)) + scaleOut(tween(100), targetScale = .8f)) {
+                                    Text(if (activeTab == V3Tab.TRANSACTION) "Add" else "New", color = Color(0xFF5E281E), fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -459,6 +468,7 @@ fun ThoughtsDraftsAppV3(
                                 hidePreviews = preferences.hidePreviews,
                                 listState = homeListState,
                                 gridState = homeGridState,
+                                onCreate = { openNewNote() },
                                 onOpen = { note ->
                                     if (note.id != pendingDeleteId) {
                                         editorNoteId = note.id
@@ -620,6 +630,7 @@ private fun HomeNotes(
     hidePreviews: Boolean,
     listState: androidx.compose.foundation.lazy.LazyListState,
     gridState: androidx.compose.foundation.lazy.grid.LazyGridState,
+    onCreate: () -> Unit,
     onOpen: (NoteEntity) -> Unit
 ) {
     val colors = LocalThoughtsDraftsColors.current
@@ -662,7 +673,8 @@ private fun HomeNotes(
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Outlined.Description, contentDescription = null, tint = colors.mutedInk, modifier = Modifier.size(36.dp).graphicsLayer { translationY = floatY })
                 Text("Nothing here yet.", color = colors.mutedInk)
-                Text("Tap + to capture a thought.", color = colors.mutedInk, modifier = Modifier.graphicsLayer { scaleX = ctaScale; scaleY = ctaScale })
+                Text("Tap + to capture a thought.", color = colors.mutedInk)
+                Button(onClick = onCreate, modifier = Modifier.graphicsLayer { scaleX = ctaScale; scaleY = ctaScale }) { Text("Create a note") }
             }
         }
     }
