@@ -231,3 +231,14 @@ Format: Date | Branch Name | Base | Purpose | Status | Key Files Touched
 | Date | Branch | Starting point | Scope | Status |
 |---|---|---|---|---|
 | 2026-12-29 | `feat/v3-reader-editor-transactions` | `54febae6b3636c7f7cbc9c038544ca33bdfe9dbd` | Pending-delete visibility/open guards, consistent Settings Vault payload encoding, attached-audio loss warning and synchronized project documentation | In progress; current patch CI pending; `main` untouched |
+
+
+## Motion and interaction decisions — 2026-12-29
+
+1. **Motion budget:** Use standard Jetpack Compose animation APIs for UI state transitions. Ordinary finite transitions stay crisp (typically 120–250ms, never intentionally over 300ms); explicitly requested 5-second Undo progress, 1,600ms breathing and 700ms recording pulse are functional/repeating exceptions.
+2. **Shared motion tokens:** Keep timing and springs centralized in `ui/components/MotionSpecs.kt`. Use `graphicsLayer` for visual transforms where possible; do not animate layout constraints frame-by-frame.
+3. **System reduced motion:** Prefer Compose `animate*`, `AnimatedContent`, `AnimatedVisibility` and `Animatable` so the system Animator duration scale is respected. Only use bounded delays where the product behavior explicitly requires a checklist commit delay or an exit-before-removal cue.
+4. **Vault security overrides motion:** On lock, backgrounding or auto-lock, decrypted Vault content must disappear immediately; Vault list `AnimatedVisibility` uses `ExitTransition.None`. The locked icon also snaps rather than crossfading. Never animate or delay `FLAG_SECURE` or sensitive-content hiding.
+5. **Preview privacy:** `hidePreviews` is implemented as immediate conditional redaction in Home and Project note previews, not a fade. Pending note deletion remains excluded from filtered, project and recent lists throughout Undo.
+6. **No persistence/crypto redesign:** Motion work must not change Room v5 schema history (`1.json`–`5.json`), BackupCodec serialization/encryption, VaultCrypto key/AES-GCM behavior or VaultNotePayload v1 encoding.
+7. **Verification gate:** Source changes are not considered verified until the exact debug test/compile/lint/assemble and release assemble commands pass on the current feature branch. Device reduced-motion, Vault lifecycle and visual QA remain separate acceptance checks.
