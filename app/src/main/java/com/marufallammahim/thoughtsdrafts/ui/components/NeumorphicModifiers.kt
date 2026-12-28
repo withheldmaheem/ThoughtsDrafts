@@ -57,6 +57,7 @@ object FolderTabShape : Shape {
     }
 }
 
+/** Apply before background(...): drawBehind must remain behind the surface fill. */
 @Composable
 fun Modifier.softExtruded(enabled: Boolean = true, cornerRadius: Dp = 3.dp): Modifier {
     val colors = LocalThoughtsDraftsColors.current
@@ -186,7 +187,7 @@ fun Modifier.dotGridBackground(color: Color = Color(0x2462625D), spacing: Dp = 1
     }
 }
 
-fun Modifier.halftoneOverlay(color: Color = PaperPalette.Ink.copy(alpha = .08f), spacing: Dp = 5.dp, radius: Dp = .55.dp): Modifier = drawWithCache {
+fun Modifier.halftoneOverlay(color: Color = PaperPalette.Ink.copy(alpha = .06f), spacing: Dp = 5.dp, radius: Dp = .55.dp): Modifier = drawWithCache {
     val step = spacing.toPx()
     val dot = radius.toPx()
     val corner = Path().apply { moveTo(size.width * .58f, size.height); lineTo(size.width, size.height); lineTo(size.width, size.height * .55f); close() }
@@ -212,6 +213,6 @@ fun PaperPillToggle(checked: Boolean, onChecked: (Boolean) -> Unit) {
             .clickable { onChecked(!checked) },
         contentAlignment = androidx.compose.ui.Alignment.CenterStart
     ) {
-        Box(Modifier.padding(start = offset).size(16.dp).background(Color(0xFFFAF9F5), CircleShape))
+        Box(Modifier.padding(start = offset).size(16.dp).background(if (colors.isAmoled) PaperPalette.AmoledInk else Color(0xFFFAF9F5), CircleShape))
     }
 }

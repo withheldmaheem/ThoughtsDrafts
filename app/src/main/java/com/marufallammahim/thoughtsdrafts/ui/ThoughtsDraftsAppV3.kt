@@ -1,6 +1,7 @@
 package com.marufallammahim.thoughtsdrafts.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.CheckBox
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
@@ -54,6 +56,8 @@ import com.marufallammahim.thoughtsdrafts.data.TransactionEntity
 import com.marufallammahim.thoughtsdrafts.data.VoiceMemoEntity
 import com.marufallammahim.thoughtsdrafts.security.VaultNoteContent
 import com.marufallammahim.thoughtsdrafts.ui.components.MotionSpecs
+import com.marufallammahim.thoughtsdrafts.ui.components.calmSelectionPop
+import com.marufallammahim.thoughtsdrafts.ui.components.navSelectionScale
 import com.marufallammahim.thoughtsdrafts.ui.components.paperPress
 import com.marufallammahim.thoughtsdrafts.ui.components.softExtruded
 import com.marufallammahim.thoughtsdrafts.ui.theme.LocalThoughtsDraftsColors
@@ -392,8 +396,12 @@ fun ThoughtsDraftsAppV3(
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 if (activeTab == V3Tab.HOME && quickActionsExpanded) {
-                    QuickActionPill("List") { openNewNote("Note", initialBody = "- [ ] ") }
-                    QuickActionPill("Audio") { openNewNote("Note", startAudioPanel = true) }
+                    AnimatedVisibility(visible = quickActionsExpanded, enter = fadeIn(tween(MotionSpecs.FabExpandMillis)) + androidx.compose.animation.slideInVertically(tween(MotionSpecs.FabExpandMillis)) { it / 3 }, exit = fadeOut(tween(MotionSpecs.FabExpandMillis)) + androidx.compose.animation.slideOutVertically(tween(MotionSpecs.FabExpandMillis)) { it / 3 }) {
+                        Column(verticalArrangement = Arrangement.spacedBy(7.dp), horizontalAlignment = Alignment.End) {
+                            QuickActionPill("List", Icons.Outlined.CheckBox) { openNewNote("Note", initialBody = "- [ ] ") }
+                            QuickActionPill("Audio", Icons.Outlined.Mic) { openNewNote("Note", startAudioPanel = true) }
+                        }
+                    }
                 }
                 Box(
                     Modifier.size(56.dp).softExtruded(cornerRadius = 28.dp)
@@ -424,7 +432,7 @@ private fun V3BottomNavigation(selected: V3Tab, haptics: Boolean, onSelect: (V3T
                 val active = tab == selected
                 Column(
                     Modifier.weight(1f).fillMaxHeight()
-                        .paperPress(hapticsEnabled = haptics, onClick = { onSelect(tab) })
+                         .paperPress(hapticsEnabled = haptics, onClick = { onSelect(tab) })
                         .padding(top = 5.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -437,7 +445,7 @@ private fun V3BottomNavigation(selected: V3Tab, haptics: Boolean, onSelect: (V3T
                         V3Tab.PROJECT -> if (active) Icons.Filled.Folder else Icons.Outlined.Folder
                         V3Tab.SETTINGS -> if (active) Icons.Filled.Settings else Icons.Outlined.Settings
                     }
-                    Icon(icon, contentDescription = tab.label, tint = if (active) colors.ink else colors.mutedInk, modifier = Modifier.size(24.dp))
+                    Icon(icon, contentDescription = tab.label, tint = if (active) colors.ink else colors.mutedInk, modifier = Modifier.size(24.dp).navSelectionScale(active))
                     Text(tab.label, color = if (active) colors.ink else colors.mutedInk, fontSize = 11.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
                 }
             }
@@ -534,20 +542,24 @@ private fun V3FilterChip(label: String, selected: Boolean, onClick: () -> Unit) 
         Modifier.height(36.dp)
             .background(if (selected && !colors.isAmoled) colors.mustard else colors.surface, RoundedCornerShape(50))
             .border(1.dp, colors.border, RoundedCornerShape(50))
-            .paperPress(onClick = onClick).padding(horizontal = 13.dp),
+             .calmSelectionPop(selected).paperPress(onClick = onClick).padding(horizontal = 13.dp),
         contentAlignment = Alignment.Center
     ) { Text(label, color = colors.ink, fontSize = 12.sp, maxLines = 1) }
 }
 
 @Composable
-private fun QuickActionPill(label: String, onClick: () -> Unit) {
+private fun QuickActionPill(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
     val colors = LocalThoughtsDraftsColors.current
     Row(
         Modifier.heightIn(min = 40.dp).softExtruded(cornerRadius = 20.dp)
             .background(colors.surface, RoundedCornerShape(20.dp))
             .paperPress(onClick = onClick).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically
-    ) { Text(label, color = colors.ink, fontWeight = FontWeight.SemiBold) }
+     ) {
+        Icon(icon, contentDescription = null, tint = colors.ink, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(7.dp))
+        Text(label, color = colors.ink, fontWeight = FontWeight.SemiBold)
+    }
 }
 
 @Composable

@@ -17,8 +17,8 @@ import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.Fastfood
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.ShoppingCart
-import androidx.compose.material.icons.automirrored.rounded.ChevronLeft
-import androidx.compose.material.icons.automirrored.rounded.ChevronRight
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -46,6 +46,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TransactionContent(
     transactions: List<TransactionEntity>,
@@ -76,11 +77,11 @@ fun TransactionContent(
     Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { onMonthChange(month.minusMonths(1)) }, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.AutoMirrored.Rounded.ChevronLeft, contentDescription = "Previous month", tint = colors.ink)
+                Icon(Icons.Filled.ChevronLeft, contentDescription = "Previous month", tint = colors.ink)
             }
             Text(monthLabel, Modifier.weight(1f), color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             IconButton(onClick = { onMonthChange(month.plusMonths(1)) }, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.AutoMirrored.Rounded.ChevronRight, contentDescription = "Next month", tint = colors.ink)
+                Icon(Icons.Filled.ChevronRight, contentDescription = "Next month", tint = colors.ink)
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

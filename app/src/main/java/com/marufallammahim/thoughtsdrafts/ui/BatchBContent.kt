@@ -242,20 +242,22 @@ fun BatchBProjectContent(
                             .then(if (colors.isAmoled) Modifier else Modifier.maskingTape(widthFraction = .22f, angleDegrees = 12f))
                             .paperPress(onClick = { onSelectProject(p.id) }).padding(start = 9.dp, top = 19.dp, end = 7.dp, bottom = 7.dp)) {
                             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
-                                Text(p.name, Modifier.padding(end = 28.dp), color = colors.ink, fontWeight = FontWeight.Bold, maxLines = 1)
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(p.name, Modifier.weight(1f), color = colors.ink, fontWeight = FontWeight.Bold, maxLines = 1)
+                                    Box {
+                                        IconButton(onClick = { menuProjectId = p.id }, modifier = Modifier.size(40.dp)) {
+                                            Icon(Icons.Outlined.MoreVert, contentDescription = "Project actions", tint = colors.ink, modifier = Modifier.size(17.dp))
+                                        }
+                                        DropdownMenu(expanded = menuProjectId == p.id, onDismissRequest = { menuProjectId = null }) {
+                                            DropdownMenuItem(text = { Text("Rename") }, onClick = { menuProjectId = null; editing = p; name = p.name })
+                                            DropdownMenuItem(text = { Text("Archive") }, onClick = { menuProjectId = null; onArchive(p.id) })
+                                            DropdownMenuItem(text = { Text("Delete") }, onClick = { menuProjectId = null; deleting = p })
+                                        }
+                                    }
+                                }
                                 Text("• $activeCount notes", color = colors.ink, style = MaterialTheme.typography.labelSmall)
                                 Box(Modifier.fillMaxWidth().height(5.dp).background(Color.Black.copy(alpha = .12f), RoundedCornerShape(50))) {
                                     Box(Modifier.fillMaxWidth(animatedProgress).height(5.dp).background(colors.ink.copy(alpha = .55f), RoundedCornerShape(50)))
-                                }
-                            }
-                            Box(Modifier.align(Alignment.TopEnd)) {
-                                IconButton(onClick = { menuProjectId = p.id }, modifier = Modifier.size(48.dp)) {
-                                    Icon(Icons.Outlined.MoreVert, contentDescription = "Project actions", tint = colors.ink, modifier = Modifier.size(17.dp))
-                                }
-                                DropdownMenu(expanded = menuProjectId == p.id, onDismissRequest = { menuProjectId = null }) {
-                                    DropdownMenuItem(text = { Text("Rename") }, onClick = { menuProjectId = null; editing = p; name = p.name })
-                                    DropdownMenuItem(text = { Text("Archive") }, onClick = { menuProjectId = null; onArchive(p.id) })
-                                    DropdownMenuItem(text = { Text("Delete") }, onClick = { menuProjectId = null; deleting = p })
                                 }
                             }
                         }
