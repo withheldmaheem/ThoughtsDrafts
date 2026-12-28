@@ -303,7 +303,7 @@ private fun TransactionQuickAddSheet(
                     )
                 )
             },
-            enabled = amountMinor > 0L,
+            enabled = amountMinor > 0L && !amountInputError,
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
         ) { Text(if (existing == null) "Save Transaction" else "Save Changes") }
         if (existing != null) {

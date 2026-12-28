@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -131,6 +132,7 @@ fun ThoughtsDraftsAppV3(
     var pendingNoteDelete by remember { mutableStateOf<NoteEntity?>(null) }
     var activeSnackbarJob by remember { mutableStateOf<Job?>(null) }
     var selectedProjectId by rememberSaveable { mutableStateOf<String?>(null) }
+    var openVaultSection by rememberSaveable { mutableStateOf(false) }
     var month by rememberSaveable { mutableStateOf(YearMonth.now()) }
     LaunchedEffect(initialNoteId) {
         if (!initialNoteId.isNullOrBlank()) {
@@ -421,7 +423,7 @@ fun ThoughtsDraftsAppV3(
                                 editorCategory = note.category
                                 editorOpen = true
                             },
-                            onOpenVault = { activeTab = V3Tab.SETTINGS },
+                            onOpenVault = { activeTab = V3Tab.SETTINGS; openVaultSection = true },
                             vaultNoteCount = vaultNotes.size,
                             vaultUnlocked = vaultUnlocked
                         )
@@ -435,6 +437,7 @@ fun ThoughtsDraftsAppV3(
                             vaultNotes = vaultNotes,
                             onVaultSave = viewModel::saveVaultNote,
                             onVaultDelete = viewModel::deleteVaultNote,
+                            openVaultSection = openVaultSection,
                             backupMessage = backupMessage,
                             onBackupExport = onBackupExport,
                             onBackupImport = onBackupImport
@@ -622,6 +625,7 @@ private fun V3SettingsContent(
     vaultNotes: List<VaultNoteContent>,
     onVaultSave: suspend (String, String?) -> Unit,
     onVaultDelete: suspend (String) -> Unit,
+    openVaultSection: Boolean,
     backupMessage: String?,
     onBackupExport: (BackupFormat, String?) -> Unit,
     onBackupImport: (BackupFormat, String?) -> Unit
@@ -641,7 +645,11 @@ private fun V3SettingsContent(
     val databaseBytes = remember { context.getDatabasePath("thoughtsdrafts.db").length() }
     val voiceMemoBytes = remember { context.filesDir.walkTopDown().filter { it.isFile && (it.path.contains("voice", true) || it.path.contains("memo", true)) }.sumOf { it.length() } }
     val scope = rememberCoroutineScope()
-    LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 90.dp)) {
+    val settingsListState = rememberLazyListState()
+    LaunchedEffect(openVaultSection) {
+        if (openVaultSection) settingsListState.animateScrollToItem(1)
+    }
+    LazyColumn(state = settingsListState, modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 90.dp)) {
         item {
             SettingsCardV3("Appearance") {
                 SettingLineV3("Theme", listOf("LIGHT" to "Light", "PAPER" to "Paper", "AMOLED" to "AMOLED"), preferences.theme) { value -> onChange { it.copy(theme = value) } }
@@ -663,6 +671,10 @@ private fun V3SettingsContent(
                 else {
                     Text("Vault unlocked · " + vaultNotes.size + " encrypted notes", color = colors.mutedInk)
                     TextButton(onClick = onVaultLock) { Text("Lock Vault") }
+                    if (vaultEditId != null) {
+                        BasicTextField(vaultEditTitle, { vaultEditTitle = it }, Modifier.fillMaxWidth().background(colors.paper, RoundedCornerShape(8.dp)).padding(10.dp), singleLine = true, textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.ink), decorationBox = { inner -> Box { if (vaultEditTitle.isEmpty()) Text("Title", color = colors.mutedInk); inner() } })
+                        BasicTextField(vaultEditTags, { vaultEditTags = it }, Modifier.fillMaxWidth().background(colors.paper, RoundedCornerShape(8.dp)).padding(10.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall.copy(color = colors.ink), decorationBox = { inner -> Box { if (vaultEditTags.isEmpty()) Text("Tags", color = colors.mutedInk); inner() } })
+                    }
                     BasicTextField(vaultDraft, { vaultDraft = it }, Modifier.fillMaxWidth().background(colors.paper, RoundedCornerShape(8.dp)).padding(10.dp), textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.ink), decorationBox = { inner -> Box { if (vaultDraft.isEmpty()) Text(if (vaultEditId == null) "Private note" else "Edit private note body", color = colors.mutedInk); inner() } })
                     Button(enabled = vaultDraft.isNotBlank(), onClick = {
                         val value = if (vaultEditId == null) vaultDraft else VaultNotePayload.encode(vaultEditTitle, vaultDraft, vaultEditTags)
