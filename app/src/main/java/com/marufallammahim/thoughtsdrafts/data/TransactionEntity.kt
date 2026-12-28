@@ -58,6 +58,9 @@ interface TransactionDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: TransactionEntity)
 
+    @Query("SELECT * FROM transactions WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): TransactionEntity?
+
     @Query("DELETE FROM transactions WHERE id = :id")
     suspend fun delete(id: String)
 
