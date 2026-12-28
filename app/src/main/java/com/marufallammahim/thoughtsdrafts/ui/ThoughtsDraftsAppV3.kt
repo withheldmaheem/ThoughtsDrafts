@@ -62,6 +62,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -75,6 +76,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -387,7 +389,7 @@ fun ThoughtsDraftsAppV3(
             Box(Modifier.fillMaxSize()) {
             AnimatedVisibility(
                 visible = quickActionsExpanded && activeTab == V3Tab.HOME,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().zIndex(2f),
                 enter = fadeIn(tween(150)),
                 exit = fadeOut(tween(130))
             ) {
@@ -659,6 +661,20 @@ private fun NoteCardV3(note: NoteEntity, list: Boolean, cardTilt: Boolean, layou
     var isPressed by remember(note.id) { mutableStateOf(false) }
     val baseTilt = if (cardTilt && !list) (Math.floorMod(note.id.hashCode(), 3) - 1) * .25f else 0f
     val tilt by animateFloatAsState(if (isPressed) 0f else baseTilt, if (isPressed) tween(100) else MotionSpecs.TactileSpring, label = "card-tilt")
+    val pinScale = remember(note.id) { Animatable(1f) }
+    val pinRotation = remember(note.id) { Animatable(0f) }
+    var wasPinned by remember(note.id) { mutableStateOf(note.pinned) }
+    LaunchedEffect(note.pinned) {
+        if (note.pinned && !wasPinned) {
+            pinScale.snapTo(1f)
+            pinRotation.snapTo(-18f)
+            kotlinx.coroutines.coroutineScope {
+                launch { pinScale.animateTo(1.25f, tween(100)); pinScale.animateTo(1f, tween(100)) }
+                launch { pinRotation.animateTo(0f, tween(MotionSpecs.PinStampMillis)) }
+            }
+        }
+        wasPinned = note.pinned
+    }
     val dateLabel = remember(note.updatedAt) { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(note.updatedAt)) }
     val card = when {
         colors.isAmoled -> colors.paper
@@ -680,6 +696,7 @@ private fun NoteCardV3(note: NoteEntity, list: Boolean, cardTilt: Boolean, layou
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(if (hidePreviews) "Private note" else note.title.ifBlank { "Untitled" }, Modifier.weight(1f), color = colors.ink, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (note.pinned) Icon(Icons.Outlined.PushPin, contentDescription = "Pinned", tint = colors.ink, modifier = Modifier.size(16.dp).graphicsLayer { scaleX = pinScale.value; scaleY = pinScale.value; rotationZ = pinRotation.value })
             if (note.reminderAt != null) Icon(Icons.Outlined.Alarm, contentDescription = "Reminder set", tint = colors.ink, modifier = Modifier.size(16.dp))
         }
         Text(if (hidePreviews) "Preview hidden" else note.body.ifBlank { "No additional text" }, color = colors.ink, maxLines = if (list) 2 else 4, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
