@@ -153,7 +153,7 @@ class MainActivity : FragmentActivity() {
                     isAppearanceLightNavigationBars = useDarkSystemBarIcons
                 }
             }
-            ThoughtsDraftsTheme(theme = theme) {
+            ThoughtsDraftsTheme(theme = theme, fontScale = preferences.fontScale) {
                 ThoughtsDraftsApp(
                     viewModel = notesViewModel,
                     preferences = preferences,
@@ -199,7 +199,7 @@ class MainActivity : FragmentActivity() {
                         val snapshot = pendingRestoreSnapshot
                         if (snapshot != null) lifecycleScope.launch {
                             runCatching { notesViewModel.restoreSnapshot(snapshot) }
-                                .onSuccess { backupMessage = "Restored ${snapshot.notes.size} notes and ${snapshot.tasks.size} tasks." }
+                                .onSuccess { backupMessage = "Restored " + snapshot.notes.size + " notes, " + snapshot.tasks.size + " tasks, and " + snapshot.transactions.size + " transactions." }
                                 .onFailure { backupMessage = it.message ?: "Backup restore failed." }
                             pendingRestoreSnapshot = null
                             restorePreview = null

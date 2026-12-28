@@ -5,14 +5,27 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+
+val LocalFontScale = compositionLocalOf { 1.0f }
+
+private fun appFontScale(value: String): Float = when (value.uppercase()) {
+    "SMALL" -> 0.9f
+    "LARGE" -> 1.15f
+    "XLARGE" -> 1.3f
+    else -> 1.0f
+}
 
 @Composable
 fun ThoughtsDraftsTheme(
     theme: PaperTheme = PaperTheme.PAPER,
+    fontScale: String = "NORMAL",
     content: @Composable () -> Unit
 ) {
     val colors = paletteFor(theme)
-    val accentInk = PaperPalette.Ink
+    val accentInk = if (colors.isAmoled) PaperPalette.AmoledInk else PaperPalette.Ink
     val scheme = if (colors.isAmoled) {
         darkColorScheme(
             primary = colors.coral,
@@ -42,8 +55,16 @@ fun ThoughtsDraftsTheme(
             outline = colors.border
         )
     }
-
-    CompositionLocalProvider(LocalThoughtsDraftsColors provides colors) {
+    val currentDensity = LocalDensity.current
+    val scale = appFontScale(fontScale)
+    CompositionLocalProvider(
+        LocalThoughtsDraftsColors provides colors,
+        LocalFontScale provides scale,
+        LocalDensity provides Density(
+            density = currentDensity.density,
+            fontScale = currentDensity.fontScale * scale
+        )
+    ) {
         MaterialTheme(
             colorScheme = scheme,
             typography = ThoughtsDraftsTypography,
