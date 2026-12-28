@@ -329,3 +329,22 @@ Sections 2–13 (items 8–108) were audited against the source. The Phase 0 bac
 3. **Encrypted Vault audio:** design authenticated encryption, key lifecycle, attachment metadata, migration and backup semantics before implementation; until then, keep the explicit audio-loss warning.
 4. **Release hardening:** trial R8 minification and resource shrinking with explicit Room/serialization/biometric keep rules and full Release verification before enabling.
 5. **Device acceptance:** complete reminder reboot/permission, migration, biometric lifecycle, audio, TalkBack and theme/font-scale QA across supported API levels.
+
+
+## Motion implementation pass — 2026-12-29
+
+- [/] Add shared MotionSpecs timings, springs, haptic tick and bounded shake helper; preserve the pre-existing press/selection/navigation modifiers.
+- [/] Add Home shell/navigation/search/Undo/ledger/filter/FAB/card/empty-state motion and immediate pending-delete/preview hiding.
+- [/] Add Reader/Edit/palette/top-action/dock/checklist/audio/reminder/voice-memo motion.
+- [/] Add transaction month/counter/filter/list/quick-add/category/error motion.
+- [/] Add To-Do completion strike/fade delay, project folder/progress/selection transitions, archive slide-out and lock/unlock icon behavior.
+- [/] Add theme-token interpolation, settings segmented selectors/font preview, existing PaperPillToggle integration, secure Vault reveal, encrypted passphrase visibility and restore feedback.
+- [x] Keep development on `feat/v3-reader-editor-transactions`; do not create a branch or change `main`.
+- [x] Preserve Room schema snapshots `1.json`–`5.json`, `BackupCodec` and `VaultCrypto` contracts (none of these files/contracts were modified in this pass).
+- [ ] Run `./gradlew :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin :app:lintDebug :app:assembleDebug`.
+- [ ] Run `./gradlew :app:assembleRelease`.
+- [ ] Obtain a fresh CI result for the current branch head; the existing Android CI workflow is configured for this branch, but no run for this patch has been verified.
+- [ ] Device/emulator QA: Animator duration scale 0, lock/background/auto-lock instant hide, hidePreviews instant redaction, Undo timeout, touch targets, TalkBack, and Light/Paper/AMOLED visual regression.
+- [ ] Verify actual voice memo pause/resume semantics, reminder delivery, and restore progress/success behavior on device.
+
+Implementation commits are present on the feature branch, but the [/] items are not marked [x] until Gradle/CI and device checks pass. Android-test source compilation is not the same as executing instrumentation tests.
