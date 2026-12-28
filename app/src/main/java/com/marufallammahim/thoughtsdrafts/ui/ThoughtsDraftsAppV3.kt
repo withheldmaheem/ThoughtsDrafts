@@ -56,6 +56,8 @@ import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -89,6 +91,7 @@ import com.marufallammahim.thoughtsdrafts.ui.components.calmSelectionPop
 import com.marufallammahim.thoughtsdrafts.ui.components.navSelectionScale
 import com.marufallammahim.thoughtsdrafts.ui.components.halftoneOverlay
 import com.marufallammahim.thoughtsdrafts.ui.components.paperPress
+import com.marufallammahim.thoughtsdrafts.ui.components.PaperPillToggle
 import com.marufallammahim.thoughtsdrafts.ui.components.softExtruded
 import com.marufallammahim.thoughtsdrafts.ui.theme.LocalThoughtsDraftsColors
 import com.marufallammahim.thoughtsdrafts.ui.theme.PaperPalette
@@ -406,6 +409,7 @@ fun ThoughtsDraftsAppV3(
                                 viewMode = preferences.viewMode,
                                 layoutDensity = preferences.layoutDensity,
                                 cardTilt = preferences.cardTilt,
+                                hidePreviews = preferences.hidePreviews,
                                 onOpen = { note ->
                                     if (note.id != pendingDeleteId) {
                                         editorNoteId = note.id
@@ -873,6 +877,47 @@ private fun ToggleLineV3(label: String, checked: Boolean, onChange: (Boolean) ->
     ) {
         Text(label, Modifier.weight(1f), color = colors.ink)
         PaperPillToggle(checked = checked, onChecked = onChange)
+    }
+}
+
+@Composable
+private fun V3UndoSnackbar(data: SnackbarData, onUndoTick: () -> Unit) {
+    val colors = LocalThoughtsDraftsColors.current
+    val progress = remember(data) { Animatable(1f) }
+    LaunchedEffect(data) {
+        progress.snapTo(1f)
+        progress.animateTo(
+            0f,
+            tween(MotionSpecs.UndoSnackbarMillis.toInt(), easing = LinearEasing)
+        )
+    }
+    AnimatedVisibility(
+        visible = true,
+        enter = fadeIn(tween(140)) + slideInVertically(
+            animationSpec = spring(dampingRatio = .85f, stiffness = Spring.StiffnessMedium)
+        ) { it },
+        exit = fadeOut(tween(100)) + slideOutVertically(tween(100)) { it }
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
+                .background(colors.surface, RoundedCornerShape(10.dp))
+                .border(1.dp, colors.border, RoundedCornerShape(10.dp))
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(data.visuals.message, Modifier.weight(1f), color = colors.ink, fontWeight = FontWeight.SemiBold)
+                if (data.visuals.actionLabel != null) {
+                    TextButton(onClick = { onUndoTick(); data.performAction() }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(data.visuals.actionLabel!!, color = colors.teal, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            Box(Modifier.fillMaxWidth().height(3.dp).background(colors.border.copy(alpha = .35f))) {
+                Box(Modifier.fillMaxWidth(progress.value).fillMaxHeight().background(colors.teal))
+            }
+        }
     }
 }
 
