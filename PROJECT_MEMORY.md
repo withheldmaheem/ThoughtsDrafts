@@ -16,7 +16,7 @@ Display name: ThoughtsDrafts (manifest and launcher label now match).
 - The obsolete `ui/ThoughtsDraftsApp.kt` legacy screen was removed after source-reference checks; `ThoughtsDraftsAppV3.kt` is the active shell.
 - Ordinary JSON/Markdown/ZIP backups include notes, tasks, projects and transactions through `BackupCodec`. Vault ciphertext and voice memo audio are excluded. Vault hide encrypts title/body/tags only; attached audio is not included and is deleted with the source note, so the reader confirmation must warn before that operation.
 - v3 baseline CI run **#300 / 52403198158** passed Debug assembly, JVM unit tests, Android-test source compilation, lint, Release assembly and Room schema artifact upload at commit `54febae6b3636c7f7cbc9c038544ca33bdfe9dbd`.
-- Current follow-up patch (2026-12-29): hide pending-delete notes from Home/Project/recent feeds and guard opening; encode new and edited Settings Vault records with the same v1 envelope; warn about permanently removed attached voice memo audio. Fresh verification for this patch is pending.
+- Current follow-up patch (2026-12-29): hide pending-delete notes from Home/Project/recent feeds and guard opening; encode new and edited Settings Vault records with the same v1 envelope; warn about permanently removed attached voice memo audio. These source changes passed CI run #356 (52411568017); physical-device Undo/Vault confirmation QA remains pending.
 - Remaining device/release work: execute instrumentation and reboot/notification flows on emulator or hardware; perform TalkBack and theme/font-scale QA; evaluate R8/resource shrinking; consider TransactionRepository extraction and further UI decomposition. Source compilation alone does not complete these checks.
 
 ## Source of truth
@@ -231,7 +231,7 @@ Root cause: icon symbol unavailable through the declared Material icons artifact
 - Settings/theme: sliding segmented selectors, font-size sample, existing `PaperPillToggle`, animated global color tokens, encrypted passphrase reveal and restore progress/success feedback.
 - Security invariants: Vault decrypted UI exits with `ExitTransition.None` and the unlocked Settings branch is removed immediately on lock. `hidePreviews` uses immediate conditional redaction. Pending-deleted note IDs remain excluded from filtered/project/recent feeds. No `FLAG_SECURE` behavior was changed.
 - Data/crypto invariants: Room schema snapshots `1.json`–`5.json`, `BackupCodec`, `VaultCrypto`, `VaultNotePayload` encoding semantics and database contracts were not edited.
-- Verification status: Compose API compatibility was checked against official Android documentation and the repository BOM. The local Gradle commands and a fresh Android CI run have **not** been executed from this environment; build/lint/test and device visual/security QA remain pending. Do not treat this pass as green until those checks complete.
+- Verification status: Android CI run #356 (52411568017) passed Debug assembly, JVM unit tests, Android-test Kotlin compilation, lintDebug and unsigned Release assembly. The commands ran on GitHub Actions; they were not executed on the user's Arch laptop. Instrumentation execution and device visual/security QA remain pending.
 
 
 ## Follow-up motion audit fixes — 2026-12-29

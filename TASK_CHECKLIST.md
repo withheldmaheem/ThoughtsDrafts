@@ -347,7 +347,7 @@ Sections 2–13 (items 8–108) were audited against the source. The Phase 0 bac
 - [ ] Device/emulator QA: Animator duration scale 0, lock/background/auto-lock instant hide, hidePreviews instant redaction, Undo timeout, touch targets, TalkBack, and Light/Paper/AMOLED visual regression.
 - [ ] Verify actual voice memo pause/resume semantics, reminder delivery, and restore progress/success behavior on device.
 
-Implementation commits are present on the feature branch, but the [/] items are not marked [x] until Gradle/CI and device checks pass. Android-test source compilation is not the same as executing instrumentation tests.
+Implementation and CI checks are marked [x] where verified. Device/instrumentation checks remain pending; Android-test source compilation is not the same as executing instrumentation tests.
 
 
 ## V3 follow-up motion audit fixes — 2026-12-29
