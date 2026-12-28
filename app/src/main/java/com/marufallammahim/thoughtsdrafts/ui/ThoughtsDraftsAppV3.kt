@@ -778,7 +778,7 @@ private fun V3FilterChip(label: String, selected: Boolean, onClick: () -> Unit) 
     val border by animateColorAsState(targetBorder, tween(MotionSpecs.ChipMillis), label = "filter-chip-border")
     val arrowNudge = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
-    val clickChip = {
+    val clickChip: () -> Unit = {
         if (label == "Transactions") scope.launch {
             arrowNudge.animateTo(3f, tween(70))
             onClick()
