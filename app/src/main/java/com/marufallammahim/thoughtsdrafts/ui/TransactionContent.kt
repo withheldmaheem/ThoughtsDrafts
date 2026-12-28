@@ -113,10 +113,12 @@ fun TransactionContent(
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             (listOf("All", "Income", "Expense") + TransactionEntity.CATEGORIES.toList()).forEach { value ->
                 val selected = filter == value
+                val chipBg by animateColorAsState(if (selected) { if (colors.isAmoled) colors.mustard.copy(alpha = .18f) else colors.mustard } else colors.surface, tween(MotionSpecs.ChipMillis), label = "tx-filter-bg")
+                val chipBorder by animateColorAsState(if (selected && colors.isAmoled) colors.mustard else colors.border, tween(MotionSpecs.ChipMillis), label = "tx-filter-border")
                 Box(
                     Modifier.height(36.dp)
-                        .background(animateColorAsState(if (selected) { if (colors.isAmoled) colors.mustard.copy(alpha = .18f) else colors.mustard } else colors.surface, tween(MotionSpecs.ChipMillis), label = "tx-filter-bg").value, RoundedCornerShape(50))
-                        .border(if (selected && colors.isAmoled) 2.dp else 1.dp, animateColorAsState(if (selected && colors.isAmoled) colors.mustard else colors.border, tween(MotionSpecs.ChipMillis), label = "tx-filter-border").value, RoundedCornerShape(50))
+                        .background(chipBg, RoundedCornerShape(50))
+                        .border(if (selected && colors.isAmoled) 2.dp else 1.dp, chipBorder, RoundedCornerShape(50))
                         .calmSelectionPop(selected).paperPress(onClick = { filter = value })
                         .padding(horizontal = 13.dp),
                     contentAlignment = Alignment.Center
