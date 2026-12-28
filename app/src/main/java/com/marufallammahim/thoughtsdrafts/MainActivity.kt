@@ -29,7 +29,7 @@ import com.marufallammahim.thoughtsdrafts.security.BiometricVaultAuthenticator
 import com.marufallammahim.thoughtsdrafts.security.VaultAutoLockObserver
 import com.marufallammahim.thoughtsdrafts.security.VaultSession
 import com.marufallammahim.thoughtsdrafts.ui.NotesViewModel
-import com.marufallammahim.thoughtsdrafts.ui.ThoughtsDraftsApp
+import com.marufallammahim.thoughtsdrafts.ui.ThoughtsDraftsAppV3
 import com.marufallammahim.thoughtsdrafts.ui.theme.PaperTheme
 import com.marufallammahim.thoughtsdrafts.ui.theme.ThoughtsDraftsTheme
 import kotlinx.coroutines.Dispatchers
@@ -154,7 +154,7 @@ class MainActivity : FragmentActivity() {
                 }
             }
             ThoughtsDraftsTheme(theme = theme, fontScale = preferences.fontScale) {
-                ThoughtsDraftsApp(
+                ThoughtsDraftsAppV3(
                     viewModel = notesViewModel,
                     preferences = preferences,
                     onPreferencesChange = { transform -> lifecycleScope.launch { userPreferences.update(transform) } },

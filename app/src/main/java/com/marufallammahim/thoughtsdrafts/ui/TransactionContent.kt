@@ -56,12 +56,14 @@ fun TransactionContent(
     onMonthChange: (YearMonth) -> Unit,
     onSave: (TransactionEntity) -> Unit,
     onDelete: (String) -> Unit,
+    quickAddSignal: Int = 0,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalThoughtsDraftsColors.current
     var filter by rememberSaveable { mutableStateOf("All") }
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
     var editing by remember { mutableStateOf<TransactionEntity?>(null) }
+    LaunchedEffect(quickAddSignal) { if (quickAddSignal > 0) { editing = null; sheetOpen = true } }
     val monthLabel = month.atDay(1).format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault()))
     val filtered = remember(transactions, filter) {
         when (filter) {
