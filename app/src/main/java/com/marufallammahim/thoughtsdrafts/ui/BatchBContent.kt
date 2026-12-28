@@ -11,6 +11,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import com.marufallammahim.thoughtsdrafts.ui.components.FolderTabShape
+import com.marufallammahim.thoughtsdrafts.ui.components.MotionSpecs
 import com.marufallammahim.thoughtsdrafts.ui.components.maskingTape
 import com.marufallammahim.thoughtsdrafts.ui.components.TapeAnchor
 import com.marufallammahim.thoughtsdrafts.ui.components.PaperPillToggle
@@ -111,7 +112,7 @@ fun BatchBTodoContent(tasks: List<TaskEntity>, status: ContentStatus, onToggle: 
         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(tasks, key = { it.id }) { task ->
                 val overdue = !task.completed && task.dueAt?.let { it < todayStartMillis } == true
-                Row(Modifier.animateItem().fillMaxWidth().height(52.dp)
+                Row(Modifier.animateItem().fillMaxWidth().heightIn(min = 52.dp)
                     .softExtruded(cornerRadius = 2.dp)
                     .background(when { task.completed -> colors.teal; task.priority <= 0 || overdue -> colors.coral; task.priority == 1 -> colors.mustard; else -> colors.paper }, RoundedCornerShape(2.dp))
                     .then(if (!colors.isAmoled) Modifier.maskingTape(widthFraction = .16f, angleDegrees = if (task.id.hashCode() % 2 == 0) -12f else 12f) else Modifier)
@@ -169,7 +170,7 @@ private fun PaperChoiceChip(label: String, selected: Boolean, onClick: () -> Uni
 @Composable
 private fun PaperCheckbox(checked: Boolean, onChecked: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val colors = LocalThoughtsDraftsColors.current
-    val progress by androidx.compose.animation.core.animateFloatAsState(if (checked) 1f else 0f, animationSpec = androidx.compose.animation.core.tween(180), label = "paper-checkbox")
+    val progress by androidx.compose.animation.core.animateFloatAsState(if (checked) 1f else 0f, animationSpec = androidx.compose.animation.core.tween(MotionSpecs.CheckboxMillis), label = "paper-checkbox")
     val touchModifier = modifier.size(48.dp).paperPress(onClick = { onChecked(!checked) })
         .drawWithCache {
             val boxSize = 20.dp.toPx()
@@ -237,7 +238,7 @@ fun BatchBProjectContent(
                             3 -> PaperPalette.WarmIvory
                             else -> PaperPalette.OliveMustard
                         }
-                        Box(Modifier.weight(1f).height(112.dp).clip(FolderTabShape).softExtruded(cornerRadius = 8.dp)
+                        Box(Modifier.weight(1f).heightIn(min = 112.dp).clip(FolderTabShape).softExtruded(cornerRadius = 8.dp)
                             .background(folderColor, FolderTabShape)
                             .then(if (colors.isAmoled) Modifier else Modifier.maskingTape(widthFraction = .22f, angleDegrees = 12f))
                             .paperPress(onClick = { onSelectProject(p.id) }).padding(start = 9.dp, top = 19.dp, end = 7.dp, bottom = 7.dp)) {

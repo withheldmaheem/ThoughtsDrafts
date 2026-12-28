@@ -1,6 +1,7 @@
 package com.marufallammahim.thoughtsdrafts
 
 import android.os.Bundle
+import android.content.Intent
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -25,6 +26,7 @@ import com.marufallammahim.thoughtsdrafts.data.BackupRestorePreview
 import com.marufallammahim.thoughtsdrafts.data.BackupService
 import com.marufallammahim.thoughtsdrafts.data.SafDocumentStorage
 import com.marufallammahim.thoughtsdrafts.data.UserPreferences
+import com.marufallammahim.thoughtsdrafts.media.ReminderScheduler
 import com.marufallammahim.thoughtsdrafts.security.BiometricVaultAuthenticator
 import com.marufallammahim.thoughtsdrafts.security.VaultAutoLockObserver
 import com.marufallammahim.thoughtsdrafts.security.VaultSession
@@ -39,11 +41,13 @@ import kotlinx.coroutines.withContext
 class MainActivity : FragmentActivity() {
     private val notesViewModel: NotesViewModel by viewModels()
     private lateinit var userPreferences: UserPreferences
+    private var reminderNoteId by mutableStateOf<String?>(null)
     private val vaultSession = VaultSession.appSession
     private val vaultAutoLock = VaultAutoLockObserver(vaultSession)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        reminderNoteId = intent.getStringExtra(ReminderScheduler.EXTRA_NOTE_ID)
         enableEdgeToEdge()
         userPreferences = UserPreferences(applicationContext)
         ProcessLifecycleOwner.get().lifecycle.addObserver(vaultAutoLock)
@@ -205,10 +209,18 @@ class MainActivity : FragmentActivity() {
                             restorePreview = null
                         }
                     },
-                    onDismissRestore = { pendingRestoreSnapshot = null; restorePreview = null }
+                    onDismissRestore = { pendingRestoreSnapshot = null; restorePreview = null },
+                    initialNoteId = reminderNoteId,
+                    onInitialNoteConsumed = { reminderNoteId = null }
                 )
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        reminderNoteId = intent.getStringExtra(ReminderScheduler.EXTRA_NOTE_ID)
     }
 
     override fun onDestroy() {

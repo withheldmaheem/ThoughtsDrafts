@@ -32,6 +32,7 @@ import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.CheckBox
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Palette
@@ -73,6 +74,8 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
+import java.time.ZoneId
+import java.time.ZoneOffset
 
 private enum class ReaderMode { VIEW, EDIT }
 
@@ -114,8 +117,10 @@ fun NoteReaderEditorScreen(
     var historyEntries by rememberSaveable(sessionId) { mutableStateOf(listOf(note?.body ?: initialBody)) }
     var historyIndex by rememberSaveable(sessionId) { mutableIntStateOf(0) }
     var menuExpanded by remember { mutableStateOf(false) }
+    var memoMenuId by remember { mutableStateOf<String?>(null) }
     var paletteExpanded by remember { mutableStateOf(false) }
     var reminderSheetOpen by remember { mutableStateOf(false) }
+    var pickDateTimeOpen by remember { mutableStateOf(false) }
     var projectPickerOpen by remember { mutableStateOf(false) }
     var vaultConfirmOpen by remember { mutableStateOf(false) }
     var deleteConfirmOpen by remember { mutableStateOf(false) }
@@ -162,21 +167,27 @@ fun NoteReaderEditorScreen(
         historyIndex = updated.index
     }
 
-    fun makeNote(): NoteEntity {
+    fun makeNote(
+        bodyOverride: String = body,
+        reminderOverride: Long? = reminderAt,
+        paperColorOverride: String = paperColorKey,
+        pinnedOverride: Boolean = pinned,
+        projectOverride: String? = projectId
+    ): NoteEntity {
         val now = System.currentTimeMillis()
         return NoteEntity(
             id = noteId,
             title = title.trim().ifBlank { "Untitled" },
-            body = body,
+            body = bodyOverride,
             category = category,
-            projectId = projectId,
-            pinned = pinned,
+            projectId = projectOverride,
+            pinned = pinnedOverride,
             archived = false,
             createdAt = note?.createdAt ?: now,
             updatedAt = now,
             tags = tags.trim(),
-            reminderAt = reminderAt,
-            paperColorKey = paperColorKey
+            reminderAt = reminderOverride,
+            paperColorKey = paperColorOverride
         )
     }
 
@@ -245,7 +256,7 @@ fun NoteReaderEditorScreen(
                                         .paperPress(onClick = {
                                             paperColorKey = key
                                             paletteExpanded = false
-                                            scope.launch { onSave(makeNote()) }
+                                            scope.launch { onSave(makeNote(paperColorOverride = key)) }
                                         }),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -263,8 +274,9 @@ fun NoteReaderEditorScreen(
                         DropdownMenuItem(text = { Text("Reminder") }, leadingIcon = { Icon(Icons.Outlined.Alarm, null) }, onClick = { menuExpanded = false; reminderSheetOpen = true })
                         DropdownMenuItem(text = { Text(if (pinned) "Unpin" else "Pin") }, leadingIcon = { Icon(Icons.Outlined.PushPin, null) }, onClick = {
                             menuExpanded = false
-                            pinned = !pinned
-                            scope.launch { onSave(makeNote()) }
+                            val nextPinned = !pinned
+                            pinned = nextPinned
+                            scope.launch { onSave(makeNote(pinnedOverride = nextPinned)) }
                         })
                         DropdownMenuItem(text = { Text("Move to Project") }, leadingIcon = { Icon(Icons.Outlined.FolderOpen, null) }, onClick = { menuExpanded = false; projectPickerOpen = true })
                         DropdownMenuItem(text = { Text("Hide to Vault") }, leadingIcon = { Icon(Icons.Outlined.Lock, null) }, onClick = { menuExpanded = false; vaultConfirmOpen = true })
@@ -344,12 +356,12 @@ fun NoteReaderEditorScreen(
                                         bodyValue = TextFieldValue(updated, TextRange(updated.length))
                                         historyEntries = history.push(updated).entries
                                         historyIndex = historyEntries.lastIndex
-                                        scope.launch { onSave(makeNote()) }
+                                        scope.launch { onSave(makeNote(bodyOverride = updated)) }
                                     })
-                                    Text(label, Modifier.weight(1f).clickable { mode = ReaderMode.EDIT }, color = colors.ink, fontSize = 16.sp)
+                                    Text(label, Modifier.weight(1f).clickable { mode = ReaderMode.EDIT; scope.launch { bodyFocus.requestFocus() } }, color = colors.ink, fontSize = 16.sp)
                                 }
                             }
-                            line.isNotBlank() -> Text(line, Modifier.fillMaxWidth().clickable { mode = ReaderMode.EDIT }.padding(vertical = 3.dp), color = colors.ink, fontSize = 16.sp, lineHeight = 24.sp)
+                            line.isNotBlank() -> Text(line, Modifier.fillMaxWidth().clickable { mode = ReaderMode.EDIT; scope.launch { bodyFocus.requestFocus() } }.padding(vertical = 3.dp), color = colors.ink, fontSize = 16.sp, lineHeight = 24.sp)
                             else -> Spacer(Modifier.height(8.dp))
                         }
                     }
@@ -357,9 +369,27 @@ fun NoteReaderEditorScreen(
                         Spacer(Modifier.height(18.dp))
                         Text("Voice memos", color = colors.ink, fontWeight = FontWeight.Bold)
                         attachments.forEach { memo ->
-                            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(memo.filePath.substringAfterLast('/'), Modifier.weight(1f), color = colors.ink)
+                            Row(
+                                Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                                    .background(colors.surface, RoundedCornerShape(8.dp))
+                                    .border(1.dp, colors.border, RoundedCornerShape(8.dp))
+                                    .padding(horizontal = 9.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Outlined.GraphicEq, contentDescription = "Voice memo", tint = colors.ink)
+                                Text(memo.filePath.substringAfterLast('/'), Modifier.weight(1f).padding(start = 8.dp), color = colors.ink, maxLines = 1)
                                 VoiceMemoPlaybackRowV3(memo.filePath)
+                                Box {
+                                    IconButton(onClick = { memoMenuId = memo.id }, modifier = Modifier.size(40.dp)) {
+                                        Icon(Icons.Rounded.MoreVert, contentDescription = "Voice memo actions", tint = colors.ink)
+                                    }
+                                    DropdownMenu(expanded = memoMenuId == memo.id, onDismissRequest = { memoMenuId = null }) {
+                                        DropdownMenuItem(text = { Text("Remove") }, onClick = {
+                                            memoMenuId = null
+                                            onDeleteAttachment(memo.id)
+                                        })
+                                    }
+                                }
                             }
                         }
                     }
@@ -426,7 +456,7 @@ fun NoteReaderEditorScreen(
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
                     IconButton(onClick = { showAudioPanel = !showAudioPanel }, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Outlined.Mic, contentDescription = "Audio", tint = colors.ink)
+                        Icon(Icons.Outlined.GraphicEq, contentDescription = "Audio", tint = colors.ink)
                     }
                     IconButton(onClick = {
                         val start = bodyValue.selection.start.coerceIn(0, body.length)
@@ -468,27 +498,60 @@ fun NoteReaderEditorScreen(
                     "Tomorrow 9:00 AM" to { Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 1); set(Calendar.HOUR_OF_DAY, 9); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0) }.timeInMillis }
                 ).forEach { (label, time) ->
                     TextButton(onClick = {
-                        reminderAt = time()
+                        val triggerAt = time()
+                        reminderAt = triggerAt
                         reminderSheetOpen = false
                         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                             permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                         }
-                        scope.launch { onSave(makeNote()) }
+                        scope.launch { onSave(makeNote(reminderOverride = triggerAt)) }
                     }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(label, color = colors.ink) }
                 }
                 TextButton(onClick = {
-                    val picker = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 1); set(Calendar.HOUR_OF_DAY, 9); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0) }
-                    reminderAt = picker.timeInMillis
                     reminderSheetOpen = false
-                    scope.launch { onSave(makeNote()) }
+                    pickDateTimeOpen = true
                 }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Pick date & time", color = colors.ink) }
                 if (reminderAt != null) {
-                    TextButton(onClick = { reminderAt = null; reminderSheetOpen = false; scope.launch { onSave(makeNote()) } }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    TextButton(onClick = { reminderAt = null; reminderSheetOpen = false; scope.launch { onSave(makeNote(reminderOverride = null)) } }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                         Text("Remove reminder", color = colors.coral)
                     }
                 }
             }
         }
+    }
+
+    if (pickDateTimeOpen) {
+        val dateState = rememberDatePickerState(initialSelectedDateMillis = reminderAt ?: System.currentTimeMillis())
+        val now = Calendar.getInstance()
+        val timeState = rememberTimePickerState(
+            initialHour = now.get(Calendar.HOUR_OF_DAY),
+            initialMinute = now.get(Calendar.MINUTE),
+            is24Hour = false
+        )
+        AlertDialog(
+            onDismissRequest = { pickDateTimeOpen = false },
+            title = { Text("Choose reminder date and time") },
+            text = {
+                Column(Modifier.heightIn(max = 500.dp).verticalScroll(rememberScrollState())) {
+                    DatePicker(dateState)
+                    TimePicker(timeState)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val selected = dateState.selectedDateMillis ?: System.currentTimeMillis()
+                    val localDate = java.time.Instant.ofEpochMilli(selected).atZone(ZoneOffset.UTC).toLocalDate()
+                    val triggerAt = localDate.atTime(timeState.hour, timeState.minute).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                    reminderAt = triggerAt
+                    pickDateTimeOpen = false
+                    if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                        permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                    scope.launch { onSave(makeNote(reminderOverride = triggerAt)) }
+                }) { Text("Set reminder") }
+            },
+            dismissButton = { TextButton(onClick = { pickDateTimeOpen = false }) { Text("Cancel") } }
+        )
     }
 
     if (projectPickerOpen) {
@@ -497,9 +560,9 @@ fun NoteReaderEditorScreen(
             title = { Text("Move to Project") },
             text = {
                 Column {
-                    TextButton(onClick = { projectId = null; projectPickerOpen = false; scope.launch { onSave(makeNote()) } }) { Text("No project") }
+                    TextButton(onClick = { projectId = null; projectPickerOpen = false; scope.launch { onSave(makeNote(projectOverride = null)) } }) { Text("No project") }
                     projects.filterNot { it.archived }.forEach { project ->
-                        TextButton(onClick = { projectId = project.id; projectPickerOpen = false; scope.launch { onSave(makeNote()) } }) { Text(project.name) }
+                        TextButton(onClick = { projectId = project.id; projectPickerOpen = false; scope.launch { onSave(makeNote(projectOverride = project.id)) } }) { Text(project.name) }
                     }
                 }
             },

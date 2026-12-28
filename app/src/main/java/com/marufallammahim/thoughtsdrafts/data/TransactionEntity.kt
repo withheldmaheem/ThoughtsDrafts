@@ -1,5 +1,6 @@
 package com.marufallammahim.thoughtsdrafts.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Index
@@ -21,7 +22,7 @@ data class TransactionEntity(
     val amountMinor: Long,
     val type: String,
     val category: String,
-    val noteText: String = "",
+    @ColumnInfo(defaultValue = "''") val noteText: String = "",
     val occurredAt: Long,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()

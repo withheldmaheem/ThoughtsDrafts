@@ -8,6 +8,8 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -42,6 +44,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -58,6 +61,7 @@ import com.marufallammahim.thoughtsdrafts.security.VaultNoteContent
 import com.marufallammahim.thoughtsdrafts.ui.components.MotionSpecs
 import com.marufallammahim.thoughtsdrafts.ui.components.calmSelectionPop
 import com.marufallammahim.thoughtsdrafts.ui.components.navSelectionScale
+import com.marufallammahim.thoughtsdrafts.ui.components.halftoneOverlay
 import com.marufallammahim.thoughtsdrafts.ui.components.paperPress
 import com.marufallammahim.thoughtsdrafts.ui.components.softExtruded
 import com.marufallammahim.thoughtsdrafts.ui.theme.LocalThoughtsDraftsColors
@@ -87,7 +91,9 @@ fun ThoughtsDraftsAppV3(
     onBackupImport: (BackupFormat, String?) -> Unit,
     restorePreview: BackupRestorePreview?,
     onConfirmRestore: () -> Unit,
-    onDismissRestore: () -> Unit
+    onDismissRestore: () -> Unit,
+    initialNoteId: String? = null,
+    onInitialNoteConsumed: () -> Unit = {}
 ) {
     val colors = LocalThoughtsDraftsColors.current
     val notes by viewModel.notes.collectAsStateWithLifecycle()
@@ -115,6 +121,15 @@ fun ThoughtsDraftsAppV3(
     var pendingNoteDelete by remember { mutableStateOf<NoteEntity?>(null) }
     var pendingTransactionDelete by remember { mutableStateOf<TransactionEntity?>(null) }
     var month by rememberSaveable { mutableStateOf(YearMonth.now()) }
+    LaunchedEffect(initialNoteId) {
+        if (!initialNoteId.isNullOrBlank()) {
+            editorNoteId = initialNoteId
+            editorSessionId = UUID.randomUUID().toString()
+            editorCategory = "Note"
+            editorOpen = true
+            onInitialNoteConsumed()
+        }
+    }
     LaunchedEffect(query) { delay(150); viewModel.setSearchQuery(query) }
     LaunchedEffect(preferences.ftsEnabled) { viewModel.setFtsEnabled(preferences.ftsEnabled) }
 
@@ -147,6 +162,8 @@ fun ThoughtsDraftsAppV3(
     }
 
     fun beginNoteDelete(note: NoteEntity) {
+        activeTab = V3Tab.HOME
+        filter = "All"
         scope.launch {
             viewModel.updateNoteFlags(note.id, note.pinned, true)
             pendingNoteDelete = note
@@ -297,6 +314,7 @@ fun ThoughtsDraftsAppV3(
                                 notes = filteredNotes,
                                 viewMode = preferences.viewMode,
                                 layoutDensity = preferences.layoutDensity,
+                                cardTilt = preferences.cardTilt,
                                 onOpen = { note ->
                                     editorNoteId = note.id
                                     editorSessionId = UUID.randomUUID().toString()
@@ -395,24 +413,35 @@ fun ThoughtsDraftsAppV3(
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
-                if (activeTab == V3Tab.HOME && quickActionsExpanded) {
-                    AnimatedVisibility(visible = quickActionsExpanded, enter = fadeIn(tween(MotionSpecs.FabExpandMillis)) + androidx.compose.animation.slideInVertically(tween(MotionSpecs.FabExpandMillis)) { it / 3 }, exit = fadeOut(tween(MotionSpecs.FabExpandMillis)) + androidx.compose.animation.slideOutVertically(tween(MotionSpecs.FabExpandMillis)) { it / 3 }) {
-                        Column(verticalArrangement = Arrangement.spacedBy(7.dp), horizontalAlignment = Alignment.End) {
-                            QuickActionPill("List", Icons.Outlined.CheckBox) { openNewNote("Note", initialBody = "- [ ] ") }
-                            QuickActionPill("Audio", Icons.Outlined.Mic) { openNewNote("Note", startAudioPanel = true) }
-                        }
+                if (activeTab == V3Tab.HOME) {
+                    AnimatedVisibility(
+                        visible = quickActionsExpanded,
+                        enter = fadeIn(tween(MotionSpecs.FabExpandMillis)) + androidx.compose.animation.slideInVertically(tween(MotionSpecs.FabExpandMillis)) { it / 3 },
+                        exit = fadeOut(tween(MotionSpecs.FabExpandMillis)) + androidx.compose.animation.slideOutVertically(tween(MotionSpecs.FabExpandMillis)) { it / 3 }
+                    ) {
+                        QuickActionPill("List", Icons.Outlined.CheckBox) { openNewNote("Note", initialBody = "- [ ] ") }
                     }
+                    AnimatedVisibility(
+                        visible = quickActionsExpanded,
+                        enter = fadeIn(tween(MotionSpecs.FabExpandMillis, delayMillis = 35)) + androidx.compose.animation.slideInVertically(tween(MotionSpecs.FabExpandMillis, delayMillis = 35)) { it / 3 },
+                        exit = fadeOut(tween(MotionSpecs.FabExpandMillis)) + androidx.compose.animation.slideOutVertically(tween(MotionSpecs.FabExpandMillis)) { it / 3 }
+                    ) {
+                        QuickActionPill("Audio", Icons.Outlined.Mic) { openNewNote("Note", startAudioPanel = true) }
+                    }
+                    Box(
+                        Modifier.size(36.dp).background(colors.surface, CircleShape)
+                            .border(1.dp, colors.border, CircleShape)
+                            .paperPress(hapticsEnabled = preferences.haptics, onClick = { quickActionsExpanded = !quickActionsExpanded }),
+                        contentAlignment = Alignment.Center
+                    ) { Text("⋯", color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 20.sp) }
                 }
                 Box(
                     Modifier.size(56.dp).softExtruded(cornerRadius = 28.dp)
                         .background(colors.coral, CircleShape)
-                        .combinedClickable(
-                            onClick = {
-                                if (activeTab == V3Tab.TRANSACTION) quickAddSignal++
-                                else openNewNote()
-                            },
-                            onLongClick = { if (activeTab == V3Tab.HOME) quickActionsExpanded = !quickActionsExpanded }
-                        ),
+                        .paperPress(hapticsEnabled = preferences.haptics, onClick = {
+                            if (activeTab == V3Tab.TRANSACTION) quickAddSignal++
+                            else openNewNote()
+                        }),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(Icons.Rounded.Add, contentDescription = if (activeTab == V3Tab.TRANSACTION) "Add transaction" else "Create note", tint = Color(0xFF5E281E), modifier = Modifier.size(28.dp))
@@ -430,6 +459,8 @@ private fun V3BottomNavigation(selected: V3Tab, haptics: Boolean, onSelect: (V3T
         Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
             V3Tab.entries.forEach { tab ->
                 val active = tab == selected
+                val indicatorWidth by animateDpAsState(if (active) 32.dp else 0.dp, animationSpec = tween(MotionSpecs.ChipMillis), label = "nav-indicator-width")
+                val indicatorAlpha by animateFloatAsState(if (active) 1f else 0f, animationSpec = tween(MotionSpecs.ChipMillis), label = "nav-indicator-alpha")
                 Column(
                     Modifier.weight(1f).fillMaxHeight()
                          .paperPress(hapticsEnabled = haptics, onClick = { onSelect(tab) })
@@ -437,7 +468,7 @@ private fun V3BottomNavigation(selected: V3Tab, haptics: Boolean, onSelect: (V3T
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Box(Modifier.width(if (active) 32.dp else 0.dp).height(3.dp).background(if (active) colors.ink else Color.Transparent, CircleShape))
+                    Box(Modifier.width(indicatorWidth).height(3.dp).background(colors.ink.copy(alpha = indicatorAlpha), CircleShape))
                     val icon = when (tab) {
                         V3Tab.HOME -> if (active) Icons.Filled.Home else Icons.Outlined.Home
                         V3Tab.TODO -> if (active) Icons.Filled.CheckBox else Icons.Outlined.CheckBox
@@ -458,13 +489,14 @@ private fun HomeNotes(
     notes: List<NoteEntity>,
     viewMode: String,
     layoutDensity: String,
+    cardTilt: Boolean,
     onOpen: (NoteEntity) -> Unit
 ) {
     val colors = LocalThoughtsDraftsColors.current
     val spacing = if (layoutDensity == "COMPACT") 6.dp else 10.dp
     if (viewMode == "LIST") {
         LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(spacing), contentPadding = PaddingValues(bottom = 90.dp)) {
-            items(notes, key = { it.id }) { note -> NoteCardV3(note, true, onOpen) }
+            items(notes, key = { it.id }) { note -> NoteCardV3(note, true, cardTilt, onOpen) }
         }
     } else {
         LazyVerticalGrid(
@@ -474,7 +506,7 @@ private fun HomeNotes(
             verticalArrangement = Arrangement.spacedBy(spacing),
             contentPadding = PaddingValues(bottom = 90.dp)
         ) {
-            gridItems(notes, key = { it.id }) { note -> NoteCardV3(note, false, onOpen) }
+            gridItems(notes, key = { it.id }) { note -> NoteCardV3(note, false, cardTilt, onOpen) }
         }
     }
     if (notes.isEmpty()) {
@@ -485,7 +517,7 @@ private fun HomeNotes(
 }
 
 @Composable
-private fun NoteCardV3(note: NoteEntity, list: Boolean, onOpen: (NoteEntity) -> Unit) {
+private fun NoteCardV3(note: NoteEntity, list: Boolean, cardTilt: Boolean, onOpen: (NoteEntity) -> Unit) {
     val colors = LocalThoughtsDraftsColors.current
     val card = when {
         colors.isAmoled -> colors.paper
@@ -498,7 +530,9 @@ private fun NoteCardV3(note: NoteEntity, list: Boolean, onOpen: (NoteEntity) -> 
         Modifier.fillMaxWidth().heightIn(min = if (list) 88.dp else 132.dp)
             .softExtruded(cornerRadius = 5.dp)
             .background(if (colors.isAmoled) colors.paper else card, RoundedCornerShape(5.dp))
+            .then(if (colors.isAmoled) Modifier else Modifier.halftoneOverlay())
             .border(1.dp, colors.border.copy(alpha = .6f), RoundedCornerShape(5.dp))
+             .graphicsLayer { rotationZ = if (cardTilt && !list) (Math.floorMod(note.id.hashCode(), 3) - 1) * .25f else 0f }
             .paperPress(onClick = { onOpen(note) })
             .padding(if (list) 10.dp else 9.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)
@@ -677,4 +711,4 @@ private fun ToggleLineV3(label: String, checked: Boolean, onChange: (Boolean) ->
 }
 
 private fun formatMinorV3(amount: Long): String =
-    java.math.BigDecimal.valueOf(kotlin.math.abs(amount), 2).stripTrailingZeros().toPlainString()
+    java.text.DecimalFormat("#,##0.##").format(java.math.BigDecimal.valueOf(amount, 2))

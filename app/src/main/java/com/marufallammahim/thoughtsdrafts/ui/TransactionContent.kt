@@ -33,12 +33,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.marufallammahim.thoughtsdrafts.data.TransactionEntity
+import com.marufallammahim.thoughtsdrafts.ui.components.maskingTape
 import com.marufallammahim.thoughtsdrafts.ui.components.paperPress
 import com.marufallammahim.thoughtsdrafts.ui.components.softExtruded
 import com.marufallammahim.thoughtsdrafts.ui.theme.LocalThoughtsDraftsColors
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.DateFormat
+import java.text.DecimalFormat
 import java.text.SimpleDateFormat
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -65,7 +67,7 @@ fun TransactionContent(
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
     var editing by remember { mutableStateOf<TransactionEntity?>(null) }
     LaunchedEffect(quickAddSignal) { if (quickAddSignal > 0) { editing = null; sheetOpen = true } }
-    val monthLabel = month.atDay(1).format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault()))
+    val monthLabel = month.atDay(1).format(DateTimeFormatter.ofPattern("MMMM yyyy", java.util.Locale.forLanguageTag(androidx.compose.ui.text.intl.Locale.current.toLanguageTag())))
     val filtered = remember(transactions, filter) {
         when (filter) {
             "Income" -> transactions.filter { it.type == TransactionEntity.TYPE_INCOME }
@@ -142,7 +144,7 @@ private fun SummaryCard(title: String, currency: String, amountMinor: Long, fill
     Column(
         modifier.heightIn(min = 72.dp).softExtruded(cornerRadius = 6.dp)
             .background(if (colors.isAmoled) colors.surface else fill, RoundedCornerShape(6.dp))
-            .then(if (colors.isAmoled) Modifier.border(1.dp, fill, RoundedCornerShape(6.dp)) else Modifier)
+            .then(if (colors.isAmoled) Modifier.border(1.dp, fill, RoundedCornerShape(6.dp)) else Modifier.maskingTape(widthFraction = .16f, angleDegrees = -6f))
             .padding(horizontal = 8.dp, vertical = 9.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -305,4 +307,4 @@ private fun TransactionQuickAddSheet(
 }
 
 private fun formatMinor(amountMinor: Long): String =
-    BigDecimal.valueOf(kotlin.math.abs(amountMinor), 2).stripTrailingZeros().toPlainString()
+    DecimalFormat("#,##0.##").format(BigDecimal.valueOf(amountMinor, 2))
