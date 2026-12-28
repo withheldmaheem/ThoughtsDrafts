@@ -21,7 +21,8 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateColorAsState
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -150,7 +151,7 @@ fun NoteReaderEditorScreen(
     var showFormatStrip by remember { mutableStateOf(false) }
     var reminderShakeTrigger by remember { mutableIntStateOf(0) }
     var saveCompleted by remember { mutableStateOf(false) }
-    val bodyFlash = remember { Animatable(Color.Transparent) }
+    val bodyFlash = remember { Animatable(0f) }
     val savePulse = remember { Animatable(1f) }
     val reminderRotation = remember { Animatable(0f) }
     val undoNudge = remember { Animatable(0f) }
@@ -421,7 +422,7 @@ fun NoteReaderEditorScreen(
                                     Text(label, Modifier.weight(1f).drawWithContent {
                                         drawContent()
                                         if (strikeProgress > 0f) drawLine(colors.ink.copy(alpha = .65f), androidx.compose.ui.geometry.Offset(0f, size.height / 2f), androidx.compose.ui.geometry.Offset(size.width * strikeProgress, size.height / 2f), 1.5.dp.toPx())
-                                    }.graphicsLayer { alpha = textAlpha }.clickable { mode = ReaderMode.EDIT; scope.launch { bodyFocus.requestFocus(); bodyFlash.snapTo(paperAccent.copy(alpha = .14f)); bodyFlash.animateTo(Color.Transparent, tween(240)) } }, color = colors.ink, fontSize = 16.sp)
+                                    }.graphicsLayer { alpha = textAlpha }.clickable { mode = ReaderMode.EDIT; scope.launch { bodyFocus.requestFocus(); bodyFlash.snapTo(1f); bodyFlash.animateTo(0f, tween(240)) } }, color = colors.ink, fontSize = 16.sp)
                                 }
                             }
                             line.isNotBlank() -> Text(line, Modifier.fillMaxWidth().clickable { mode = ReaderMode.EDIT; scope.launch { bodyFocus.requestFocus(); bodyFlash.snapTo(paperAccent.copy(alpha = .14f)); bodyFlash.animateTo(Color.Transparent, tween(240)) } }.padding(vertical = 3.dp), color = colors.ink, fontSize = 16.sp, lineHeight = 24.sp)
@@ -479,7 +480,7 @@ fun NoteReaderEditorScreen(
                     BasicTextField(
                         value = bodyValue,
                         onValueChange = ::updateBody,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 300.dp).background(bodyFlash.value, RoundedCornerShape(6.dp)).focusRequester(bodyFocus),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 300.dp).background(paperAccent.copy(alpha = .14f * bodyFlash.value), RoundedCornerShape(6.dp)).focusRequester(bodyFocus),
                         textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.ink, fontSize = 16.sp, lineHeight = 24.sp),
                         decorationBox = { inner -> Column { if (body.isEmpty()) Text("Start typing...", color = colors.mutedInk, fontSize = 16.sp); inner() } }
                     )
