@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.rounded.Pause
@@ -42,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.marufallammahim.thoughtsdrafts.ui.theme.LocalThoughtsDraftsColors
+import com.marufallammahim.thoughtsdrafts.ui.components.MotionSpecs
 import java.io.File
 import java.util.UUID
 
@@ -53,7 +55,7 @@ fun VoiceMemoPanel(onSaved: (String) -> Unit = {}) {
     val controller = remember(context, scope) { VoiceMemoController(AndroidVoiceRecorder(context), AndroidVoicePlayback(), scope) }
     val state by controller.state.collectAsStateWithLifecycle()
     val pulse = rememberInfiniteTransition(label = "memo-recording-pulse")
-    val pulseAlpha by pulse.animateFloat(.55f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "memo-pulse")
+    val pulseAlpha by pulse.animateFloat(.35f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "memo-pulse")
     var deliveredPath by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(state.file, state.recording) {
         val completed = state.file?.takeIf { it.isFile && it.length() > 0L }
@@ -104,11 +106,12 @@ fun VoiceMemoPanel(onSaved: (String) -> Unit = {}) {
             val samples = state.amplitudeSamples.takeLast(20)
             repeat(20) { index ->
                 val sample = samples.getOrNull(index)?.toFloat()?.div(32767f)?.coerceIn(0f, 1f) ?: .10f
-                val barHeight by animateDpAsState((4f + sample * 22f).dp, animationSpec = tween(90), label = "wave-bar")
+                val barHeight by animateDpAsState((4f + sample * 22f).dp, animationSpec = tween(MotionSpecs.WaveformMillis), label = "wave-bar")
                 Box(Modifier.weight(1f).height(barHeight).background(if (index % 3 == 0) colors.teal.copy(alpha = .82f) else colors.mutedInk.copy(alpha = .72f), RoundedCornerShape(50)))
             }
         }
         Text("%d:%02d".format(state.elapsedMillis / 60000, (state.elapsedMillis / 1000) % 60), color = colors.ink, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        if (state.recording) Box(Modifier.size(8.dp).background(androidx.compose.ui.graphics.Color.Red, CircleShape).alpha(if (!state.paused) pulseAlpha else 1f))
         IconButton(onClick = {
             if (state.recording) controller.stop()
             else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
