@@ -17,7 +17,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 
-/** Compose's animator-duration-scale integration is inherited by these specs. */
+/** Motion timings shared by navigation, cards, editor and transient feedback. */
 object MotionSpecs {
     const val PressMillis = 110
     const val ChipMillis = 150
@@ -25,40 +25,66 @@ object MotionSpecs {
     const val WaveformMillis = 90
     const val PageMillis = 170
     const val PageOffsetDivisor = 24
+    const val EditorModeMillis = 180
+    const val FabExpandMillis = 180
+    const val CheckboxMillis = 180
     const val VaultRevealMillis = 220
     const val SecurityHideMillis = 0
+    const val UndoSnackbarMillis = 5_000L
     const val PressScale = 0.97f
     const val SelectedScale = 1.03f
     const val NavigationScale = 1.06f
 }
+
 @Composable
-fun Modifier.paperPress(hapticsEnabled: Boolean = true, onPressState: ((Boolean) -> Unit)? = null, onClick: () -> Unit): Modifier {
+fun Modifier.paperPress(
+    hapticsEnabled: Boolean = true,
+    onPressState: ((Boolean) -> Unit)? = null,
+    onClick: () -> Unit
+): Modifier {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) MotionSpecs.PressScale else 1f,
+    val scale by animateFloatAsState(
+        if (pressed) MotionSpecs.PressScale else 1f,
         animationSpec = if (pressed) tween(MotionSpecs.PressMillis) else spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
-        label = "paper-press")
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "paper-press"
+    )
     val haptics = LocalHapticFeedback.current
     LaunchedEffect(pressed, hapticsEnabled) {
         onPressState?.invoke(pressed)
-        if (pressed && hapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        if (pressed && hapticsEnabled) {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
     }
     return graphicsLayer { scaleX = scale; scaleY = scale }.clickable(
-        interactionSource = interaction, indication = null, onClick = onClick)
+        interactionSource = interaction,
+        indication = null,
+        onClick = onClick
+    )
 }
+
 @Composable
 fun Modifier.calmSelectionPop(selected: Boolean): Modifier {
-    val scale by animateFloatAsState(if (selected) MotionSpecs.SelectedScale else 1f,
-        animationSpec = tween(MotionSpecs.ChipMillis), label = "chip-pop")
+    val scale by animateFloatAsState(
+        if (selected) MotionSpecs.SelectedScale else 1f,
+        animationSpec = tween(MotionSpecs.ChipMillis),
+        label = "chip-pop"
+    )
     return graphicsLayer { scaleX = scale; scaleY = scale }
 }
 
-
 @Composable
 fun Modifier.navSelectionScale(selected: Boolean): Modifier {
-    val scale by animateFloatAsState(if (selected) MotionSpecs.NavigationScale else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
-        label = "nav-selection-scale")
+    val scale by animateFloatAsState(
+        if (selected) MotionSpecs.NavigationScale else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "nav-selection-scale"
+    )
     return graphicsLayer { scaleX = scale; scaleY = scale }
 }
