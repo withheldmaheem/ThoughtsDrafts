@@ -217,3 +217,18 @@ Root cause: icon symbol unavailable through the declared Material icons artifact
 - C2 run #168 (52042708717) exposed an encrypted test fixture-scope error and a deprecated Compose rule. Both were fixed in commit 6f71d960299c933f56c88510f97cad86bf623f48. C2 run #169 (52043065638) is green: Debug build, lint, JVM tests, androidTest source compilation, Release assembly and Room schema artifact upload all passed. The feature-branch APK upload was skipped as intended. The successful run reported no compiler/lint warning lines.
 - NotesViewModel now retains a public Application-only constructor for AndroidViewModelFactory while exposing an injectable database constructor for instrumentation tests.
 - C2 device/instrumentation execution remains pending. CI compiles androidTest but does not run it; ProjectDao, NotesViewModel, five-tab Compose navigation, real SAF encrypted import/export, restore dialog/merge and physical-device acceptance still require emulator/device execution.
+
+
+## Motion implementation pass — 2026-12-29
+
+- Active branch remains `feat/v3-reader-editor-transactions`; all changes in this pass are committed directly to this branch. No new branch or `main` change was made.
+- Compose BOM remains `2026.06.00`; the pass uses standard Compose animation APIs and does not upgrade dependencies.
+- Shared motion language is in `ui/components/MotionSpecs.kt`: color/paper/menu timings, 35ms stagger, 140ms shake, 200ms checklist delay, 180ms counters, 200ms pin stamp, shared tactile/slide springs, preference-aware haptic tick and bounded GPU-layer shake.
+- Shell/Home: sliding single bottom-nav indicator, filled/outlined icon morph, custom five-second Undo countdown, focused search treatment and clear affordance, stable keyed/animated note items, ledger counter/ratio, animated filters, staggered quick actions, compact scroll-aware FAB, note tilt/pin stamp, grid/list transition, breathing empty state and instant preview redaction.
+- Reader/editor: 180ms mode transition, animated top actions/Edit pill, paper background/accent transitions, Undo/Redo feedback, save pulse, checklist strike/fade and dock pop, animated formatting/audio panels, recording pulse/waveform, voice-memo playback equalizer, reminder chip/preset/bell motion.
+- Transactions: directional month change, animated summaries and balance accent, filter selection, keyed item transitions, sliding Income/Expense selector, category icon pop and invalid-amount shake.
+- To-Do/Projects/Archive/Vault: delayed completion with immediate strike/fade, folder lift/progress fill, directional folder/selected-note transitions, unarchive slide/fade and unlock-only icon crossfade (locking snaps).
+- Settings/theme: sliding segmented selectors, font-size sample, existing `PaperPillToggle`, animated global color tokens, encrypted passphrase reveal and restore progress/success feedback.
+- Security invariants: Vault decrypted UI exits with `ExitTransition.None` and the unlocked Settings branch is removed immediately on lock. `hidePreviews` uses immediate conditional redaction. Pending-deleted note IDs remain excluded from filtered/project/recent feeds. No `FLAG_SECURE` behavior was changed.
+- Data/crypto invariants: Room schema snapshots `1.json`–`5.json`, `BackupCodec`, `VaultCrypto`, `VaultNotePayload` encoding semantics and database contracts were not edited.
+- Verification status: Compose API compatibility was checked against official Android documentation and the repository BOM. The local Gradle commands and a fresh Android CI run have **not** been executed from this environment; build/lint/test and device visual/security QA remain pending. Do not treat this pass as green until those checks complete.
