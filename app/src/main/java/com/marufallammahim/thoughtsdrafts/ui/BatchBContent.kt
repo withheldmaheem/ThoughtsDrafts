@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -277,8 +278,10 @@ fun BatchBProjectContent(
                         }
                         var folderPressed by remember(p.id) { mutableStateOf(false) }
                         val folderLift by animateDpAsState(if (folderPressed) 5.dp else 0.dp, MotionSpecs.TactileSpring, label = "project-folder-lift")
+                        val folderBorder by animateColorAsState(if (folderPressed) colors.ink else colors.border, tween(120), label = "project-folder-border")
                         Box(Modifier.weight(1f).heightIn(min = 112.dp).clip(FolderTabShape).graphicsLayer { shadowElevation = folderLift.toPx() }.softExtruded(cornerRadius = 8.dp)
                             .background(folderColor, FolderTabShape)
+                            .border(1.dp, folderBorder, FolderTabShape)
                             .then(if (colors.isAmoled) Modifier else Modifier.maskingTape(widthFraction = .22f, angleDegrees = 12f))
                             .paperPress(onPressState = { folderPressed = it }, onClick = { onSelectProject(p.id) }).padding(start = 9.dp, top = 19.dp, end = 7.dp, bottom = 7.dp)) {
                             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
@@ -323,21 +326,30 @@ fun BatchBProjectContent(
                     }
                 }
             }
-            if (selectedProjectId != null) {
-                item {
-                    AnimatedVisibility(visible = true, enter = slideInHorizontally(tween(180)) { it } + fadeIn(tween(180)), exit = slideOutHorizontally(tween(140)) { it } + fadeOut(tween(120))) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Project notes", Modifier.weight(1f), color = colors.ink, fontWeight = FontWeight.Bold)
-                        TextButton(onClick = onClearProject, modifier = Modifier.heightIn(min = 48.dp)) { Text("All projects") }
-                    }
-                    }
-                }
-                if (projectNotes.isEmpty()) item { Text("No notes in this project.", color = colors.mutedInk) }
-                items(projectNotes, key = { "project-note-" + it.id }) { note ->
-                    AnimatedVisibility(visible = true, enter = slideInHorizontally(tween(180)) { it } + fadeIn(tween(180)), exit = slideOutHorizontally(tween(140)) { it } + fadeOut(tween(120))) {
-                        TextButton(onClick = { onOpen(note) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).animateItem()) {
-                            Text(if (hidePreviews) "Private note" else note.title.ifBlank { "Untitled" }, Modifier.fillMaxWidth(), color = colors.ink)
+            item {
+                AnimatedContent(
+                    targetState = selectedProjectId != null,
+                    transitionSpec = {
+                        (slideInHorizontally(tween(180)) { if (targetState) it else -it / 3 } + fadeIn(tween(180))) togetherWith
+                            (slideOutHorizontally(tween(180)) { if (targetState) -it / 3 else it } + fadeOut(tween(140)))
+                    },
+                    label = "project-grid-to-notes"
+                ) { showingNotes ->
+                    if (showingNotes) {
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text("Project notes", Modifier.weight(1f), color = colors.ink, fontWeight = FontWeight.Bold)
+                                TextButton(onClick = onClearProject, modifier = Modifier.heightIn(min = 48.dp)) { Text("All projects") }
+                            }
+                            if (projectNotes.isEmpty()) Text("No notes in this project.", color = colors.mutedInk)
+                            projectNotes.forEach { note ->
+                                TextButton(onClick = { onOpen(note) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                                    Text(if (hidePreviews) "Private note" else note.title.ifBlank { "Untitled" }, Modifier.fillMaxWidth(), color = colors.ink)
+                                }
+                            }
                         }
+                    } else {
+                        Spacer(Modifier.height(1.dp))
                     }
                 }
             }
