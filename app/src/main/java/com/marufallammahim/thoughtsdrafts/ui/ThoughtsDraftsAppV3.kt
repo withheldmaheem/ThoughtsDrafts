@@ -174,6 +174,8 @@ fun ThoughtsDraftsAppV3(
     var activeSnackbarJob by remember { mutableStateOf<Job?>(null) }
     var selectedProjectId by rememberSaveable { mutableStateOf<String?>(null) }
     var openVaultSection by rememberSaveable { mutableStateOf(false) }
+    var restoreInProgress by remember { mutableStateOf(false) }
+    LaunchedEffect(backupMessage) { if (backupMessage != null) restoreInProgress = false }
     var month by rememberSaveable { mutableStateOf(YearMonth.now()) }
     LaunchedEffect(preferences.viewMode) {
         var previousIndex = 0
@@ -542,9 +544,13 @@ fun ThoughtsDraftsAppV3(
                             Text("New: " + preview.newNotes + " notes and " + preview.newTasks + " tasks.")
                             Text("Conflicts: " + preview.noteConflicts + " notes and " + preview.taskConflicts + " tasks.")
                             Text("Vault notes and ciphertext are excluded.")
+                            if (restoreInProgress) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                                Text("Restoring backup…")
+                            }
                         }
                     },
-                    confirmButton = { TextButton(onClick = onConfirmRestore) { Text("Apply restore") } },
+                    confirmButton = { TextButton(enabled = !restoreInProgress, onClick = { restoreInProgress = true; onConfirmRestore() }) { Text(if (restoreInProgress) "Restoring…" else "Apply restore") } },
                     dismissButton = { TextButton(onClick = onDismissRestore) { Text("Cancel") } }
                 )
             }
@@ -902,7 +908,11 @@ private fun V3SettingsContent(
                 Text("Database: " + databaseBytes / 1024 + " KB", color = colors.mutedInk)
                 Text("Voice memos: " + voiceMemoBytes / 1024 + " KB", color = colors.mutedInk)
                 Text("Version " + BuildConfig.VERSION_NAME + " · Build " + BuildConfig.VERSION_CODE, color = colors.mutedInk, style = MaterialTheme.typography.labelSmall)
-                backupMessage?.let { Text(it, color = colors.mutedInk) }
+                backupMessage?.let { message ->
+                    val success = message.contains("success", true) || message.contains("complete", true)
+                    val messageColor by animateColorAsState(if (success) colors.teal else colors.mutedInk, tween(180), label = "backup-status-color")
+                    AnimatedVisibility(visible = true, enter = fadeIn(tween(160))) { Text(message, color = messageColor) }
+                }
             }
         }
     }
