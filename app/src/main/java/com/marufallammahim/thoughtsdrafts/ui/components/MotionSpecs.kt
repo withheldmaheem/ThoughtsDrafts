@@ -38,7 +38,7 @@ object MotionSpecs {
 
 @Composable
 fun Modifier.paperPress(
-    hapticsEnabled: Boolean = true,
+    hapticsEnabled: Boolean? = null,
     onPressState: ((Boolean) -> Unit)? = null,
     onClick: () -> Unit
 ): Modifier {
@@ -53,9 +53,10 @@ fun Modifier.paperPress(
         label = "paper-press"
     )
     val haptics = LocalHapticFeedback.current
-    LaunchedEffect(pressed, hapticsEnabled) {
+    val effectiveHaptics = hapticsEnabled ?: LocalHapticsEnabled.current
+    LaunchedEffect(pressed, effectiveHaptics) {
         onPressState?.invoke(pressed)
-        if (pressed && hapticsEnabled) {
+        if (pressed && effectiveHaptics) {
             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         }
     }

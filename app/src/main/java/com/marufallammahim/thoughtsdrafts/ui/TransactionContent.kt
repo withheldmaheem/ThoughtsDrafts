@@ -33,12 +33,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.marufallammahim.thoughtsdrafts.data.TransactionEntity
+import com.marufallammahim.thoughtsdrafts.data.TransactionMath
 import com.marufallammahim.thoughtsdrafts.ui.components.maskingTape
 import com.marufallammahim.thoughtsdrafts.ui.components.paperPress
 import com.marufallammahim.thoughtsdrafts.ui.components.softExtruded
 import com.marufallammahim.thoughtsdrafts.ui.theme.LocalThoughtsDraftsColors
 import java.math.BigDecimal
-import java.math.RoundingMode
 import java.text.DateFormat
 import java.text.DecimalFormat
 import java.text.SimpleDateFormat
@@ -266,9 +266,7 @@ private fun TransactionQuickAddSheet(
         OutlinedButton(onClick = { datePickerOpen = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
             Text(DateFormat.getDateInstance().format(Date(occurredAt)), color = colors.ink)
         }
-        val amountMinor = runCatching {
-            BigDecimal(amountText).movePointRight(2).setScale(0, RoundingMode.UNNECESSARY).longValueExact()
-        }.getOrNull() ?: 0L
+        val amountMinor = TransactionMath.parseAmountMinor(amountText) ?: 0L
         Button(
             onClick = {
                 val now = System.currentTimeMillis()

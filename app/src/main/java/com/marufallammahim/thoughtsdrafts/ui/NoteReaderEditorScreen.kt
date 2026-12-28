@@ -347,7 +347,7 @@ fun NoteReaderEditorScreen(
                                 val checked = line.startsWith("- [x] ", true)
                                 val label = line.removeRange(0, 6)
                                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Checkbox(checked = checked, onCheckedChange = { value ->
+                                    PaperCheckbox(checked = checked, onChecked = { value ->
                                         val updated = body.lines().map { current ->
                                             if (current == line) {
                                                 if (value) "- [x] " + label else "- [ ] " + label

@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.CheckBox
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Home
@@ -139,6 +140,15 @@ fun ThoughtsDraftsAppV3(
     val monthEnd = remember(month) {
         month.plusMonths(1).atDay(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
     }
+    val currentMonth = remember { YearMonth.now() }
+    val currentMonthStart = remember(currentMonth) { currentMonth.atDay(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() }
+    val currentMonthEnd = remember(currentMonth) { currentMonth.plusMonths(1).atDay(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() }
+    val currentTransactionsFlow = remember(currentMonthStart, currentMonthEnd) { viewModel.observeTransactions(currentMonthStart, currentMonthEnd) }
+    val currentIncomeFlow = remember(currentMonthStart, currentMonthEnd) { viewModel.observeTransactionSum(currentMonthStart, currentMonthEnd, TransactionEntity.TYPE_INCOME) }
+    val currentExpenseFlow = remember(currentMonthStart, currentMonthEnd) { viewModel.observeTransactionSum(currentMonthStart, currentMonthEnd, TransactionEntity.TYPE_EXPENSE) }
+    val currentTransactions by currentTransactionsFlow.collectAsStateWithLifecycle(initialValue = emptyList())
+    val currentIncome by currentIncomeFlow.collectAsStateWithLifecycle(initialValue = 0L)
+    val currentExpense by currentExpenseFlow.collectAsStateWithLifecycle(initialValue = 0L)
     val transactionFlow = remember(monthStart, monthEnd) { viewModel.observeTransactions(monthStart, monthEnd) }
     val incomeFlow = remember(monthStart, monthEnd) { viewModel.observeTransactionSum(monthStart, monthEnd, TransactionEntity.TYPE_INCOME) }
     val expenseFlow = remember(monthStart, monthEnd) { viewModel.observeTransactionSum(monthStart, monthEnd, TransactionEntity.TYPE_EXPENSE) }
@@ -302,8 +312,8 @@ fun ThoughtsDraftsAppV3(
                 ) { tab ->
                     when (tab) {
                         V3Tab.HOME -> Column(Modifier.fillMaxSize()) {
-                            if (transactions.isNotEmpty()) {
-                                LedgerStrip(month, incomeMinor ?: 0L, expenseMinor ?: 0L, preferences.currencySymbol) { activeTab = V3Tab.TRANSACTION }
+                            if (currentTransactions.isNotEmpty()) {
+                                LedgerStrip(currentMonth, currentIncome ?: 0L, currentExpense ?: 0L, preferences.currencySymbol) { activeTab = V3Tab.TRANSACTION }
                             }
                             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                 homeFilters.forEach { item -> V3FilterChip(item, filter == item) { filter = item } }
@@ -496,7 +506,7 @@ private fun HomeNotes(
     val spacing = if (layoutDensity == "COMPACT") 6.dp else 10.dp
     if (viewMode == "LIST") {
         LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(spacing), contentPadding = PaddingValues(bottom = 90.dp)) {
-            items(notes, key = { it.id }) { note -> NoteCardV3(note, true, cardTilt, onOpen) }
+            items(notes, key = { it.id }) { note -> NoteCardV3(note, true, cardTilt, layoutDensity, onOpen) }
         }
     } else {
         LazyVerticalGrid(
@@ -506,7 +516,7 @@ private fun HomeNotes(
             verticalArrangement = Arrangement.spacedBy(spacing),
             contentPadding = PaddingValues(bottom = 90.dp)
         ) {
-            gridItems(notes, key = { it.id }) { note -> NoteCardV3(note, false, cardTilt, onOpen) }
+            gridItems(notes, key = { it.id }) { note -> NoteCardV3(note, false, cardTilt, layoutDensity, onOpen) }
         }
     }
     if (notes.isEmpty()) {
@@ -517,7 +527,7 @@ private fun HomeNotes(
 }
 
 @Composable
-private fun NoteCardV3(note: NoteEntity, list: Boolean, cardTilt: Boolean, onOpen: (NoteEntity) -> Unit) {
+private fun NoteCardV3(note: NoteEntity, list: Boolean, cardTilt: Boolean, layoutDensity: String, onOpen: (NoteEntity) -> Unit) {
     val colors = LocalThoughtsDraftsColors.current
     val card = when {
         colors.isAmoled -> colors.paper
@@ -534,16 +544,18 @@ private fun NoteCardV3(note: NoteEntity, list: Boolean, cardTilt: Boolean, onOpe
             .border(1.dp, colors.border.copy(alpha = .6f), RoundedCornerShape(5.dp))
              .graphicsLayer { rotationZ = if (cardTilt && !list) (Math.floorMod(note.id.hashCode(), 3) - 1) * .25f else 0f }
             .paperPress(onClick = { onOpen(note) })
-            .padding(if (list) 10.dp else 9.dp),
+             .padding(if (layoutDensity == "COMPACT") 8.dp else 12.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(note.title.ifBlank { "Untitled" }, Modifier.weight(1f), color = colors.ink, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (note.reminderAt != null) Text("◷", color = colors.ink)
+            if (note.reminderAt != null) Icon(Icons.Outlined.Alarm, contentDescription = "Reminder set", tint = colors.ink, modifier = Modifier.size(16.dp))
         }
         Text(note.body.ifBlank { "No additional text" }, color = colors.ink, maxLines = if (list) 2 else 4, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(note.category, color = colors.ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Surface(color = if (colors.isAmoled) colors.surface else PaperPalette.WarmIvory, shape = RoundedCornerShape(50), border = androidx.compose.foundation.BorderStroke(1.dp, colors.border)) {
+                Text(note.category, Modifier.padding(horizontal = 7.dp, vertical = 3.dp), color = colors.ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+            }
             Text(DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(note.updatedAt)), color = colors.mutedInk, fontSize = 10.sp)
         }
     }
@@ -702,11 +714,11 @@ private fun SettingLineV3(title: String, options: List<Pair<String, String>>, se
 private fun ToggleLineV3(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     val colors = LocalThoughtsDraftsColors.current
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).combinedClickable(onClick = { onChange(!checked) }, onLongClick = { onChange(!checked) }),
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).paperPress(onClick = { onChange(!checked) }),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(label, Modifier.weight(1f), color = colors.ink)
-        Switch(checked = checked, onCheckedChange = onChange)
+        Switch(checked = checked, onCheckedChange = { onChange(it) })
     }
 }
 

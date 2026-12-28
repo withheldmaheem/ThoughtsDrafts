@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 
 val LocalFontScale = compositionLocalOf { 1.0f }
+val LocalHapticsEnabled = compositionLocalOf { true }
 
 private fun appFontScale(value: String): Float = when (value.uppercase()) {
     "SMALL" -> 0.9f
@@ -22,6 +23,7 @@ private fun appFontScale(value: String): Float = when (value.uppercase()) {
 fun ThoughtsDraftsTheme(
     theme: PaperTheme = PaperTheme.PAPER,
     fontScale: String = "NORMAL",
+    hapticsEnabled: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val colors = paletteFor(theme)
@@ -60,6 +62,7 @@ fun ThoughtsDraftsTheme(
     CompositionLocalProvider(
         LocalThoughtsDraftsColors provides colors,
         LocalFontScale provides scale,
+        LocalHapticsEnabled provides hapticsEnabled,
         LocalDensity provides Density(
             density = currentDensity.density,
             fontScale = currentDensity.fontScale * scale

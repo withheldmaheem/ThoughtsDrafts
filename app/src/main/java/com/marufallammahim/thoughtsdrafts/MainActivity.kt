@@ -48,6 +48,7 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         reminderNoteId = intent.getStringExtra(ReminderScheduler.EXTRA_NOTE_ID)
+        ReminderScheduler.ensureNotificationChannel(this)
         enableEdgeToEdge()
         userPreferences = UserPreferences(applicationContext)
         ProcessLifecycleOwner.get().lifecycle.addObserver(vaultAutoLock)
@@ -157,7 +158,7 @@ class MainActivity : FragmentActivity() {
                     isAppearanceLightNavigationBars = useDarkSystemBarIcons
                 }
             }
-            ThoughtsDraftsTheme(theme = theme, fontScale = preferences.fontScale) {
+            ThoughtsDraftsTheme(theme = theme, fontScale = preferences.fontScale, hapticsEnabled = preferences.haptics) {
                 ThoughtsDraftsAppV3(
                     viewModel = notesViewModel,
                     preferences = preferences,

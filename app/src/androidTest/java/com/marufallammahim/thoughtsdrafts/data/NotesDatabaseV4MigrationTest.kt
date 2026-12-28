@@ -57,12 +57,18 @@ class NotesDatabaseV4MigrationTest {
             migrated.execSQL(
                 """
                 INSERT INTO transactions (
-                    id, title, amountMinor, type, category, noteText,
+                    id, title, amountMinor, type, category,
                     occurredAt, createdAt, updatedAt
-                ) VALUES ('tx-1', 'Food', 5025, 'EXPENSE', 'Food', '', 300, 300, 300)
+                ) VALUES ('tx-1', 'Food', 5025, 'EXPENSE', 'Food', 300, 300, 300)
                 """.trimIndent()
             )
-            migrated.query("SELECT amountMinor FROM transactions WHERE id = 'tx-1'").use { cursor ->
+            migrated.query("SELECT amountMinor, noteText FROM transactions WHERE id = 'tx-1'").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(5025L, cursor.getLong(0))
+                assertEquals("", cursor.getString(1))
+            }
+            migrated.execSQL("INSERT INTO transactions (id, title, amountMinor, type, category, occurredAt, createdAt, updatedAt) VALUES ('tx-2', 'Salary', 10000, 'INCOME', 'Salary', 400, 400, 400)")
+            migrated.query("SELECT SUM(amountMinor) FROM transactions WHERE type = 'EXPENSE' AND occurredAt >= 0 AND occurredAt < 1000").use { cursor ->
                 assertTrue(cursor.moveToFirst())
                 assertEquals(5025L, cursor.getLong(0))
             }

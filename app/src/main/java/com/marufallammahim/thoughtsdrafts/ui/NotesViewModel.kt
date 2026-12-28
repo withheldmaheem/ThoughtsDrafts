@@ -192,7 +192,8 @@ class NotesViewModel private constructor(
 
     suspend fun restoreSnapshot(snapshot: BackupSnapshot) = database.withTransaction {
         database.projectDao().upsertProjects(snapshot.projects)
-        database.notesDao().restoreSnapshot(snapshot.notes, snapshot.tasks)
+        database.notesDao().upsertNotes(snapshot.notes)
+        database.notesDao().upsertTasks(snapshot.tasks)
         database.transactionDao().upsertAll(snapshot.transactions)
     }
 
