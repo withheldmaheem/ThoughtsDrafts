@@ -261,10 +261,12 @@ fun ThoughtsDraftsAppV3(
 
     val categories = remember(notes) { notes.map { it.category }.distinct().sorted() }
     val homeFilters = remember(categories) { listOf("All", "Pinned", "Archived") + categories + "Transactions" }
-    val filteredNotes = remember(notes, archivedNotes, filter, query) {
+    val pendingDeleteId = pendingNoteDelete?.id
+    val filteredNotes = remember(notes, archivedNotes, filter, query, pendingDeleteId) {
         val base = if (filter == "Archived") archivedNotes else notes
         base.filter { note ->
-            (filter == "All" || filter == "Archived" || (filter == "Pinned" && note.pinned) || note.category == filter) &&
+            note.id != pendingDeleteId &&
+                (filter == "All" || filter == "Archived" || (filter == "Pinned" && note.pinned) || note.category == filter) &&
                 (query.isBlank() || note.title.contains(query, true) || note.body.contains(query, true) || note.tags.contains(query, true))
         }
     }
@@ -278,8 +280,12 @@ fun ThoughtsDraftsAppV3(
                 (filter == "Done" && task.completed)
         }
     }
-    val projectNotes = remember(notes, selectedProjectId) { if (selectedProjectId == null) notes else notes.filter { it.projectId == selectedProjectId } }
-    val recentNotes = remember(notes) { notes.sortedByDescending { it.updatedAt }.take(8) }
+    val projectNotes = remember(notes, selectedProjectId, pendingDeleteId) {
+        notes.filter { it.id != pendingDeleteId && (selectedProjectId == null || it.projectId == selectedProjectId) }
+    }
+    val recentNotes = remember(notes, pendingDeleteId) {
+        notes.filterNot { it.id == pendingDeleteId }.sortedByDescending { it.updatedAt }.take(8)
+    }
 
     Box(Modifier.fillMaxSize()) {
         Scaffold(
@@ -371,10 +377,12 @@ fun ThoughtsDraftsAppV3(
                                 layoutDensity = preferences.layoutDensity,
                                 cardTilt = preferences.cardTilt,
                                 onOpen = { note ->
-                                    editorNoteId = note.id
-                                    editorSessionId = UUID.randomUUID().toString()
-                                    editorCategory = note.category
-                                    editorOpen = true
+                                    if (note.id != pendingDeleteId) {
+                                        editorNoteId = note.id
+                                        editorSessionId = UUID.randomUUID().toString()
+                                        editorCategory = note.category
+                                        editorOpen = true
+                                    }
                                 }
                             )
                         }
@@ -418,10 +426,12 @@ fun ThoughtsDraftsAppV3(
                             onSelectProject = { selectedProjectId = it },
                             onClearProject = { selectedProjectId = null },
                             onOpen = { note ->
-                                editorNoteId = note.id
-                                editorSessionId = UUID.randomUUID().toString()
-                                editorCategory = note.category
-                                editorOpen = true
+                                if (note.id != pendingDeleteId) {
+                                    editorNoteId = note.id
+                                    editorSessionId = UUID.randomUUID().toString()
+                                    editorCategory = note.category
+                                    editorOpen = true
+                                }
                             },
                             onOpenVault = { activeTab = V3Tab.SETTINGS; openVaultSection = true },
                             vaultNoteCount = vaultNotes.size,
@@ -677,7 +687,7 @@ private fun V3SettingsContent(
                     }
                     BasicTextField(vaultDraft, { vaultDraft = it }, Modifier.fillMaxWidth().background(colors.paper, RoundedCornerShape(8.dp)).padding(10.dp), textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.ink), decorationBox = { inner -> Box { if (vaultDraft.isEmpty()) Text(if (vaultEditId == null) "Private note" else "Edit private note body", color = colors.mutedInk); inner() } })
                     Button(enabled = vaultDraft.isNotBlank(), onClick = {
-                        val value = if (vaultEditId == null) vaultDraft else VaultNotePayload.encode(vaultEditTitle, vaultDraft, vaultEditTags)
+                        val value = VaultNotePayload.encode(vaultEditTitle, vaultDraft, vaultEditTags)
                         scope.launch { onVaultSave(value, vaultEditId); vaultDraft = ""; vaultEditId = null; vaultEditTitle = ""; vaultEditTags = "" }
                     }) { Text(if (vaultEditId == null) "Save to Vault" else "Update Vault note") }
                     vaultNotes.forEach { vault ->

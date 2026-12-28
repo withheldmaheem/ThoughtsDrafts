@@ -591,7 +591,15 @@ fun NoteReaderEditorScreen(
         AlertDialog(
             onDismissRequest = { vaultConfirmOpen = false },
             title = { Text("Hide to Vault?") },
-            text = { Text(if (vaultUnlocked) "The note body will be encrypted and the plain note removed." else "Unlock Vault before moving this note.") },
+            text = {
+                Text(
+                    when {
+                        !vaultUnlocked -> "Unlock Vault before moving this note."
+                        attachments.isNotEmpty() -> "The note title, body, and tags will be encrypted. Attached voice memo audio files will be permanently deleted when the plain note is removed; Vault does not currently store audio."
+                        else -> "The note title, body, and tags will be encrypted and the plain note removed."
+                    }
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     vaultConfirmOpen = false

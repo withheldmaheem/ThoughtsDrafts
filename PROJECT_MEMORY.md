@@ -1,13 +1,26 @@
 # ThoughtsDrafts — Project Memory
 
-Last updated: 2026-12-27
+Last updated: 2026-12-29
 Repository: withheldmaheem/ThoughtsDrafts (fork of marufallammahim/ThoughtsDrafts)
 Codename: MindVaultArchive
 Application ID / namespace: com.marufallammahim.thoughtsdrafts
 Display name: ThoughtsDrafts (manifest and launcher label now match).
 
+## Current v3 branch state — 2026-12-29 (authoritative)
+
+- Repository: `withheldmaheem/ThoughtsDrafts`; active branch: `feat/v3-reader-editor-transactions`. Keep follow-up work on this branch; `main` is not a work target.
+- Product surface: Home, To-Do, Transaction, Project and Settings; full-screen View/Edit note reader; quick-create FAB; offline Income/Expense ledger; local reminders; Font Size/Layout/Grid-List/Currency preferences.
+- Room database version: **5**. Checked-in schema history is complete at `app/schemas/com.marufallammahim.thoughtsdrafts.data.NotesDatabase/{1,2,3,4,5}.json`. Room v5 includes FTS4 tag indexing; historical schema snapshots must remain intact.
+- Vault payload: `security/VaultNotePayload.kt` defines the v1 title/body/tags envelope. Legacy body-only plaintext Vault records remain decodable. `VaultCrypto` remains the AES-256-GCM/Android Keystore boundary; ciphertext and key compatibility are unchanged.
+- Reminder reboot handling: `media/ReminderScheduler.kt` contains `ReminderBootReceiver`, which reloads future non-archived reminders after `BOOT_COMPLETED`. Stable PendingIntent request-code mappings are persisted in app-private `SharedPreferences`.
+- The obsolete `ui/ThoughtsDraftsApp.kt` legacy screen was removed after source-reference checks; `ThoughtsDraftsAppV3.kt` is the active shell.
+- Ordinary JSON/Markdown/ZIP backups include notes, tasks, projects and transactions through `BackupCodec`. Vault ciphertext and voice memo audio are excluded. Vault hide encrypts title/body/tags only; attached audio is not included and is deleted with the source note, so the reader confirmation must warn before that operation.
+- v3 baseline CI run **#300 / 52403198158** passed Debug assembly, JVM unit tests, Android-test source compilation, lint, Release assembly and Room schema artifact upload at commit `54febae6b3636c7f7cbc9c038544ca33bdfe9dbd`.
+- Current follow-up patch (2026-12-29): hide pending-delete notes from Home/Project/recent feeds and guard opening; encode new and edited Settings Vault records with the same v1 envelope; warn about permanently removed attached voice memo audio. Fresh verification for this patch is pending.
+- Remaining device/release work: execute instrumentation and reboot/notification flows on emulator or hardware; perform TalkBack and theme/font-scale QA; evaluate R8/resource shrinking; consider TransactionRepository extraction and further UI decomposition. Source compilation alone does not complete these checks.
+
 ## Source of truth
-This file and the three companion root files are the durable project record. Update all four after each feature completion, branch event, bug fix, or requirement change. Never mark work verified without an actual passing result.
+This file, the companion root ledgers, and README.md are the durable project record. Update all four after each feature completion, branch event, bug fix, or requirement change. Never mark work verified without an actual passing result.
 
 ## Architecture snapshot (observed on active branch)
 - Android application using Kotlin, Jetpack Compose, Material 3, Room, DataStore, Coroutines and AndroidX Biometric.
@@ -31,7 +44,7 @@ This file and the three companion root files are the durable project record. Upd
 10. No fake/sample production content, fabricated counts, empty handlers, TODO stubs, silent catches, ignored tests or unsupported verification claims.
 
 ## Live status snapshot
-- Active branch: feat/v2-motion-and-checklist-complete (single active development branch; main remains untouched).
+- Active branch: `feat/v3-reader-editor-transactions`; continue directly on this branch. Do not create another branch or modify/merge `main` without explicit approval.
 - Baseline source/dependency commit: f3538184726f4c8b24d2765c99540d58b62265dc. Schema preflight commit: 22fa23c3f9e1070bc4bb760a0a85e207934e7677. Pure-Kotlin batch commit: 880d1172d36e26bcb3e4bc6cc06120fafc9744b2 (corrected head pending CI).
 - Latest API 36.1 platform adjustment commit base: 6bae7ff9b55cdff824dba4870e530f0a46f8c3be; its earlier parent: d065efc18019663e72dfe7322f6b450f18137a0a.
 - Done & verified: Android SDK/Gradle setup, biometric 1.1.0 resolution, baseline debug assembly and baseline JVM tests passed in Actions run 52018031376.
@@ -198,7 +211,7 @@ Root cause: icon symbol unavailable through the declared Material icons artifact
 
 
 ## Current branch state — v2.0 (2026-12-27)
-- Active development branch: withheldmaheem/ThoughtsDrafts:feat/v2-motion-and-checklist-complete. This is the only authorized work target; no additional branch is to be created without owner approval. Production main is not modified or merged.
+- Active development branch: `withheldmaheem/ThoughtsDrafts:feat/v3-reader-editor-transactions` (v3 baseline head `54febae6b3636c7f7cbc9c038544ca33bdfe9dbd` before the current follow-up patch). Do not create another branch, touch `main`, or merge without explicit owner approval.
 - Batch C1 commit e9594238175c36340215fc7031eab378c7b2128a is green: Android CI run 52041272455 (run #167) completed successfully. Debug build/lint/JVM tests/androidTest source compilation, unsigned release assembly and Room schema artifact upload passed. No APK artifact was published from this feature branch, as intended by the main-only upload guard.
 - Batch C2 is implemented on the active branch: PBKDF2-HMAC-SHA256 + AES-GCM encrypted ordinary backup, bounded encrypted SAF import/export, Vault exclusion policy, restore conflict preview/transaction confirmation, project DAO/repository tests, ViewModel and five-tab Compose instrumentation tests, and pure JVM editor history/formatting tests.
 - C2 run #168 (52042708717) exposed an encrypted test fixture-scope error and a deprecated Compose rule. Both were fixed in commit 6f71d960299c933f56c88510f97cad86bf623f48. C2 run #169 (52043065638) is green: Debug build, lint, JVM tests, androidTest source compilation, Release assembly and Room schema artifact upload all passed. The feature-branch APK upload was skipped as intended. The successful run reported no compiler/lint warning lines.

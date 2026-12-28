@@ -1,6 +1,6 @@
 # ThoughtsDrafts — Decisions and Branch Log
 
-Last updated: 2026-12-27
+Last updated: 2026-12-29
 
 ## Locked decisions (do not reverse without owner approval)
 1. Project identity: ThoughtsDrafts; codename MindVaultArchive.
@@ -37,7 +37,7 @@ Format: Date | Branch Name | Base | Purpose | Status | Key Files Touched
 | 2026-12-27 | feat/production-local-first-compose-app | c7f208cf45a8742095d76914b156f36466d79f69 | Pin Biometric 1.1.0 after CI proved 1.4.0 requires API 36.1 and 1.3.0 cannot be resolved | Committed in f3538184726f4c8b24d2765c99540d58b62265dc; verification pending | gradle/libs.versions.toml |
 
 ## Branch guardrails
-- Active branch: feat/v2-motion-and-checklist-complete (single authorized development branch; main remains untouched).
+- Active branch: `feat/v3-reader-editor-transactions`; all follow-up work stays here. Do not create another branch or modify/merge `main` without explicit approval.
 - Do not switch branches unless necessary; log each event immediately.
 - Do not merge into main; no approval has been given.
 - Keep development and CI fixes on this feature branch.
@@ -214,3 +214,20 @@ Format: Date | Branch Name | Base | Purpose | Status | Key Files Touched
 - Editor history is a bounded 80-entry pure Kotlin value model; formatting transformations are isolated for deterministic JVM tests.
 - ProjectDao, NotesViewModel and five-tab Compose tests are instrumentation tests. CI compiles these sources only; emulator/device execution remains mandatory before marking them verified.
 - CI run 52042708717 failed because encrypted BackupCodecTest methods were outside the test class. Commit 6f71d960 corrected the fixture scope, switched to the Compose junit4.v2 rule, and preserved NotesViewModel's public one-Application constructor alongside the injected-database constructor. Follow-up CI run 52043065638 passed Debug build/lint/JVM tests/androidTest compilation and Release assembly; no compiler/lint warning lines were reported. Instrumentation execution remains device-only.
+
+
+## V3 architecture decisions — 2026-12-29
+
+1. **Room v5 / FTS4 tags:** Room schema version is 5. `NotesFtsEntity` indexes note tags alongside searchable note text through the explicit Room migration. Preserve schema snapshots 1.json–5.json as immutable migration history.
+2. **Vault payload envelope:** New Vault plaintext is serialized by `VaultNotePayload.encode(...)` into the versioned `thoughtsdrafts.vault-note.v1` envelope containing title, body and tags before passing to `VaultCrypto`. `VaultNotePayload.decode` continues to accept legacy body-only plaintext entries. VaultCrypto's AES-256-GCM and Keystore contract is unchanged.
+3. **Undo visibility and timing:** `pendingNoteDelete` is the pending-note marker and must hide that note immediately from filtered, project and recent lists and block opening during the Undo window. A single `activeSnackbarJob` is cancelled/replaced when another deletion begins; competing timeout jobs must not dismiss a newer snackbar.
+4. **Reminder reboot persistence:** `ReminderBootReceiver` handles `BOOT_COMPLETED`, loads active future reminders from Room and schedules them again. Reminder PendingIntent request codes use a persisted app-private SharedPreferences mapping rather than relying only on `String.hashCode()`.
+5. **Transaction amount input:** `TransactionMath.isValidAmountInput` accepts digits and at most one decimal point, with no more than two fractional digits; stored amounts remain integer minor units.
+6. **Vault audio boundary:** VaultNotePayload v1 protects title/body/tags only. Voice memo audio is not encrypted into Vault; moving a note with attached memos must warn that those audio files will be permanently deleted.
+7. **Backup boundary:** BackupCodec serializes notes, tasks, projects and transactions in its existing formats/encryption envelope. Vault ciphertext and voice memo audio are excluded; do not silently expand or change the backup contract.
+
+## Active branch continuation — 2026-12-29
+
+| Date | Branch | Starting point | Scope | Status |
+|---|---|---|---|---|
+| 2026-12-29 | `feat/v3-reader-editor-transactions` | `54febae6b3636c7f7cbc9c038544ca33bdfe9dbd` | Pending-delete visibility/open guards, consistent Settings Vault payload encoding, attached-audio loss warning and synchronized project documentation | In progress; current patch CI pending; `main` untouched |
