@@ -21,10 +21,11 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateColorAsState
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.animation.core.spring
@@ -827,7 +828,8 @@ private fun V3SettingsContent(
     openVaultSection: Boolean,
     backupMessage: String?,
     onBackupExport: (BackupFormat, String?) -> Unit,
-    onBackupImport: (BackupFormat, String?) -> Unit
+    onBackupImport: (BackupFormat, String?) -> Unit,
+    restoreInProgress: Boolean = false
 ) {
     val colors = LocalThoughtsDraftsColors.current
     var backupFormat by rememberSaveable { mutableStateOf(BackupFormat.JSON) }
