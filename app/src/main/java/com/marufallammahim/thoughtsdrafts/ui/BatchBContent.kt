@@ -11,6 +11,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.Canvas
@@ -74,7 +75,6 @@ import com.marufallammahim.thoughtsdrafts.media.AndroidVoicePlayback
 import com.marufallammahim.thoughtsdrafts.media.VoiceMemoPanel
 import com.marufallammahim.thoughtsdrafts.ui.theme.LocalThoughtsDraftsColors
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
@@ -351,13 +351,9 @@ fun BatchBProjectContent(
                 Row(Modifier.fillMaxWidth().height(48.dp).tornPaperHeader(paper = colors.vault, ink = colors.ink)
                     .then(if (colors.isAmoled) Modifier else Modifier.maskingTape(widthFraction = .13f, angleDegrees = -30f, anchor = TapeAnchor.TopStart).maskingTape(widthFraction = .13f, angleDegrees = 30f, anchor = TapeAnchor.TopEnd))
                     .paperPress(onClick = onOpenVault).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (vaultUnlocked) {
-                        val unlockScale by animateFloatAsState(1.12f, MotionSpecs.TactileSpring, label = "vault-unlock-pop")
-                        Crossfade(targetState = true, animationSpec = tween(140), label = "vault-lock-icon") {
-                            Icon(Icons.Rounded.LockOpen, contentDescription = "Vault unlocked", tint = Color(0xFFCFCFC8), modifier = Modifier.size(20.dp).graphicsLayer { scaleX = unlockScale; scaleY = unlockScale })
-                        }
-                    } else {
-                        Icon(Icons.Outlined.Lock, contentDescription = "Encrypted Vault", tint = Color(0xFFCFCFC8), modifier = Modifier.size(20.dp))
+                    val unlockScale by animateFloatAsState(if (vaultUnlocked) 1.12f else 1f, MotionSpecs.TactileSpring, label = "vault-unlock-pop")
+                    Crossfade(targetState = vaultUnlocked, animationSpec = if (vaultUnlocked) tween(120) else snap(), label = "vault-lock-icon") { unlocked ->
+                        Icon(if (unlocked) Icons.Rounded.LockOpen else Icons.Outlined.Lock, contentDescription = if (unlocked) "Vault unlocked" else "Encrypted Vault", tint = Color(0xFFCFCFC8), modifier = Modifier.size(20.dp).graphicsLayer { scaleX = if (unlocked) unlockScale else 1f; scaleY = if (unlocked) unlockScale else 1f })
                     }
                     Text("Encrypted Vault", Modifier.weight(1f).padding(start = 8.dp), color = Color(0xFFF4F2EA), fontWeight = FontWeight.SemiBold)
                     Text(if (vaultUnlocked) "• $vaultNoteCount" else "Locked", color = Color(0xFFB7B7B0), style = MaterialTheme.typography.labelMedium)
