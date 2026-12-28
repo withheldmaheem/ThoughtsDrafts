@@ -748,15 +748,24 @@ private fun V3FilterChip(label: String, selected: Boolean, onClick: () -> Unit) 
     val targetBorder = if (selected && colors.isAmoled) colors.mustard else colors.border
     val background by animateColorAsState(targetBackground, tween(MotionSpecs.ChipMillis), label = "filter-chip-bg")
     val border by animateColorAsState(targetBorder, tween(MotionSpecs.ChipMillis), label = "filter-chip-border")
+    val arrowNudge = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val clickChip = {
+        if (label == "Transactions") scope.launch {
+            arrowNudge.animateTo(3f, tween(70))
+            onClick()
+            arrowNudge.animateTo(0f, tween(70))
+        } else onClick()
+    }
     Box(
         Modifier.height(36.dp).background(background, RoundedCornerShape(50))
             .border(if (selected && colors.isAmoled) 2.dp else 1.dp, border, RoundedCornerShape(50))
-            .calmSelectionPop(selected).paperPress(onClick = onClick).padding(horizontal = 13.dp),
+            .calmSelectionPop(selected).paperPress(onClick = clickChip).padding(horizontal = 13.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(label, color = colors.ink, fontSize = 12.sp, maxLines = 1)
-            if (label == "Transactions") Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = colors.ink, modifier = Modifier.size(14.dp))
+            if (label == "Transactions") Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = colors.ink, modifier = Modifier.size(14.dp).graphicsLayer { translationX = arrowNudge.value.dp.toPx() })
         }
     }
 }
