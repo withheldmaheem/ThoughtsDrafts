@@ -721,7 +721,7 @@ private fun VoiceMemoPlaybackRowV3(path: String) {
     val playback = remember(path) { AndroidVoicePlayback() }
     var playing by remember(path) { mutableStateOf(false) }
     DisposableEffect(playback) { onDispose { playback.stop() } }
-    val playScale by animateFloatAsState(if (playing) .92f else 1f, tween(120), label = "memo-play-pop")
+    val playScale by animateFloatAsState(if (playing) .85f else 1f, tween(120), label = "memo-play-pop")
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = {
             if (playing) { playback.stop(); playing = false }
