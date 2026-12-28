@@ -616,7 +616,7 @@ private fun V3BottomNavigation(selected: V3Tab, haptics: Boolean, onSelect: (V3T
                 }
             }
             Box(
-                Modifier.offset(x = indicatorOffset + (slotWidth - 32.dp) / 2)
+                Modifier.offset(x = indicatorOffset + (slotWidth - 32.dp) / 2f)
                     .padding(top = 5.dp).width(32.dp).height(3.dp)
                     .background(colors.ink, CircleShape)
             )
