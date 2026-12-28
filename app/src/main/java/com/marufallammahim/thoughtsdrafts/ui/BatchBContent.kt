@@ -251,6 +251,7 @@ fun BatchBProjectContent(
     var editing by remember { mutableStateOf<ProjectEntity?>(null) }
     var deleting by remember { mutableStateOf<ProjectEntity?>(null) }
     var menuProjectId by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             PaperInput(name, { name = it }, Modifier.weight(1f), "Project name")
