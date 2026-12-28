@@ -977,7 +977,7 @@ private fun SettingLineV3(title: String, options: List<Pair<String, String>>, se
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(title, color = colors.ink, fontWeight = FontWeight.SemiBold)
         BoxWithConstraints(Modifier.fillMaxWidth().height(38.dp).background(colors.surface, RoundedCornerShape(10.dp)).border(1.dp, colors.border, RoundedCornerShape(10.dp))) {
-            val slotWidth = maxWidth / options.size
+            val slotWidth = maxWidth / options.size.toFloat()
             val offset by animateDpAsState(slotWidth * selectedIndex.toFloat(), MotionSpecs.SlideSpring, label = "setting-segment-slide")
             Box(Modifier.offset(x = offset).width(slotWidth).fillMaxHeight().padding(2.dp).background(selectedBg, RoundedCornerShape(8.dp)))
             Row(Modifier.fillMaxSize()) {
