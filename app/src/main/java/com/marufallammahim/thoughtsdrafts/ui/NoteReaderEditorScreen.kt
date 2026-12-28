@@ -533,8 +533,8 @@ fun NoteReaderEditorScreen(
                     }
                 }
             }
-        } else {
-            AnimatedVisibility(visible = mode == ReaderMode.VIEW, enter = fadeIn(tween(160)) + slideInVertically(tween(160)) { it / 2 } + scaleIn(tween(160), initialScale = .85f), exit = fadeOut(tween(120)) + slideOutVertically(tween(120)) { it / 2 } + scaleOut(tween(120), targetScale = .85f)) {
+        }
+        AnimatedVisibility(visible = mode == ReaderMode.VIEW, enter = fadeIn(tween(160)) + slideInVertically(tween(160)) { it / 2 } + scaleIn(tween(160), initialScale = .85f), exit = fadeOut(tween(120)) + slideOutVertically(tween(120)) { it / 2 } + scaleOut(tween(120), targetScale = .85f)) {
             Box(Modifier.fillMaxWidth().padding(end = 16.dp, bottom = 12.dp), contentAlignment = Alignment.CenterEnd) {
                 Row(
                     Modifier.heightIn(min = 48.dp).softExtruded(cornerRadius = 24.dp)
@@ -547,7 +547,6 @@ fun NoteReaderEditorScreen(
                     Icon(Icons.Outlined.Edit, contentDescription = null, tint = PaperPalette.Ink)
                     Text("Edit", color = PaperPalette.Ink, fontWeight = FontWeight.Bold)
                 }
-            }
             }
         }
     }
