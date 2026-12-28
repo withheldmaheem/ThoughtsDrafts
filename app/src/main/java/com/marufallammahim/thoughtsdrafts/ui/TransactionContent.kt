@@ -1,5 +1,18 @@
 package com.marufallammahim.thoughtsdrafts.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -35,6 +48,9 @@ import androidx.compose.ui.unit.sp
 import com.marufallammahim.thoughtsdrafts.data.TransactionEntity
 import com.marufallammahim.thoughtsdrafts.data.TransactionMath
 import com.marufallammahim.thoughtsdrafts.ui.components.maskingTape
+import com.marufallammahim.thoughtsdrafts.ui.components.MotionSpecs
+import com.marufallammahim.thoughtsdrafts.ui.components.calmSelectionPop
+import com.marufallammahim.thoughtsdrafts.ui.components.subtleShake
 import com.marufallammahim.thoughtsdrafts.ui.components.paperPress
 import com.marufallammahim.thoughtsdrafts.ui.components.softExtruded
 import com.marufallammahim.thoughtsdrafts.ui.theme.LocalThoughtsDraftsColors
@@ -66,6 +82,7 @@ fun TransactionContent(
     var filter by rememberSaveable { mutableStateOf("All") }
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
     var editing by remember { mutableStateOf<TransactionEntity?>(null) }
+    var monthDirection by remember { mutableIntStateOf(1) }
     LaunchedEffect(quickAddSignal) { if (quickAddSignal > 0) { editing = null; sheetOpen = true } }
     val monthLabel = month.atDay(1).format(DateTimeFormatter.ofPattern("MMMM yyyy", java.util.Locale.forLanguageTag(androidx.compose.ui.text.intl.Locale.current.toLanguageTag())))
     val filtered = remember(transactions, filter) {
@@ -78,11 +95,11 @@ fun TransactionContent(
     }
     Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { onMonthChange(month.minusMonths(1)) }, modifier = Modifier.size(48.dp)) {
+            IconButton(onClick = { monthDirection = -1; onMonthChange(month.minusMonths(1)) }, modifier = Modifier.size(48.dp)) {
                 Icon(Icons.Filled.ChevronLeft, contentDescription = "Previous month", tint = colors.ink)
             }
-            Text(monthLabel, Modifier.weight(1f), color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            IconButton(onClick = { onMonthChange(month.plusMonths(1)) }, modifier = Modifier.size(48.dp)) {
+            AnimatedContent(targetState = monthLabel, modifier = Modifier.weight(1f), transitionSpec = { (slideInHorizontally(tween(180)) { monthDirection * it / 2 } + fadeIn(tween(140))) togetherWith (slideOutHorizontally(tween(180)) { -monthDirection * it / 2 } + fadeOut(tween(120))) }, label = "tx-month-slide") { label -> Text(label, color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+            IconButton(onClick = { monthDirection = 1; onMonthChange(month.plusMonths(1)) }, modifier = Modifier.size(48.dp)) {
                 Icon(Icons.Filled.ChevronRight, contentDescription = "Next month", tint = colors.ink)
             }
         }
@@ -96,9 +113,9 @@ fun TransactionContent(
                 val selected = filter == value
                 Box(
                     Modifier.height(36.dp)
-                        .background(if (selected) { if (colors.isAmoled) colors.mustard.copy(alpha = .18f) else colors.mustard } else colors.surface, RoundedCornerShape(50))
-                        .border(if (selected && colors.isAmoled) 2.dp else 1.dp, if (selected && colors.isAmoled) colors.mustard else colors.border, RoundedCornerShape(50))
-                        .paperPress(onClick = { filter = value })
+                        .background(animateColorAsState(if (selected) { if (colors.isAmoled) colors.mustard.copy(alpha = .18f) else colors.mustard } else colors.surface, tween(MotionSpecs.ChipMillis), label = "tx-filter-bg").value, RoundedCornerShape(50))
+                        .border(if (selected && colors.isAmoled) 2.dp else 1.dp, animateColorAsState(if (selected && colors.isAmoled) colors.mustard else colors.border, tween(MotionSpecs.ChipMillis), label = "tx-filter-border").value, RoundedCornerShape(50))
+                        .calmSelectionPop(selected).paperPress(onClick = { filter = value })
                         .padding(horizontal = 13.dp),
                     contentAlignment = Alignment.Center
                 ) { Text(value, color = colors.ink, style = MaterialTheme.typography.labelMedium, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal) }
@@ -120,7 +137,7 @@ fun TransactionContent(
                         Text(date, Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 2.dp), color = colors.mutedInk, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                     }
                     items(entries, key = { it.id }) { transaction ->
-                        TransactionRow(transaction, currencySymbol) { editing = transaction; sheetOpen = true }
+                        TransactionRow(transaction, currencySymbol, Modifier.animateItem(fadeInSpec = tween(160), fadeOutSpec = tween(150))) { editing = transaction; sheetOpen = true }
                     }
                 }
             }
@@ -141,20 +158,23 @@ fun TransactionContent(
 @Composable
 private fun SummaryCard(title: String, currency: String, amountMinor: Long, fill: androidx.compose.ui.graphics.Color, modifier: Modifier, prefix: String = "") {
     val colors = LocalThoughtsDraftsColors.current
+    val accent = if (title == "Balance") { if (amountMinor < 0L) colors.coral else colors.teal } else fill
+    val accentBg by animateColorAsState(if (title == "Balance" && colors.isAmoled) accent.copy(alpha = .16f) else if (title == "Balance") accent.copy(alpha = .22f) else if (colors.isAmoled) colors.surface else fill, tween(240), label = "summary-accent-bg")
+    val accentBorder by animateColorAsState(accent, tween(240), label = "summary-accent-border")
     Column(
         modifier.heightIn(min = 72.dp).softExtruded(cornerRadius = 6.dp)
-            .background(if (colors.isAmoled) colors.surface else fill, RoundedCornerShape(6.dp))
-            .then(if (colors.isAmoled) Modifier.border(1.dp, fill, RoundedCornerShape(6.dp)) else Modifier.maskingTape(widthFraction = .16f, angleDegrees = -6f))
+            .background(accentBg, RoundedCornerShape(6.dp))
+            .then(if (colors.isAmoled || title == "Balance") Modifier.border(1.dp, accentBorder, RoundedCornerShape(6.dp)) else Modifier.maskingTape(widthFraction = .16f, angleDegrees = -6f))
             .padding(horizontal = 8.dp, vertical = 9.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Text(title, color = if (colors.isAmoled) colors.mutedInk else colors.ink, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-        Text(prefix + currency + formatMinor(amountMinor), color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 2)
+        AnimatedContent(targetState = prefix + currency + formatMinor(amountMinor), transitionSpec = { (androidx.compose.animation.slideInVertically(tween(MotionSpecs.CounterMillis)) { it / 2 } + fadeIn(tween(140))) togetherWith (androidx.compose.animation.slideOutVertically(tween(MotionSpecs.CounterMillis)) { -it / 2 } + fadeOut(tween(120))) }, label = "summary-counter") { value -> Text(value, color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 2) }
     }
 }
 
 @Composable
-private fun TransactionRow(transaction: TransactionEntity, currencySymbol: String, onClick: () -> Unit) {
+private fun TransactionRow(transaction: TransactionEntity, currencySymbol: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val colors = LocalThoughtsDraftsColors.current
     val isIncome = transaction.type == TransactionEntity.TYPE_INCOME
     val icon = when (transaction.category) {
@@ -167,7 +187,7 @@ private fun TransactionRow(transaction: TransactionEntity, currencySymbol: Strin
     }
     val time = remember(transaction.occurredAt) { SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(transaction.occurredAt)) }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 58.dp)
+        modifier.fillMaxWidth().heightIn(min = 58.dp)
             .background(colors.surface, RoundedCornerShape(8.dp))
             .border(1.dp, colors.border, RoundedCornerShape(8.dp))
             .paperPress(onClick = onClick)
@@ -205,6 +225,7 @@ private fun TransactionQuickAddSheet(
     var occurredAt by remember(existing?.id) { mutableStateOf(existing?.occurredAt ?: System.currentTimeMillis()) }
     var datePickerOpen by remember { mutableStateOf(false) }
     var amountInputError by remember { mutableStateOf(false) }
+    var amountShakeTrigger by remember { mutableIntStateOf(0) }
     LaunchedEffect(existing?.id) {
         if (existing == null) {
             kotlinx.coroutines.delay(180)
@@ -214,16 +235,20 @@ private fun TransactionQuickAddSheet(
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(if (existing == null) "Quick Add" else "Edit Transaction", color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 20.sp)
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            listOf(TransactionEntity.TYPE_EXPENSE to "− Expense", TransactionEntity.TYPE_INCOME to "+ Income").forEachIndexed { index, pair ->
-                SegmentedButton(
-                    selected = type == pair.first,
-                    onClick = { type = pair.first },
-                    shape = SegmentedButtonDefaults.itemShape(index = index, count = 2)
-                ) { Text(pair.second) }
+        val typeAccent by animateColorAsState(if (type == TransactionEntity.TYPE_INCOME) colors.teal else colors.coral, tween(200), label = "tx-type-accent")
+        BoxWithConstraints(Modifier.fillMaxWidth().height(44.dp).background(colors.paper, RoundedCornerShape(10.dp)).padding(3.dp)) {
+            val slotWidth = maxWidth / 2f
+            val thumbOffset by animateDpAsState(if (type == TransactionEntity.TYPE_INCOME) slotWidth else 0.dp, MotionSpecs.SlideSpring, label = "tx-type-thumb")
+            Box(Modifier.offset(x = thumbOffset).width(slotWidth).fillMaxHeight().background(typeAccent, RoundedCornerShape(8.dp)))
+            Row(Modifier.fillMaxSize()) {
+                listOf(TransactionEntity.TYPE_EXPENSE to "− Expense", TransactionEntity.TYPE_INCOME to "+ Income").forEach { pair ->
+                    Box(Modifier.weight(1f).fillMaxHeight().paperPress(onClick = { type = pair.first }), contentAlignment = Alignment.Center) {
+                        Text(pair.second, color = if (type == pair.first) Color.White else colors.ink, fontWeight = FontWeight.SemiBold)
+                    }
+                }
             }
         }
-        Row(Modifier.fillMaxWidth().background(colors.paper, RoundedCornerShape(10.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().background(colors.paper, RoundedCornerShape(10.dp)).padding(12.dp).subtleShake(amountShakeTrigger), verticalAlignment = Alignment.CenterVertically) {
             Text(currencySymbol, color = colors.ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.width(8.dp))
             BasicTextField(
@@ -232,7 +257,7 @@ private fun TransactionQuickAddSheet(
                     if (TransactionMath.isValidAmountInput(candidate)) {
                         amountText = candidate
                         amountInputError = false
-                    } else amountInputError = true
+                    } else { amountInputError = true; amountShakeTrigger++ }
                 },
                 modifier = Modifier.weight(1f).focusRequester(focusRequester),
                 singleLine = true,
@@ -241,7 +266,7 @@ private fun TransactionQuickAddSheet(
                 decorationBox = { inner -> Box { if (amountText.isEmpty()) Text("0.00", color = colors.mutedInk, fontSize = 28.sp); inner() } }
             )
         }
-        if (amountInputError) Text("Use digits and one decimal point, with up to 2 decimal places.", color = colors.coral, style = MaterialTheme.typography.bodySmall)
+        AnimatedVisibility(visible = amountInputError, enter = expandVertically(tween(140)) + fadeIn(tween(120)), exit = shrinkVertically(tween(110)) + fadeOut(tween(100))) { Text("Use digits and one decimal point, with up to 2 decimal places.", color = colors.coral, style = MaterialTheme.typography.bodySmall) }
         Text("Category", color = colors.ink, fontWeight = FontWeight.SemiBold)
         TransactionEntity.CATEGORIES.toList().chunked(3).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -255,15 +280,18 @@ private fun TransactionQuickAddSheet(
                         "Salary" -> Icons.Filled.AccountBalanceWallet
                         else -> Icons.Filled.Category
                     }
+                    val categoryBg by animateColorAsState(if (selected) { if (colors.isAmoled) colors.mustard.copy(alpha = .18f) else colors.mustard } else colors.surface, tween(150), label = "category-bg")
+                    val categoryBorder by animateColorAsState(if (selected && colors.isAmoled) colors.mustard else colors.border, tween(150), label = "category-border")
+                    val categoryScale by animateFloatAsState(if (selected) 1.15f else 1f, MotionSpecs.TactileSpring, label = "category-icon-pop")
                     Column(
                         Modifier.weight(1f).heightIn(min = 56.dp)
-                            .background(if (selected) { if (colors.isAmoled) colors.mustard.copy(alpha = .18f) else colors.mustard } else colors.surface, RoundedCornerShape(8.dp))
-                            .border(if (selected && colors.isAmoled) 2.dp else 1.dp, if (selected && colors.isAmoled) colors.mustard else colors.border, RoundedCornerShape(8.dp))
+                            .background(categoryBg, RoundedCornerShape(8.dp))
+                            .border(if (selected && colors.isAmoled) 2.dp else 1.dp, categoryBorder, RoundedCornerShape(8.dp))
                             .paperPress(onClick = { category = item }).padding(horizontal = 4.dp, vertical = 5.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        Icon(categoryIcon, contentDescription = null, tint = colors.ink, modifier = Modifier.size(19.dp))
+                        Icon(categoryIcon, contentDescription = null, tint = colors.ink, modifier = Modifier.size(19.dp).graphicsLayer { scaleX = categoryScale; scaleY = categoryScale })
                         Text(item, color = colors.ink, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, style = MaterialTheme.typography.labelSmall)
                     }
                 }
@@ -287,6 +315,7 @@ private fun TransactionQuickAddSheet(
         }
         val amountMinor = TransactionMath.parseAmountMinor(amountText) ?: 0L
         Button(
+            colors = ButtonDefaults.buttonColors(containerColor = typeAccent),
             onClick = {
                 val now = System.currentTimeMillis()
                 onSave(
