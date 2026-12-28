@@ -262,8 +262,10 @@ fun BatchBProjectContent(
         if (projects.isEmpty() && !status.loading && status.error == null) Text("No projects yet.", color = colors.mutedInk)
         val recentDateFormat = remember { DateFormat.getDateTimeInstance() }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            items(projects.chunked(3), key = { row -> row.joinToString("-") { it.id } }) { rowProjects ->
+            item(key = "project-grid") {
                 AnimatedVisibility(visible = selectedProjectId == null, enter = slideInHorizontally(tween(180)) { -it / 5 } + fadeIn(tween(180)), exit = slideOutHorizontally(tween(160)) { -it } + fadeOut(tween(140))) {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                projects.chunked(3).forEach { rowProjects ->
                 Row(Modifier.animateItem().fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     rowProjects.forEach { p ->
                         val countFlow = remember(p.id) { observeActiveNoteCount(p.id) }
@@ -308,6 +310,8 @@ fun BatchBProjectContent(
                         }
                     }
                     repeat(3 - rowProjects.size) { Spacer(Modifier.weight(1f)) }
+                }
+                }
                 }
                 }
             }
