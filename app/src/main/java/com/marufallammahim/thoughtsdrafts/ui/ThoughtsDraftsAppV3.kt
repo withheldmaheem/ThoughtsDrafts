@@ -184,13 +184,16 @@ fun ThoughtsDraftsAppV3(
         previousBackupMessage = backupMessage
     }
     var month by rememberSaveable { mutableStateOf(YearMonth.now()) }
+    val homeScrollPosition by remember(preferences.viewMode) {
+        derivedStateOf {
+            if (preferences.viewMode == "LIST") homeListState.firstVisibleItemIndex to homeListState.firstVisibleItemScrollOffset
+            else homeGridState.firstVisibleItemIndex to homeGridState.firstVisibleItemScrollOffset
+        }
+    }
     LaunchedEffect(preferences.viewMode) {
         var previousIndex = 0
         var previousOffset = 0
-        snapshotFlow {
-            if (preferences.viewMode == "LIST") homeListState.firstVisibleItemIndex to homeListState.firstVisibleItemScrollOffset
-            else homeGridState.firstVisibleItemIndex to homeGridState.firstVisibleItemScrollOffset
-        }.collect { (index, offset) ->
+        snapshotFlow { homeScrollPosition }.collect { (index, offset) ->
             isScrollingDown = index > previousIndex || (index == previousIndex && offset > previousOffset)
             if (index == 0 && offset == 0) isScrollingDown = false
             previousIndex = index
