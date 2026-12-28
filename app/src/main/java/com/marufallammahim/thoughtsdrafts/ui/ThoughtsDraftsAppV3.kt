@@ -2,6 +2,9 @@ package com.marufallammahim.thoughtsdrafts.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
@@ -770,6 +773,8 @@ private fun V3SettingsContent(
                 ToggleLineV3("Hide previews", preferences.hidePreviews) { checked -> onChange { it.copy(hidePreviews = checked) } }
                 if (!vaultUnlocked) Button(onClick = onVaultUnlock, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Unlock Vault") }
                 else {
+                    AnimatedVisibility(visible = vaultUnlocked, enter = fadeIn(tween(MotionSpecs.VaultRevealMillis)) + expandVertically(tween(MotionSpecs.VaultRevealMillis)), exit = ExitTransition.None) {
+                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text("Vault unlocked · " + vaultNotes.size + " encrypted notes", color = colors.mutedInk)
                     TextButton(onClick = onVaultLock) { Text("Lock Vault") }
                     if (vaultEditId != null) {
@@ -797,6 +802,8 @@ private fun V3SettingsContent(
                             }
                         }
                     }
+                    }
+                    }
                 }
                 vaultMessage?.let { Text(it, color = colors.mutedInk) }
             }
@@ -811,6 +818,8 @@ private fun V3SettingsContent(
                 }
                 ToggleLineV3("Encrypt export", encryptedExport) { encryptedExport = it }
                 ToggleLineV3("Encrypted import", encryptedImport) { encryptedImport = it }
+                AnimatedVisibility(visible = encryptedExport || encryptedImport, enter = expandVertically(tween(180)) + fadeIn(tween(160)), exit = shrinkVertically(tween(130)) + fadeOut(tween(110))) {
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 if (encryptedExport) {
                     BasicTextField(exportPassphrase, { exportPassphrase = it }, Modifier.fillMaxWidth().background(colors.paper, RoundedCornerShape(8.dp)).padding(10.dp), singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false), textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.ink), decorationBox = { inner -> Box { if (exportPassphrase.isEmpty()) Text("Export passphrase (8+ characters)", color = colors.mutedInk); inner() } })
                     Button(enabled = exportPassphrase.length >= 8, onClick = { onBackupExport(backupFormat, exportPassphrase); exportPassphrase = ""; encryptedExport = false }) { Text("Encrypted export") }
@@ -818,6 +827,8 @@ private fun V3SettingsContent(
                 if (encryptedImport) {
                     BasicTextField(importPassphrase, { importPassphrase = it }, Modifier.fillMaxWidth().background(colors.paper, RoundedCornerShape(8.dp)).padding(10.dp), singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false), textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.ink), decorationBox = { inner -> Box { if (importPassphrase.isEmpty()) Text("Import passphrase (8+ characters)", color = colors.mutedInk); inner() } })
                     Button(enabled = importPassphrase.length >= 8, onClick = { onBackupImport(backupFormat, importPassphrase); importPassphrase = ""; encryptedImport = false }) { Text("Encrypted restore") }
+                }
+                }
                 }
                 Text("Storage", color = colors.ink, fontWeight = FontWeight.SemiBold)
                 Text("Database: " + databaseBytes / 1024 + " KB", color = colors.mutedInk)
@@ -858,12 +869,25 @@ private fun SettingsCardV3(title: String, content: @Composable ColumnScope.() ->
 @Composable
 private fun SettingLineV3(title: String, options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
     val colors = LocalThoughtsDraftsColors.current
+    val selectedIndex = options.indexOfFirst { it.first == selected }.coerceAtLeast(0)
+    val selectedBg by animateColorAsState(if (colors.isAmoled) colors.mustard.copy(alpha = .18f) else colors.mustard, tween(MotionSpecs.ChipMillis), label = "setting-segment-color")
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(title, color = colors.ink, fontWeight = FontWeight.SemiBold)
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            options.forEach { (value, label) ->
-                V3FilterChip(label, selected == value) { onSelect(value) }
+        BoxWithConstraints(Modifier.fillMaxWidth().height(38.dp).background(colors.surface, RoundedCornerShape(10.dp)).border(1.dp, colors.border, RoundedCornerShape(10.dp))) {
+            val slotWidth = maxWidth / options.size
+            val offset by animateDpAsState(slotWidth * selectedIndex, MotionSpecs.SlideSpring, label = "setting-segment-slide")
+            Box(Modifier.offset(x = offset).width(slotWidth).fillMaxHeight().padding(2.dp).background(selectedBg, RoundedCornerShape(8.dp)))
+            Row(Modifier.fillMaxSize()) {
+                options.forEach { (value, label) ->
+                    Box(Modifier.weight(1f).fillMaxHeight().paperPress(onClick = { onSelect(value) }), contentAlignment = Alignment.Center) {
+                        Text(label, color = colors.ink, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                    }
+                }
             }
+        }
+        if (title == "Font Size") {
+            val previewScale by animateFloatAsState(when (selected) { "SMALL" -> .9f; "LARGE" -> 1.15f; "XLARGE" -> 1.3f; else -> 1f }, tween(160), label = "font-size-preview")
+            Text("Preview: quick thoughts stay readable", color = colors.mutedInk, fontSize = 12.sp * previewScale)
         }
     }
 }
