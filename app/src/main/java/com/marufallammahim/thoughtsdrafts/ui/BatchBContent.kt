@@ -168,7 +168,7 @@ private fun PaperChoiceChip(label: String, selected: Boolean, onClick: () -> Uni
     }
 }
 @Composable
-private fun PaperCheckbox(checked: Boolean, onChecked: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+fun PaperCheckbox(checked: Boolean, onChecked: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val colors = LocalThoughtsDraftsColors.current
     val progress by androidx.compose.animation.core.animateFloatAsState(if (checked) 1f else 0f, animationSpec = androidx.compose.animation.core.tween(MotionSpecs.CheckboxMillis), label = "paper-checkbox")
     val touchModifier = modifier.size(48.dp).paperPress(onClick = { onChecked(!checked) })
