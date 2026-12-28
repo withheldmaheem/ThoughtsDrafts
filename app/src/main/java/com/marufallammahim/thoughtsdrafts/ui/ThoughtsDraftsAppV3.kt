@@ -1,6 +1,11 @@
 package com.marufallammahim.thoughtsdrafts.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -8,9 +13,19 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateColorAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -19,6 +34,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -46,6 +62,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,6 +84,7 @@ import com.marufallammahim.thoughtsdrafts.security.VaultNotePayload
 import com.marufallammahim.thoughtsdrafts.BuildConfig
 import androidx.compose.ui.platform.LocalContext
 import com.marufallammahim.thoughtsdrafts.ui.components.MotionSpecs
+import com.marufallammahim.thoughtsdrafts.ui.components.rememberHapticTick
 import com.marufallammahim.thoughtsdrafts.ui.components.calmSelectionPop
 import com.marufallammahim.thoughtsdrafts.ui.components.navSelectionScale
 import com.marufallammahim.thoughtsdrafts.ui.components.halftoneOverlay
@@ -107,6 +128,11 @@ fun ThoughtsDraftsAppV3(
     onInitialNoteConsumed: () -> Unit = {}
 ) {
     val colors = LocalThoughtsDraftsColors.current
+    val hapticTick = rememberHapticTick()
+    val focusInteraction = remember { MutableInteractionSource() }
+    val searchFocused by focusInteraction.collectIsFocusedAsState()
+    val searchBorderColor by animateColorAsState(if (searchFocused) colors.mustard else colors.border, tween(MotionSpecs.SearchMillis), label = "search-border-color")
+    val searchBorderWidth by animateDpAsState(if (searchFocused) 1.5.dp else 1.dp, tween(MotionSpecs.SearchMillis), label = "search-border-width")
     val notes by viewModel.notes.collectAsStateWithLifecycle()
     val archivedNotes by viewModel.archivedNotes.collectAsStateWithLifecycle()
     val tasks by viewModel.tasks.collectAsStateWithLifecycle()
@@ -215,6 +241,7 @@ fun ThoughtsDraftsAppV3(
         activeTab = V3Tab.HOME
         filter = "All"
         cancelPreviousUndo()
+        hapticTick()
         pendingNoteDelete = note
         showUndoSnackbar(onUndo = { }, onExpire = { viewModel.deleteNote(note.id) })
     }
@@ -290,7 +317,7 @@ fun ThoughtsDraftsAppV3(
     Box(Modifier.fillMaxSize()) {
         Scaffold(
             containerColor = colors.canvas,
-            snackbarHost = { SnackbarHost(snackbarHostState) },
+            snackbarHost = { SnackbarHost(snackbarHostState) { data -> V3UndoSnackbar(data, hapticTick) } },
             bottomBar = { V3BottomNavigation(activeTab, preferences.haptics) { activeTab = it; filter = "All"; quickActionsExpanded = false } },
             floatingActionButton = {
                 if (activeTab == V3Tab.HOME || activeTab == V3Tab.TRANSACTION) {
@@ -335,7 +362,7 @@ fun ThoughtsDraftsAppV3(
                     Row(
                         Modifier.fillMaxWidth().height(46.dp)
                             .background(colors.surface, RoundedCornerShape(10.dp))
-                            .border(1.dp, colors.border, RoundedCornerShape(10.dp))
+                            .border(searchBorderWidth, searchBorderColor, RoundedCornerShape(10.dp))
                             .padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -343,12 +370,15 @@ fun ThoughtsDraftsAppV3(
                             value = query,
                             onValueChange = { query = it; if (activeTab != V3Tab.HOME) activeTab = V3Tab.HOME },
                             modifier = Modifier.weight(1f),
+                            interactionSource = focusInteraction,
                             singleLine = true,
                             textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.ink),
                             decorationBox = { inner -> Box { if (query.isEmpty()) Text("Search notes...", color = colors.mutedInk); inner() } }
                         )
-                        if (query.isNotEmpty()) IconButton(onClick = { query = "" }, modifier = Modifier.size(48.dp)) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Clear search", tint = colors.ink)
+                        AnimatedVisibility(visible = query.isNotEmpty(), enter = fadeIn(tween(120)) + scaleIn(tween(120), initialScale = .7f), exit = fadeOut(tween(100)) + scaleOut(tween(100), targetScale = .7f)) {
+                            IconButton(onClick = { query = "" }, modifier = Modifier.size(48.dp)) {
+                                Icon(Icons.Rounded.Close, contentDescription = "Clear search", tint = colors.ink)
+                            }
                         }
                     }
                     Spacer(Modifier.height(8.dp))
