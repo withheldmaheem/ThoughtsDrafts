@@ -638,6 +638,7 @@ private fun HomeNotes(
 ) {
     val colors = LocalThoughtsDraftsColors.current
     val spacing = if (layoutDensity == "COMPACT") 6.dp else 10.dp
+    Box(Modifier.fillMaxSize()) {
     AnimatedContent(
         targetState = viewMode,
         transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(140)) },
@@ -680,6 +681,7 @@ private fun HomeNotes(
                 Button(onClick = onCreate, modifier = Modifier.graphicsLayer { scaleX = ctaScale; scaleY = ctaScale }) { Text("Create a note") }
             }
         }
+    }
     }
 }
 
@@ -868,8 +870,7 @@ private fun V3SettingsContent(
                 ToggleLineV3("Biometric lock", preferences.biometricLock) { checked -> onChange { it.copy(biometricLock = checked) } }
                 ToggleLineV3("Hide previews", preferences.hidePreviews) { checked -> onChange { it.copy(hidePreviews = checked) } }
                 if (!vaultUnlocked) Button(onClick = onVaultUnlock, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Unlock Vault") }
-                else {
-                    AnimatedVisibility(visible = vaultUnlocked, enter = fadeIn(tween(MotionSpecs.VaultRevealMillis)) + expandVertically(tween(MotionSpecs.VaultRevealMillis)), exit = ExitTransition.None) {
+                AnimatedVisibility(visible = vaultUnlocked, enter = fadeIn(tween(MotionSpecs.VaultRevealMillis)) + expandVertically(tween(MotionSpecs.VaultRevealMillis)), exit = ExitTransition.None) {
                     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text("Vault unlocked · " + vaultNotes.size + " encrypted notes", color = colors.mutedInk)
                     TextButton(onClick = onVaultLock) { Text("Lock Vault") }
@@ -897,7 +898,6 @@ private fun V3SettingsContent(
                                 TextButton(onClick = { vaultDeleteId = vault.id }) { Text("Delete", color = colors.coral) }
                             }
                         }
-                    }
                     }
                     }
                 }
@@ -937,7 +937,7 @@ private fun V3SettingsContent(
                 backupMessage?.let { message ->
                     val success = message.contains("success", true) || message.contains("complete", true) || (message.contains("restor", true) && !message.contains("fail", true) && !message.contains("error", true))
                     val messageColor by animateColorAsState(if (success) colors.teal else colors.mutedInk, tween(180), label = "backup-status-color")
-                    AnimatedVisibility(visible = true, enter = fadeIn(tween(160))) { Text(message, color = messageColor) }
+                    AnimatedContent(targetState = message, transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(100)) }, label = "backup-status-content") { statusText -> Text(statusText, color = messageColor) }
                 }
             }
         }
@@ -972,12 +972,13 @@ private fun SettingsCardV3(title: String, content: @Composable ColumnScope.() ->
 
 @Composable
 private fun SettingLineV3(title: String, options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
+    if (options.isEmpty()) return
     val colors = LocalThoughtsDraftsColors.current
     val selectedIndex = options.indexOfFirst { it.first == selected }.coerceAtLeast(0)
     val selectedBg by animateColorAsState(if (colors.isAmoled) colors.mustard.copy(alpha = .18f) else colors.mustard, tween(MotionSpecs.ChipMillis), label = "setting-segment-color")
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(title, color = colors.ink, fontWeight = FontWeight.SemiBold)
-        BoxWithConstraints(Modifier.fillMaxWidth().height(38.dp).background(colors.surface, RoundedCornerShape(10.dp)).border(1.dp, colors.border, RoundedCornerShape(10.dp))) {
+        BoxWithConstraints(Modifier.fillMaxWidth().height(48.dp).background(colors.surface, RoundedCornerShape(10.dp)).border(1.dp, colors.border, RoundedCornerShape(10.dp))) {
             val slotWidth = maxWidth / options.size.toFloat()
             val offset by animateDpAsState(slotWidth * selectedIndex.toFloat(), MotionSpecs.SlideSpring, label = "setting-segment-slide")
             Box(Modifier.offset(x = offset).width(slotWidth).fillMaxHeight().padding(2.dp).background(selectedBg, RoundedCornerShape(8.dp)))
@@ -1019,8 +1020,9 @@ private fun V3UndoSnackbar(data: SnackbarData, onUndoTick: () -> Unit) {
             tween(MotionSpecs.UndoSnackbarMillis.toInt(), easing = LinearEasing)
         )
     }
+    val visibleState = remember(data) { MutableTransitionState(false).apply { targetState = true } }
     AnimatedVisibility(
-        visible = true,
+        visibleState = visibleState,
         enter = fadeIn(tween(140)) + slideInVertically(
             animationSpec = spring(dampingRatio = .85f, stiffness = Spring.StiffnessMedium)
         ) { it },
@@ -1036,9 +1038,9 @@ private fun V3UndoSnackbar(data: SnackbarData, onUndoTick: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(data.visuals.message, Modifier.weight(1f), color = colors.ink, fontWeight = FontWeight.SemiBold)
-                if (data.visuals.actionLabel != null) {
+                data.visuals.actionLabel?.let { actionLabel ->
                     TextButton(onClick = { onUndoTick(); data.performAction() }, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text(data.visuals.actionLabel!!, color = colors.teal, fontWeight = FontWeight.Bold)
+                        Text(actionLabel, color = colors.teal, fontWeight = FontWeight.Bold)
                     }
                 }
             }
