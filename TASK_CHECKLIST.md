@@ -333,18 +333,31 @@ Sections 2–13 (items 8–108) were audited against the source. The Phase 0 bac
 
 ## Motion implementation pass — 2026-12-29
 
-- [/] Add shared MotionSpecs timings, springs, haptic tick and bounded shake helper; preserve the pre-existing press/selection/navigation modifiers.
-- [/] Add Home shell/navigation/search/Undo/ledger/filter/FAB/card/empty-state motion and immediate pending-delete/preview hiding.
-- [/] Add Reader/Edit/palette/top-action/dock/checklist/audio/reminder/voice-memo motion.
-- [/] Add transaction month/counter/filter/list/quick-add/category/error motion.
-- [/] Add To-Do completion strike/fade delay, project folder/progress/selection transitions, archive slide-out and lock/unlock icon behavior.
-- [/] Add theme-token interpolation, settings segmented selectors/font preview, existing PaperPillToggle integration, secure Vault reveal, encrypted passphrase visibility and restore feedback.
+- [x] Add shared MotionSpecs timings, springs, haptic tick and bounded shake helper; preserve the pre-existing press/selection/navigation modifiers.
+- [x] Add Home shell/navigation/search/Undo/ledger/filter/FAB/card/empty-state motion and immediate pending-delete/preview hiding.
+- [x] Add Reader/Edit/palette/top-action/dock/checklist/audio/reminder/voice-memo motion.
+- [x] Add transaction month/counter/filter/list/quick-add/category/error motion.
+- [x] Add To-Do completion strike/fade delay, project folder/progress/selection transitions, archive slide-out and lock/unlock icon behavior.
+- [x] Add theme-token interpolation, settings segmented selectors/font preview, existing PaperPillToggle integration, secure Vault reveal, encrypted passphrase visibility and restore feedback.
 - [x] Keep development on `feat/v3-reader-editor-transactions`; do not create a branch or change `main`.
 - [x] Preserve Room schema snapshots `1.json`–`5.json`, `BackupCodec` and `VaultCrypto` contracts (none of these files/contracts were modified in this pass).
-- [ ] Run `./gradlew :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin :app:lintDebug :app:assembleDebug`.
-- [ ] Run `./gradlew :app:assembleRelease`.
-- [ ] Obtain a fresh CI result for the current branch head; the existing Android CI workflow is configured for this branch, but no run for this patch has been verified.
+- [x] Verify `:app:assembleDebug :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin :app:lintDebug` in GitHub Actions run #356 (52411568017).
+- [x] Verify `:app:assembleRelease` in GitHub Actions run #356 (52411568017).
+- [x] Obtain fresh CI run #356 (52411568017): Debug build/test/lint/Android-test compilation and Release assembly passed.
 - [ ] Device/emulator QA: Animator duration scale 0, lock/background/auto-lock instant hide, hidePreviews instant redaction, Undo timeout, touch targets, TalkBack, and Light/Paper/AMOLED visual regression.
 - [ ] Verify actual voice memo pause/resume semantics, reminder delivery, and restore progress/success behavior on device.
 
 Implementation commits are present on the feature branch, but the [/] items are not marked [x] until Gradle/CI and device checks pass. Android-test source compilation is not the same as executing instrumentation tests.
+
+
+## V3 follow-up motion audit fixes — 2026-12-29
+
+- [x] Keep Home empty-state content centered above the list/grid using a shared full-size Box.
+- [x] Remove the snackbar action-label non-null assertion.
+- [x] Restore enter transitions for Undo snackbar and paper palette with MutableTransitionState; animate backup status changes with AnimatedContent.
+- [x] Mount Vault reveal AnimatedVisibility independently of the locked/unlocked branch; keep ExitTransition.None for instant lock hiding.
+- [x] Group project folder rows into one animated LazyColumn item to eliminate phantom gaps while a project is selected.
+- [x] Guard empty SettingLineV3 options and use a 48dp segmented control height.
+- [x] Hoist transaction chip animated colors out of Modifier expressions.
+- [x] Verify debug tasks and Release assembly in Android CI run #356 (52411568017); run passed. Android-test sources compiled, but instrumentation was not executed on an emulator/device.
+- [ ] Complete physical-device visual, accessibility and Vault lock/hidePreviews instant-redaction acceptance.
