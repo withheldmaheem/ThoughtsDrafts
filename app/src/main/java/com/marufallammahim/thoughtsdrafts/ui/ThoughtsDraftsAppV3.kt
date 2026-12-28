@@ -511,30 +511,42 @@ private fun V3BottomNavigation(selected: V3Tab, haptics: Boolean, onSelect: (V3T
     val colors = LocalThoughtsDraftsColors.current
     Column(Modifier.fillMaxWidth().background(if (colors.isAmoled) colors.canvas else PaperPalette.RaisedSurface).navigationBarsPadding()) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(colors.border))
-        Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
-            V3Tab.entries.forEach { tab ->
-                val active = tab == selected
-                val indicatorWidth by animateDpAsState(if (active) 32.dp else 0.dp, animationSpec = tween(MotionSpecs.ChipMillis), label = "nav-indicator-width")
-                val indicatorAlpha by animateFloatAsState(if (active) 1f else 0f, animationSpec = tween(MotionSpecs.ChipMillis), label = "nav-indicator-alpha")
-                Column(
-                    Modifier.weight(1f).fillMaxHeight()
-                         .paperPress(hapticsEnabled = haptics, onClick = { onSelect(tab) })
-                        .padding(top = 5.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Box(Modifier.width(indicatorWidth).height(3.dp).background(colors.ink.copy(alpha = indicatorAlpha), CircleShape))
-                    val icon = when (tab) {
-                        V3Tab.HOME -> if (active) Icons.Filled.Home else Icons.Outlined.Home
-                        V3Tab.TODO -> if (active) Icons.Filled.CheckBox else Icons.Outlined.CheckBox
-                        V3Tab.TRANSACTION -> if (active) Icons.Filled.AccountBalanceWallet else Icons.Outlined.AccountBalanceWallet
-                        V3Tab.PROJECT -> if (active) Icons.Filled.Folder else Icons.Outlined.Folder
-                        V3Tab.SETTINGS -> if (active) Icons.Filled.Settings else Icons.Outlined.Settings
+        BoxWithConstraints(Modifier.fillMaxWidth().height(64.dp)) {
+            val slotWidth = maxWidth / 5f
+            val indicatorOffset by animateDpAsState(
+                targetValue = slotWidth * selected.ordinal,
+                animationSpec = MotionSpecs.SlideSpring,
+                label = "nav-pill-slide"
+            )
+            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                V3Tab.entries.forEach { tab ->
+                    val active = tab == selected
+                    Column(
+                        Modifier.weight(1f).fillMaxHeight()
+                            .paperPress(hapticsEnabled = haptics, onClick = { onSelect(tab) })
+                            .padding(top = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Crossfade(targetState = active, animationSpec = tween(MotionSpecs.ChipMillis), label = "nav-icon-morph") { selectedIcon ->
+                            val icon = when (tab) {
+                                V3Tab.HOME -> if (selectedIcon) Icons.Filled.Home else Icons.Outlined.Home
+                                V3Tab.TODO -> if (selectedIcon) Icons.Filled.CheckBox else Icons.Outlined.CheckBox
+                                V3Tab.TRANSACTION -> if (selectedIcon) Icons.Filled.AccountBalanceWallet else Icons.Outlined.AccountBalanceWallet
+                                V3Tab.PROJECT -> if (selectedIcon) Icons.Filled.Folder else Icons.Outlined.Folder
+                                V3Tab.SETTINGS -> if (selectedIcon) Icons.Filled.Settings else Icons.Outlined.Settings
+                            }
+                            Icon(icon, contentDescription = tab.label, tint = if (selectedIcon) colors.ink else colors.mutedInk, modifier = Modifier.size(24.dp).navSelectionScale(active))
+                        }
+                        Text(tab.label, color = if (active) colors.ink else colors.mutedInk, fontSize = 11.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
                     }
-                    Icon(icon, contentDescription = tab.label, tint = if (active) colors.ink else colors.mutedInk, modifier = Modifier.size(24.dp).navSelectionScale(active))
-                    Text(tab.label, color = if (active) colors.ink else colors.mutedInk, fontSize = 11.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
                 }
             }
+            Box(
+                Modifier.offset(x = indicatorOffset + (slotWidth - 32.dp) / 2)
+                    .padding(top = 5.dp).width(32.dp).height(3.dp)
+                    .background(colors.ink, CircleShape)
+            )
         }
     }
 }
@@ -545,35 +557,60 @@ private fun HomeNotes(
     viewMode: String,
     layoutDensity: String,
     cardTilt: Boolean,
+    hidePreviews: Boolean,
     onOpen: (NoteEntity) -> Unit
 ) {
     val colors = LocalThoughtsDraftsColors.current
     val spacing = if (layoutDensity == "COMPACT") 6.dp else 10.dp
-    if (viewMode == "LIST") {
-        LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(spacing), contentPadding = PaddingValues(bottom = 90.dp)) {
-            items(notes, key = { it.id }) { note -> NoteCardV3(note, true, cardTilt, layoutDensity, onOpen) }
-        }
-    } else {
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(if (layoutDensity == "COMPACT") 3 else 2),
-            modifier = Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.spacedBy(spacing),
-            verticalArrangement = Arrangement.spacedBy(spacing),
-            contentPadding = PaddingValues(bottom = 90.dp)
-        ) {
-            gridItems(notes, key = { it.id }) { note -> NoteCardV3(note, false, cardTilt, layoutDensity, onOpen) }
+    AnimatedContent(
+        targetState = viewMode,
+        transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(140)) },
+        label = "home-view-mode"
+    ) { targetMode ->
+        if (targetMode == "LIST") {
+            LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(spacing), contentPadding = PaddingValues(bottom = 90.dp)) {
+                items(notes, key = { it.id }) { note -> NoteCardV3(note, true, cardTilt, layoutDensity, hidePreviews, onOpen, Modifier.animateItem()) }
+            }
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(if (layoutDensity == "COMPACT") 3 else 2),
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(spacing),
+                verticalArrangement = Arrangement.spacedBy(spacing),
+                contentPadding = PaddingValues(bottom = 90.dp)
+            ) {
+                gridItems(notes, key = { it.id }) { note -> NoteCardV3(note, false, cardTilt, layoutDensity, hidePreviews, onOpen, Modifier.animateItem()) }
+            }
         }
     }
     if (notes.isEmpty()) {
+        val infinite = rememberInfiniteTransition(label = "empty-state-breathe")
+        val floatY by infinite.animateFloat(
+            initialValue = -4f, targetValue = 4f,
+            animationSpec = infiniteRepeatable(tween(1600, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
+            label = "empty-icon-float"
+        )
+        val ctaScale by infinite.animateFloat(
+            initialValue = 1f, targetValue = 1.04f,
+            animationSpec = infiniteRepeatable(tween(1600, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
+            label = "empty-cta-breathe"
+        )
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("Nothing here yet. Tap + to capture a thought.", color = colors.mutedInk)
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Outlined.Description, contentDescription = null, tint = colors.mutedInk, modifier = Modifier.size(36.dp).graphicsLayer { translationY = floatY })
+                Text("Nothing here yet.", color = colors.mutedInk)
+                Text("Tap + to capture a thought.", color = colors.mutedInk, modifier = Modifier.graphicsLayer { scaleX = ctaScale; scaleY = ctaScale })
+            }
         }
     }
 }
 
 @Composable
-private fun NoteCardV3(note: NoteEntity, list: Boolean, cardTilt: Boolean, layoutDensity: String, onOpen: (NoteEntity) -> Unit) {
+private fun NoteCardV3(note: NoteEntity, list: Boolean, cardTilt: Boolean, layoutDensity: String, hidePreviews: Boolean, onOpen: (NoteEntity) -> Unit, itemModifier: Modifier = Modifier) {
     val colors = LocalThoughtsDraftsColors.current
+    var isPressed by remember(note.id) { mutableStateOf(false) }
+    val baseTilt = if (cardTilt && !list) (Math.floorMod(note.id.hashCode(), 3) - 1) * .25f else 0f
+    val tilt by animateFloatAsState(if (isPressed) 0f else baseTilt, if (isPressed) tween(100) else MotionSpecs.TactileSpring, label = "card-tilt")
     val dateLabel = remember(note.updatedAt) { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(note.updatedAt)) }
     val card = when {
         colors.isAmoled -> colors.paper
@@ -583,21 +620,21 @@ private fun NoteCardV3(note: NoteEntity, list: Boolean, cardTilt: Boolean, layou
         else -> PaperPalette.WarmIvory
     }
     Column(
-        Modifier.fillMaxWidth().heightIn(min = if (list) 88.dp else 132.dp)
+        itemModifier.fillMaxWidth().heightIn(min = if (list) 88.dp else 132.dp)
             .softExtruded(cornerRadius = 5.dp)
             .background(if (colors.isAmoled) colors.paper else card, RoundedCornerShape(5.dp))
             .then(if (colors.isAmoled) Modifier else Modifier.halftoneOverlay())
             .border(1.dp, colors.border.copy(alpha = .6f), RoundedCornerShape(5.dp))
-             .graphicsLayer { rotationZ = if (cardTilt && !list) (Math.floorMod(note.id.hashCode(), 3) - 1) * .25f else 0f }
-            .paperPress(onClick = { onOpen(note) })
+            .graphicsLayer { rotationZ = tilt }
+            .paperPress(onPressState = { isPressed = it }, onClick = { onOpen(note) })
              .padding(if (layoutDensity == "COMPACT") 8.dp else 12.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(note.title.ifBlank { "Untitled" }, Modifier.weight(1f), color = colors.ink, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(if (hidePreviews) "Private note" else note.title.ifBlank { "Untitled" }, Modifier.weight(1f), color = colors.ink, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (note.reminderAt != null) Icon(Icons.Outlined.Alarm, contentDescription = "Reminder set", tint = colors.ink, modifier = Modifier.size(16.dp))
         }
-        Text(note.body.ifBlank { "No additional text" }, color = colors.ink, maxLines = if (list) 2 else 4, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
+        Text(if (hidePreviews) "Preview hidden" else note.body.ifBlank { "No additional text" }, color = colors.ink, maxLines = if (list) 2 else 4, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Surface(color = if (colors.isAmoled) colors.surface else PaperPalette.WarmIvory, shape = RoundedCornerShape(50), border = androidx.compose.foundation.BorderStroke(1.dp, colors.border)) {
                 Text(note.category, Modifier.padding(horizontal = 7.dp, vertical = 3.dp), color = colors.ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
@@ -611,32 +648,52 @@ private fun NoteCardV3(note: NoteEntity, list: Boolean, cardTilt: Boolean, layou
 private fun LedgerStrip(month: YearMonth, income: Long, expense: Long, currency: String, onClick: () -> Unit) {
     val colors = LocalThoughtsDraftsColors.current
     val balance = income - expense
+    val total = (income + expense).coerceAtLeast(1L)
+    val incomeRatio by animateFloatAsState((income.toFloat() / total.toFloat()).coerceIn(0f, 1f), tween(240), label = "ledger-ratio")
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(bottom = 8.dp)
+        Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(bottom = 8.dp)
             .background(colors.surface, RoundedCornerShape(10.dp))
             .border(1.dp, colors.border, RoundedCornerShape(10.dp))
-            .paperPress(onClick = onClick).padding(horizontal = 10.dp, vertical = 8.dp),
+            .paperPress(onClick = onClick).padding(horizontal = 10.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(Icons.Filled.AccountBalanceWallet, contentDescription = null, tint = colors.ink)
-        Column(Modifier.weight(1f).padding(start = 8.dp)) {
+        Column(Modifier.weight(1f).padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(month.month.name.lowercase().replaceFirstChar { it.uppercase() } + " Ledger", color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-            Text("+" + currency + formatMinorV3(income) + "  •  −" + currency + formatMinorV3(expense), color = colors.mutedInk, fontSize = 11.sp)
+            AnimatedContent(targetState = "+" + currency + formatMinorV3(income) + "  •  −" + currency + formatMinorV3(expense), transitionSpec = { (slideInVertically(tween(MotionSpecs.CounterMillis)) { it / 2 } + fadeIn(tween(140))) togetherWith (slideOutVertically(tween(MotionSpecs.CounterMillis)) { -it / 2 } + fadeOut(tween(120))) }, label = "ledger-counter") { amountText ->
+                Text(amountText, color = colors.mutedInk, fontSize = 11.sp)
+            }
+            Box(Modifier.fillMaxWidth().height(4.dp).background(if (income == 0L && expense == 0L) colors.border else colors.border.copy(alpha = .45f), RoundedCornerShape(50))) {
+                Row(Modifier.fillMaxWidth().height(4.dp)) {
+                    Box(Modifier.fillMaxWidth(incomeRatio).fillMaxHeight().background(colors.teal, RoundedCornerShape(50)))
+                    Box(Modifier.weight(1f).fillMaxHeight().background(colors.coral, RoundedCornerShape(50)))
+                }
+            }
         }
-        Text(currency + formatMinorV3(balance), color = colors.ink, fontWeight = FontWeight.Bold)
+        AnimatedContent(targetState = currency + formatMinorV3(balance), transitionSpec = { (slideInVertically(tween(MotionSpecs.CounterMillis)) { it / 2 } + fadeIn(tween(140))) togetherWith (slideOutVertically(tween(MotionSpecs.CounterMillis)) { -it / 2 } + fadeOut(tween(120))) }, label = "ledger-balance") { amountText ->
+            Text(amountText, color = colors.ink, fontWeight = FontWeight.Bold)
+        }
     }
 }
 
 @Composable
 private fun V3FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
     val colors = LocalThoughtsDraftsColors.current
+    val targetBackground = if (selected) { if (colors.isAmoled) colors.mustard.copy(alpha = .18f) else colors.mustard } else colors.surface
+    val targetBorder = if (selected && colors.isAmoled) colors.mustard else colors.border
+    val background by animateColorAsState(targetBackground, tween(MotionSpecs.ChipMillis), label = "filter-chip-bg")
+    val border by animateColorAsState(targetBorder, tween(MotionSpecs.ChipMillis), label = "filter-chip-border")
     Box(
-        Modifier.height(36.dp)
-            .background(if (selected) { if (colors.isAmoled) colors.mustard.copy(alpha = .18f) else colors.mustard } else colors.surface, RoundedCornerShape(50))
-            .border(if (selected && colors.isAmoled) 2.dp else 1.dp, if (selected && colors.isAmoled) colors.mustard else colors.border, RoundedCornerShape(50))
-             .calmSelectionPop(selected).paperPress(onClick = onClick).padding(horizontal = 13.dp),
+        Modifier.height(36.dp).background(background, RoundedCornerShape(50))
+            .border(if (selected && colors.isAmoled) 2.dp else 1.dp, border, RoundedCornerShape(50))
+            .calmSelectionPop(selected).paperPress(onClick = onClick).padding(horizontal = 13.dp),
         contentAlignment = Alignment.Center
-    ) { Text(label, color = colors.ink, fontSize = 12.sp, maxLines = 1) }
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(label, color = colors.ink, fontSize = 12.sp, maxLines = 1)
+            if (label == "Transactions") Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = colors.ink, modifier = Modifier.size(14.dp))
+        }
+    }
 }
 
 @Composable
@@ -815,7 +872,7 @@ private fun ToggleLineV3(label: String, checked: Boolean, onChange: (Boolean) ->
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(label, Modifier.weight(1f), color = colors.ink)
-        Switch(checked = checked, onCheckedChange = { onChange(it) })
+        PaperPillToggle(checked = checked, onChecked = onChange)
     }
 }
 
