@@ -291,7 +291,8 @@ fun NoteReaderEditorScreen(
                         Icon(Icons.Outlined.Palette, contentDescription = "Paper color", tint = colors.ink)
                     }
                     DropdownMenu(expanded = paletteExpanded, onDismissRequest = { paletteExpanded = false }) {
-                        AnimatedVisibility(visible = true, enter = expandVertically(tween(160)) + fadeIn(tween(150)), exit = shrinkVertically(tween(120)) + fadeOut(tween(110))) {
+                        val paletteVisibleState = remember(paletteExpanded) { MutableTransitionState(false).apply { targetState = true } }
+                        AnimatedVisibility(visibleState = paletteVisibleState, enter = expandVertically(tween(160)) + fadeIn(tween(150)), exit = shrinkVertically(tween(120)) + fadeOut(tween(110))) {
                         Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             listOf("IVORY", "MUSTARD", "CORAL", "TEAL").forEach { key ->
                                 val swatch = when (key) {
