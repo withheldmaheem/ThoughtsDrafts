@@ -674,7 +674,7 @@ private fun HomeNotes(
         )
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Outlined.Description, contentDescription = null, tint = colors.mutedInk, modifier = Modifier.size(36.dp).graphicsLayer { translationY = floatY })
+                Icon(Icons.Outlined.Description, contentDescription = null, tint = colors.mutedInk, modifier = Modifier.size(36.dp).graphicsLayer { translationY = floatY.dp.toPx() })
                 Text("Nothing here yet.", color = colors.mutedInk)
                 Text("Tap + to capture a thought.", color = colors.mutedInk)
                 Button(onClick = onCreate, modifier = Modifier.graphicsLayer { scaleX = ctaScale; scaleY = ctaScale }) { Text("Create a note") }
