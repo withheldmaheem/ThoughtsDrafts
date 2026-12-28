@@ -18,7 +18,9 @@ data class NoteEntity(
     val archived: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
-    @ColumnInfo(defaultValue = "''") val tags: String = ""
+    @ColumnInfo(defaultValue = "''") val tags: String = "",
+    val reminderAt: Long? = null,
+    @ColumnInfo(defaultValue = "'DEFAULT'") val paperColorKey: String = "DEFAULT"
 )
 
 @Fts4(contentEntity = NoteEntity::class, tokenizer = FtsOptions.TOKENIZER_UNICODE61)

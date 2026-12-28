@@ -84,9 +84,9 @@ interface NotesDao {
 @Database(
     entities = [
         NoteEntity::class, NotesFtsEntity::class, VaultNoteEntity::class, TaskEntity::class,
-        ProjectEntity::class, VoiceMemoEntity::class
+        ProjectEntity::class, VoiceMemoEntity::class, TransactionEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class NotesDatabase : RoomDatabase() {
@@ -94,6 +94,7 @@ abstract class NotesDatabase : RoomDatabase() {
     abstract fun vaultDao(): VaultDao
     abstract fun projectDao(): ProjectDao
     abstract fun voiceMemoDao(): VoiceMemoDao
+    abstract fun transactionDao(): TransactionDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -110,11 +111,11 @@ abstract class NotesDatabase : RoomDatabase() {
                 db.execSQL("INSERT INTO notes_new (id, title, body, category, projectId, pinned, archived, createdAt, updatedAt) SELECT id, title, body, category, projectId, pinned, archived, createdAt, updatedAt FROM notes WHERE inVault = 0")
                 db.execSQL("DROP TABLE notes")
                 db.execSQL("ALTER TABLE notes_new RENAME TO notes")
-                db.execSQL("CREATE VIRTUAL TABLE IF NOT EXISTS notes_fts USING FTS4(`title` TEXT NOT NULL, `body` TEXT NOT NULL, tokenize=unicode61, content=`notes`)")
-                db.execSQL("CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_notes_fts_BEFORE_UPDATE BEFORE UPDATE ON `notes` BEGIN DELETE FROM `notes_fts` WHERE `docid`=OLD.`rowid`; END")
-                db.execSQL("CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_notes_fts_BEFORE_DELETE BEFORE DELETE ON `notes` BEGIN DELETE FROM `notes_fts` WHERE `docid`=OLD.`rowid`; END")
-                db.execSQL("CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_notes_fts_AFTER_UPDATE AFTER UPDATE ON `notes` BEGIN INSERT INTO `notes_fts`(`docid`, `title`, `body`) VALUES (NEW.`rowid`, NEW.`title`, NEW.`body`); END")
-                db.execSQL("CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_notes_fts_AFTER_INSERT AFTER INSERT ON `notes` BEGIN INSERT INTO `notes_fts`(`docid`, `title`, `body`) VALUES (NEW.`rowid`, NEW.`title`, NEW.`body`); END")
+                db.execSQL("CREATE VIRTUAL TABLE IF NOT EXISTS notes_fts USING FTS4(\`title\` TEXT NOT NULL, \`body\` TEXT NOT NULL, tokenize=unicode61, content=\`notes\`)")
+                db.execSQL("CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_notes_fts_BEFORE_UPDATE BEFORE UPDATE ON \`notes\` BEGIN DELETE FROM \`notes_fts\` WHERE \`docid\`=OLD.\`rowid\`; END")
+                db.execSQL("CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_notes_fts_BEFORE_DELETE BEFORE DELETE ON \`notes\` BEGIN DELETE FROM \`notes_fts\` WHERE \`docid\`=OLD.\`rowid\`; END")
+                db.execSQL("CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_notes_fts_AFTER_UPDATE AFTER UPDATE ON \`notes\` BEGIN INSERT INTO \`notes_fts\`(\`docid\`, \`title\`, \`body\`) VALUES (NEW.\`rowid\`, NEW.\`title\`, NEW.\`body\`); END")
+                db.execSQL("CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_notes_fts_AFTER_INSERT AFTER INSERT ON \`notes\` BEGIN INSERT INTO \`notes_fts\`(\`docid\`, \`title\`, \`body\`) VALUES (NEW.\`rowid\`, NEW.\`title\`, NEW.\`body\`); END")
                 db.execSQL("INSERT INTO notes_fts(notes_fts) VALUES('rebuild')")
             }
         }
@@ -128,12 +129,28 @@ abstract class NotesDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE notes ADD COLUMN reminderAt INTEGER")
+                db.execSQL("ALTER TABLE notes ADD COLUMN paperColorKey TEXT NOT NULL DEFAULT 'DEFAULT'")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS transactions (" +
+                        "id TEXT NOT NULL, title TEXT NOT NULL, amountMinor INTEGER NOT NULL, " +
+                        "type TEXT NOT NULL, category TEXT NOT NULL, noteText TEXT NOT NULL DEFAULT '', " +
+                        "occurredAt INTEGER NOT NULL, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, " +
+                        "PRIMARY KEY(id))"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_transactions_occurredAt ON transactions(occurredAt)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_transactions_type ON transactions(type)")
+            }
+        }
+
         @Volatile private var INSTANCE: NotesDatabase? = null
 
         fun get(context: Context): NotesDatabase = INSTANCE ?: synchronized(this) {
             INSTANCE ?: Room.databaseBuilder(
                 context.applicationContext, NotesDatabase::class.java, "thoughtsdrafts.db"
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { INSTANCE = it }
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { INSTANCE = it }
         }
     }
 }
