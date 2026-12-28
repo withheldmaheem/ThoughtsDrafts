@@ -16,6 +16,7 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import com.marufallammahim.thoughtsdrafts.ui.theme.LocalHapticsEnabled
 
 /** Motion timings shared by navigation, cards, editor and transient feedback. */
 object MotionSpecs {

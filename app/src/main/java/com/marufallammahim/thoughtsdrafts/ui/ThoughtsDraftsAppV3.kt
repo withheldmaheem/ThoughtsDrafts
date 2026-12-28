@@ -272,7 +272,39 @@ fun ThoughtsDraftsAppV3(
         Scaffold(
             containerColor = colors.canvas,
             snackbarHost = { SnackbarHost(snackbarHostState) },
-            bottomBar = { V3BottomNavigation(activeTab, preferences.haptics) { activeTab = it; filter = "All" } }
+            bottomBar = { V3BottomNavigation(activeTab, preferences.haptics) { activeTab = it; filter = "All"; quickActionsExpanded = false } },
+            floatingActionButton = {
+                if (activeTab == V3Tab.HOME || activeTab == V3Tab.TRANSACTION) {
+                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        if (activeTab == V3Tab.HOME) {
+                            AnimatedVisibility(
+                                visible = quickActionsExpanded,
+                                enter = fadeIn(tween(MotionSpecs.FabExpandMillis)) + androidx.compose.animation.slideInVertically(tween(MotionSpecs.FabExpandMillis)) { it / 3 },
+                                exit = fadeOut(tween(MotionSpecs.FabExpandMillis)) + androidx.compose.animation.slideOutVertically(tween(MotionSpecs.FabExpandMillis)) { it / 3 }
+                            ) { QuickActionPill("List", Icons.Outlined.CheckBox) { openNewNote("Note", initialBody = "- [ ] ") } }
+                            AnimatedVisibility(
+                                visible = quickActionsExpanded,
+                                enter = fadeIn(tween(MotionSpecs.FabExpandMillis, delayMillis = 35)) + androidx.compose.animation.slideInVertically(tween(MotionSpecs.FabExpandMillis, delayMillis = 35)) { it / 3 },
+                                exit = fadeOut(tween(MotionSpecs.FabExpandMillis)) + androidx.compose.animation.slideOutVertically(tween(MotionSpecs.FabExpandMillis)) { it / 3 }
+                            ) { QuickActionPill("Audio", Icons.Outlined.Mic) { openNewNote("Note", startAudioPanel = true) } }
+                            Box(
+                                Modifier.size(36.dp).background(colors.surface, CircleShape)
+                                    .border(1.dp, colors.border, CircleShape)
+                                    .paperPress(hapticsEnabled = preferences.haptics, onClick = { quickActionsExpanded = !quickActionsExpanded }),
+                                contentAlignment = Alignment.Center
+                            ) { Text("⋯", color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 20.sp) }
+                        }
+                        Box(
+                            Modifier.size(56.dp).softExtruded(cornerRadius = 28.dp)
+                                .background(colors.coral, CircleShape)
+                                .paperPress(hapticsEnabled = preferences.haptics, onClick = {
+                                    if (activeTab == V3Tab.TRANSACTION) quickAddSignal++ else openNewNote()
+                                }),
+                            contentAlignment = Alignment.Center
+                        ) { Icon(Icons.Rounded.Add, contentDescription = if (activeTab == V3Tab.TRANSACTION) "Add transaction" else "Create note", tint = Color(0xFF5E281E), modifier = Modifier.size(28.dp)) }
+                    }
+                }
+            }
         ) { padding ->
             Column(
                 Modifier.fillMaxSize().padding(padding).statusBarsPadding()
@@ -417,47 +449,6 @@ fun ThoughtsDraftsAppV3(
             }
         }
 
-        if (activeTab == V3Tab.HOME || activeTab == V3Tab.TRANSACTION) {
-            Column(
-                Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 84.dp),
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(9.dp)
-            ) {
-                if (activeTab == V3Tab.HOME) {
-                    AnimatedVisibility(
-                        visible = quickActionsExpanded,
-                        enter = fadeIn(tween(MotionSpecs.FabExpandMillis)) + androidx.compose.animation.slideInVertically(tween(MotionSpecs.FabExpandMillis)) { it / 3 },
-                        exit = fadeOut(tween(MotionSpecs.FabExpandMillis)) + androidx.compose.animation.slideOutVertically(tween(MotionSpecs.FabExpandMillis)) { it / 3 }
-                    ) {
-                        QuickActionPill("List", Icons.Outlined.CheckBox) { openNewNote("Note", initialBody = "- [ ] ") }
-                    }
-                    AnimatedVisibility(
-                        visible = quickActionsExpanded,
-                        enter = fadeIn(tween(MotionSpecs.FabExpandMillis, delayMillis = 35)) + androidx.compose.animation.slideInVertically(tween(MotionSpecs.FabExpandMillis, delayMillis = 35)) { it / 3 },
-                        exit = fadeOut(tween(MotionSpecs.FabExpandMillis)) + androidx.compose.animation.slideOutVertically(tween(MotionSpecs.FabExpandMillis)) { it / 3 }
-                    ) {
-                        QuickActionPill("Audio", Icons.Outlined.Mic) { openNewNote("Note", startAudioPanel = true) }
-                    }
-                    Box(
-                        Modifier.size(36.dp).background(colors.surface, CircleShape)
-                            .border(1.dp, colors.border, CircleShape)
-                            .paperPress(hapticsEnabled = preferences.haptics, onClick = { quickActionsExpanded = !quickActionsExpanded }),
-                        contentAlignment = Alignment.Center
-                    ) { Text("⋯", color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 20.sp) }
-                }
-                Box(
-                    Modifier.size(56.dp).softExtruded(cornerRadius = 28.dp)
-                        .background(colors.coral, CircleShape)
-                        .paperPress(hapticsEnabled = preferences.haptics, onClick = {
-                            if (activeTab == V3Tab.TRANSACTION) quickAddSignal++
-                            else openNewNote()
-                        }),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Rounded.Add, contentDescription = if (activeTab == V3Tab.TRANSACTION) "Add transaction" else "Create note", tint = Color(0xFF5E281E), modifier = Modifier.size(28.dp))
-                }
-            }
-        }
     }
 }
 
