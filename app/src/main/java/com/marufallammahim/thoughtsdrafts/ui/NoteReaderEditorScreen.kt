@@ -738,7 +738,7 @@ private fun VoiceMemoPlaybackRowV3(path: String) {
             val pulse = rememberInfiniteTransition(label = "memo-equalizer")
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                 repeat(3) { index ->
-                    val height by pulse.animateFloat(4f, 11f + index * 2f, androidx.compose.animation.core.infiniteRepeatable(tween(260 + index * 70), repeatMode = RepeatMode.Reverse), label = "memo-bar-$index")
+                    val height by pulse.animateFloat(4f, 11f + index * 2f, androidx.compose.animation.core.infiniteRepeatable(tween(240 + index * 30), repeatMode = RepeatMode.Reverse), label = "memo-bar-$index")
                     Box(Modifier.width(2.5.dp).height(height.dp).background(LocalThoughtsDraftsColors.current.teal, RoundedCornerShape(50)))
                 }
             }
