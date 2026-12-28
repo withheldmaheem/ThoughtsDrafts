@@ -72,11 +72,14 @@ class ReminderScheduler(context: Context) {
 
         fun requestCode(context: Context, noteId: String): Int {
             val prefs = context.applicationContext.getSharedPreferences("reminder_pending_intents", Context.MODE_PRIVATE)
-            val existing = prefs.getInt(noteId, -1)
-            if (existing > 0) return existing
-            val next = prefs.getInt("next_request_code", 1).coerceAtLeast(1)
-            prefs.edit().putInt(noteId, next).putInt("next_request_code", if (next == Int.MAX_VALUE) 1 else next + 1).apply()
-            return next
+            return synchronized(prefs) {
+                val existing = prefs.getInt(noteId, -1)
+                if (existing > 0) existing else {
+                    val next = prefs.getInt("next_request_code", 1).coerceAtLeast(1)
+                    prefs.edit().putInt(noteId, next).putInt("next_request_code", if (next == Int.MAX_VALUE) 1 else next + 1).commit()
+                    next
+                }
+            }
         }
 
         fun ensureNotificationChannel(context: Context) {
