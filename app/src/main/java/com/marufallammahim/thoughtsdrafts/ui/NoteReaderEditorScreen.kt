@@ -141,7 +141,7 @@ fun NoteReaderEditorScreen(
     var memoMenuId by remember { mutableStateOf<String?>(null) }
     var pendingMemoDeleteId by remember { mutableStateOf<String?>(null) }
     var reminderPermissionDenied by remember { mutableStateOf(false) }
-    var paletteExpanded by remember { mutableStateOf(false) }
+    var paletteSheetOpen by remember { mutableStateOf(false) }
     var reminderSheetOpen by remember { mutableStateOf(false) }
     var pickDateTimeOpen by remember { mutableStateOf(false) }
     var projectPickerOpen by remember { mutableStateOf(false) }
@@ -163,16 +163,18 @@ fun NoteReaderEditorScreen(
     val bodyFocus = remember { FocusRequester() }
     val body = bodyValue.text
     val history = EditorTextHistory(historyEntries, historyIndex)
-    val paperAccent = when (paperColorKey) { "MUSTARD" -> PaperPalette.Mustard; "CORAL" -> PaperPalette.Coral; "TEAL" -> PaperPalette.Teal; else -> PaperPalette.WarmIvory }
+    val paletteSelection = NoteColorPalette.decode(paperColorKey)
+    val selectedBackgroundHex = NoteColorPalette.backgroundHex(paletteSelection.backgroundKey)
+    val paperAccent = selectedBackgroundHex?.let { Color(android.graphics.Color.parseColor(it)) } ?: PaperPalette.WarmIvory
     val rawBg = when {
-        colors.isAmoled -> if (paperColorKey == "DEFAULT" || paperColorKey == "IVORY") colors.canvas else colors.surface
-        paperColorKey == "MUSTARD" -> PaperPalette.Mustard
-        paperColorKey == "CORAL" -> PaperPalette.Coral
-        paperColorKey == "TEAL" -> PaperPalette.Teal
+        paletteSelection.backgroundKey == "DEFAULT" && colors.isAmoled -> colors.canvas
+        selectedBackgroundHex != null -> Color(android.graphics.Color.parseColor(selectedBackgroundHex))
         else -> PaperPalette.WarmIvory
     }
+    val rawTextColor = if (selectedBackgroundHex != null) Color(android.graphics.Color.parseColor(NoteColorPalette.textHex(paletteSelection.textKey, selectedBackgroundHex))) else colors.ink
     val bg by animateColorAsState(rawBg, tween(MotionSpecs.PaperBgMillis), label = "paper-bg-color")
     val animatedAccent by animateColorAsState(paperAccent, tween(MotionSpecs.PaperBgMillis), label = "paper-accent-color")
+    val animatedTextColor by animateColorAsState(rawTextColor, tween(250), label = "paper-text-color")
     LaunchedEffect(reminderAt) { if (reminderAt != null) reminderShakeTrigger++ }
     LaunchedEffect(reminderShakeTrigger) {
         if (reminderShakeTrigger > 0) {
@@ -284,7 +286,7 @@ fun NoteReaderEditorScreen(
     Column(
         Modifier.fillMaxSize().background(bg)
             .then(if (colors.isAmoled) Modifier else Modifier.dotGridBackground(colors.mutedInk.copy(alpha = .14f), 14.dp, .7.dp))
-            .then(if (colors.isAmoled && paperColorKey !in listOf("DEFAULT", "IVORY")) Modifier.border(1.dp, animatedAccent.copy(alpha = .72f)) else Modifier)
+            .then(if (colors.isAmoled && paletteSelection.backgroundKey != "DEFAULT") Modifier.border(1.dp, animatedAccent.copy(alpha = .72f)) else Modifier)
             .statusBarsPadding()
     ) {
         Row(
@@ -302,27 +304,7 @@ fun NoteReaderEditorScreen(
             ) { actionMode ->
                 if (actionMode == ReaderMode.VIEW) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Box {
-                            IconButton(onClick = { paletteExpanded = !paletteExpanded }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.Palette, contentDescription = "Paper color", tint = colors.ink) }
-                            DropdownMenu(expanded = paletteExpanded, onDismissRequest = { paletteExpanded = false }) {
-                                Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    listOf("IVORY", "MUSTARD", "CORAL", "TEAL").forEach { key ->
-                                        val swatch = when (key) { "MUSTARD" -> PaperPalette.Mustard; "CORAL" -> PaperPalette.Coral; "TEAL" -> PaperPalette.Teal; else -> PaperPalette.WarmIvory }
-                                        Box(Modifier.size(40.dp).background(swatch, CircleShape).border(if (paperColorKey == key) 3.dp else 1.dp, colors.ink, CircleShape).paperPress(onClick = { paperColorKey = key; paletteExpanded = false; scope.launch { onSave(makeNote(paperColorOverride = key)) } }), contentAlignment = Alignment.Center) {
-                                            val checkScale by animateFloatAsState(if (paperColorKey == key) 1f else 0f, MotionSpecs.TactileSpring, label = "paper-swatch-check")
-                                            if (paperColorKey == key) Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = PaperPalette.Ink, modifier = Modifier.graphicsLayer { scaleX = checkScale; scaleY = checkScale })
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        val shareText = listOf(title.trim(), body.trim()).filter { it.isNotBlank() }.joinToString("\n\n")
-                        val shareEnabled = shareText.isNotBlank()
-                        IconButton(enabled = shareEnabled, onClick = {
-                            if (!shareEnabled) { android.widget.Toast.makeText(context, "No content to share", android.widget.Toast.LENGTH_SHORT).show(); return@IconButton }
-                            val intent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, shareText) }
-                            runCatching { context.startActivity(Intent.createChooser(intent, "Share note")) }
-                        }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.Share, contentDescription = "Share note", tint = colors.ink.copy(alpha = if (shareEnabled) 1f else .38f)) }
+                        IconButton(onClick = { paletteSheetOpen = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.Palette, contentDescription = "Paper color", tint = colors.ink) }
                         Box {
                             IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.Rounded.MoreVert, contentDescription = "More actions", tint = colors.ink) }
                             DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
@@ -376,7 +358,7 @@ fun NoteReaderEditorScreen(
         ) { activeMode ->
             if (activeMode == ReaderMode.VIEW) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
-                    Text(title.ifBlank { "Untitled" }, color = colors.ink, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+                    Text(title.ifBlank { "Untitled" }, color = animatedTextColor, fontSize = 24.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.fillMaxWidth().clickable { mode = ReaderMode.EDIT; scope.launch { titleFocus.requestFocus() } })
                     Spacer(Modifier.height(6.dp))
                     val metadata = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(note?.updatedAt ?: System.currentTimeMillis()))
@@ -424,7 +406,7 @@ fun NoteReaderEditorScreen(
                                     }.graphicsLayer { alpha = textAlpha }.clickable { mode = ReaderMode.EDIT; scope.launch { bodyFocus.requestFocus(); bodyFlash.snapTo(1f); bodyFlash.animateTo(0f, tween(240)) } }, color = colors.ink, fontSize = 16.sp)
                                 }
                             }
-                            line.isNotBlank() -> Text(line, Modifier.fillMaxWidth().clickable { mode = ReaderMode.EDIT; scope.launch { bodyFocus.requestFocus(); bodyFlash.snapTo(1f); bodyFlash.animateTo(0f, tween(240)) } }.padding(vertical = 3.dp), color = colors.ink, fontSize = 16.sp, lineHeight = 24.sp)
+                            line.isNotBlank() -> Text(line, Modifier.fillMaxWidth().clickable { mode = ReaderMode.EDIT; scope.launch { bodyFocus.requestFocus(); bodyFlash.snapTo(1f); bodyFlash.animateTo(0f, tween(240)) } }.padding(vertical = 3.dp), color = animatedTextColor, fontSize = 16.sp, lineHeight = 24.sp)
                             else -> Spacer(Modifier.height(8.dp))
                         }
                     }
@@ -506,7 +488,7 @@ fun NoteReaderEditorScreen(
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).height(56.dp).softExtruded(cornerRadius = 24.dp).background(colors.surface, RoundedCornerShape(24.dp)).border(1.dp, colors.border, RoundedCornerShape(24.dp)).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
                     IconButton(onClick = { showAudioPanel = !showAudioPanel }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.GraphicEq, contentDescription = "Voice", tint = colors.ink) }
                     IconButton(onClick = { updateBody(EditorFormatting.apply(bodyValue, "- [ ] ")) }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.CheckBox, contentDescription = "Checklist", tint = colors.ink) }
-                    IconButton(onClick = { paletteExpanded = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.Palette, contentDescription = "Color", tint = colors.ink) }
+                    IconButton(onClick = { paletteSheetOpen = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.Palette, contentDescription = "Color", tint = colors.ink) }
                     TextButton(onClick = { showFormatStrip = !showFormatStrip }, modifier = Modifier.size(48.dp)) { Text("T", color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 20.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif) }
                 }
             }
@@ -706,4 +688,49 @@ private fun VoiceMemoPlaybackRowV3(path: String) {
             }
         }
     }
+    if (paletteSheetOpen) {
+        ModalBottomSheet(onDismissRequest = { paletteSheetOpen = false }, containerColor = colors.surface) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Paper color", color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                NoteColorPalette.backgrounds.chunked(5).forEach { rowColors ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                        rowColors.forEach { choice ->
+                            val selected = paletteSelection.backgroundKey == choice.key
+                            Box(Modifier.size(48.dp).paperPress(onClick = {
+                                val nextKey = NoteColorPalette.encode(choice.key, paletteSelection.textKey)
+                                paperColorKey = nextKey
+                                paletteSheetOpen = false
+                                scope.launch { onSave(makeNote(paperColorOverride = nextKey)) }
+                            }), contentAlignment = Alignment.Center) {
+                                Box(Modifier.size(40.dp).background(Color(android.graphics.Color.parseColor(choice.hex)), CircleShape).border(if (selected) 2.dp else 1.dp, colors.border, CircleShape), contentAlignment = Alignment.Center) {
+                                    val scale by animateFloatAsState(if (selected) 1f else 0f, MotionSpecs.TactileSpring, label = "palette-bg-check")
+                                    if (selected) Icon(Icons.Rounded.Check, contentDescription = "Selected " + choice.label, tint = if (NoteColorPalette.contrastRatio("#1F1F1C", choice.hex) > 4.5) Color(0xFF1F1F1C) else Color(0xFFF4F2EA), modifier = Modifier.size(18.dp).graphicsLayer { scaleX = scale; scaleY = scale })
+                                }
+                            }
+                        }
+                    }
+                }
+                Text("Text color", color = colors.ink, fontWeight = FontWeight.SemiBold)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    NoteColorPalette.textColors.forEach { choice ->
+                        val selected = paletteSelection.textKey == choice.key
+                        val bgHex = selectedBackgroundHex ?: "#FAF4E1"
+                        val swatchHex = if (choice.key == "AUTO") NoteColorPalette.textHex("AUTO", bgHex) else choice.hex
+                        Box(Modifier.size(48.dp).paperPress(onClick = {
+                            val nextKey = NoteColorPalette.encode(paletteSelection.backgroundKey, choice.key)
+                            paperColorKey = nextKey
+                            paletteSheetOpen = false
+                            scope.launch { onSave(makeNote(paperColorOverride = nextKey)) }
+                        }), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(36.dp).background(Color(android.graphics.Color.parseColor(swatchHex)), CircleShape).border(if (selected) 2.dp else 1.dp, if (selected) colors.coral else colors.border, CircleShape), contentAlignment = Alignment.Center) {
+                                Text(if (choice.key == "AUTO") "Auto" else "A", color = if (choice.key == "AUTO") Color(0xFF1F1F1C) else Color(android.graphics.Color.parseColor(choice.hex)), fontSize = if (choice.key == "AUTO") 9.sp else 16.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+    }
+
 }
