@@ -4,6 +4,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
+import androidx.room.RoomDatabase
+import androidx.room.withTransaction
 
 class NotesRepository(
     private val dao: NotesDao,
@@ -66,6 +68,7 @@ class NotesRepository(
 class ProjectRepository(
     private val projects: ProjectDao,
     private val dispatchers: DispatcherProvider = DefaultDispatcherProvider,
+    private val database: RoomDatabase? = null,
     private val runInTransaction: suspend (suspend () -> Unit) -> Unit = { block -> block() }
 ) {
     fun observeProjects(): Flow<List<ProjectEntity>> = projects.observeProjects().flowOn(dispatchers.io)
@@ -89,9 +92,14 @@ class ProjectRepository(
         projects.unarchiveProject(id, System.currentTimeMillis())
     }
     suspend fun delete(id: String) = withContext(dispatchers.io) {
-        runInTransaction {
+        val deleteProjectAndDetach: suspend () -> Unit = {
             projects.detachNotes(id, System.currentTimeMillis())
             projects.deleteProject(id)
+        }
+        if (database != null) {
+            database.withTransaction { deleteProjectAndDetach() }
+        } else {
+            runInTransaction(deleteProjectAndDetach)
         }
     }
 }

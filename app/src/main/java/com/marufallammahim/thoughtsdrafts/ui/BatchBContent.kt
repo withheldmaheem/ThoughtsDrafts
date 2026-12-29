@@ -281,7 +281,7 @@ fun BatchBProjectContent(
                         var folderPressed by remember(p.id) { mutableStateOf(false) }
                         val folderLift by animateDpAsState(if (folderPressed) 5.dp else 0.dp, MotionSpecs.SlideSpring, label = "project-folder-lift")
                         val folderBorder by animateColorAsState(if (folderPressed) colors.ink else colors.border, tween(120), label = "project-folder-border")
-                        Box(Modifier.weight(1f).heightIn(min = 112.dp).clip(FolderTabShape).graphicsLayer { shadowElevation = folderLift.toPx() }.softExtruded(cornerRadius = 8.dp)
+                        Box(Modifier.weight(1f).heightIn(min = 112.dp).clip(FolderTabShape).graphicsLayer { shadowElevation = folderLift.toPx() }.softExtruded(cornerRadius = 16.dp)
                             .background(folderColor, FolderTabShape)
                             .border(1.dp, folderBorder, FolderTabShape)
                             .then(if (colors.isAmoled) Modifier else Modifier.maskingTape(widthFraction = .22f, angleDegrees = 12f))

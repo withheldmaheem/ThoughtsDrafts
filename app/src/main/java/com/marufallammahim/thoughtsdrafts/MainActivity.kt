@@ -166,13 +166,14 @@ class MainActivity : FragmentActivity() {
                     viewModel = notesViewModel,
                     preferences = preferences,
                     onPreferencesChange = { transform ->
-                        val previousHidePreviews = preferences.hidePreviews
-                        val next = transform(preferences)
                         lifecycleScope.launch {
-                            userPreferences.update { next }
-                            if (next.hidePreviews != previousHidePreviews) {
-                                StickyNoteWidgetProvider.refresh(applicationContext)
+                            var hidePreviewsChanged = false
+                            userPreferences.update { current ->
+                                transform(current).also { next ->
+                                    hidePreviewsChanged = next.hidePreviews != current.hidePreviews
+                                }
                             }
+                            if (hidePreviewsChanged) StickyNoteWidgetProvider.refresh(applicationContext)
                         }
                     },
                     vaultUnlocked = vaultUnlocked,

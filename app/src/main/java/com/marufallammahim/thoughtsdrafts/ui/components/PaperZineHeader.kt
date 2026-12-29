@@ -13,6 +13,8 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -107,6 +109,14 @@ fun PaperZineHeader(modifier: Modifier = Modifier) {
                             close()
                         }
                         drawPath(spark, stampInk)
+                    }
+                    Canvas(Modifier.matchParentSize().padding(3.dp)) {
+                        val dash = floatArrayOf(2.dp.toPx(), 2.dp.toPx())
+                        drawRoundRect(
+                            color = stampInk.copy(alpha = .18f),
+                            cornerRadius = CornerRadius(2.dp.toPx()),
+                            style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(dash))
+                        )
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

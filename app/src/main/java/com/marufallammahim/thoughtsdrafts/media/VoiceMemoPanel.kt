@@ -73,7 +73,7 @@ import kotlin.math.sin
 fun VoiceMemoPanel(
     autoStart: Boolean = false,
     onRecordingStateChanged: (Boolean) -> Unit = {},
-    onSaved: (String) -> Unit = {}
+    onSaved: suspend (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val colors = LocalThoughtsDraftsColors.current

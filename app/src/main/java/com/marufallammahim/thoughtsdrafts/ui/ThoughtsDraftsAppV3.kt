@@ -223,7 +223,7 @@ fun ThoughtsDraftsAppV3(
             else homeGridState.firstVisibleItemIndex to homeGridState.firstVisibleItemScrollOffset
         }
     }
-    val homeSearchConnection = remember(homeScrollPosition, activeTab, searchFocused, query, density) {
+    val homeSearchConnection = remember(activeTab, searchFocused, query, density) {
         object : NestedScrollConnection {
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
                 if (activeTab == V3Tab.HOME && source == NestedScrollSource.UserInput &&

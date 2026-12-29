@@ -581,10 +581,12 @@ fun NoteReaderEditorScreen(
         if (mode == ReaderMode.EDIT) {
             Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding()) {
                 AnimatedVisibility(visible = showAudioPanel, enter = expandVertically(tween(180)) + fadeIn(tween(160)), exit = shrinkVertically(tween(140)) + fadeOut(tween(110))) {
-                    VoiceMemoPanel(autoStart = showAudioPanel, onRecordingStateChanged = { audioRecordingActive = it }, onSaved = { path -> scope.launch {
+                    VoiceMemoPanel(autoStart = showAudioPanel, onRecordingStateChanged = { audioRecordingActive = it }, onSaved = { path ->
                         val draft = makeNote().copy(title = title.trim().ifBlank { "Voice Note" })
-                        onSave(draft); onAttach(draft.id, path); noteId = draft.id
-                    } })
+                        onSave(draft)
+                        onAttach(draft.id, path)
+                        noteId = draft.id
+                    })
                 }
                 AnimatedVisibility(visible = showFormatStrip, enter = expandVertically(tween(160)) + fadeIn(tween(140)), exit = shrinkVertically(tween(120)) + fadeOut(tween(100))) {
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
