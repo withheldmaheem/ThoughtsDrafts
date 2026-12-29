@@ -34,14 +34,21 @@ class NotesRepository(
         BackupSnapshot(dao.exportNotes(), dao.exportTasks(), projects)
     }
 
-    suspend fun previewRestore(snapshot: BackupSnapshot): BackupRestorePreview = withContext(dispatchers.io) {
+    suspend fun previewRestore(
+        snapshot: BackupSnapshot,
+        existingProjects: List<ProjectEntity> = emptyList(),
+        existingTransactions: List<TransactionEntity> = emptyList()
+    ): BackupRestorePreview = withContext(dispatchers.io) {
         val noteIds = dao.exportNotes().mapTo(hashSetOf()) { it.id }
         val taskIds = dao.exportTasks().mapTo(hashSetOf()) { it.id }
-        BackupRestorePreview(
-            incomingNotes = snapshot.notes.size,
-            incomingTasks = snapshot.tasks.size,
-            noteConflicts = snapshot.notes.count { it.id in noteIds },
-            taskConflicts = snapshot.tasks.count { it.id in taskIds }
+        val projectIds = existingProjects.mapTo(hashSetOf()) { it.id }
+        val transactionIds = existingTransactions.mapTo(hashSetOf()) { it.id }
+        BackupRestorePreview.calculate(
+            snapshot = snapshot,
+            existingNoteIds = noteIds,
+            existingTaskIds = taskIds,
+            existingProjectIds = projectIds,
+            existingTransactionIds = transactionIds
         )
     }
 
@@ -58,7 +65,8 @@ class NotesRepository(
 
 class ProjectRepository(
     private val projects: ProjectDao,
-    private val dispatchers: DispatcherProvider = DefaultDispatcherProvider
+    private val dispatchers: DispatcherProvider = DefaultDispatcherProvider,
+    private val runInTransaction: suspend (suspend () -> Unit) -> Unit = { block -> block() }
 ) {
     fun observeProjects(): Flow<List<ProjectEntity>> = projects.observeProjects().flowOn(dispatchers.io)
     suspend fun exportProjects(): List<ProjectEntity> = withContext(dispatchers.io) { projects.exportProjects() }
@@ -81,8 +89,10 @@ class ProjectRepository(
         projects.unarchiveProject(id, System.currentTimeMillis())
     }
     suspend fun delete(id: String) = withContext(dispatchers.io) {
-        projects.detachNotes(id, System.currentTimeMillis())
-        projects.deleteProject(id)
+        runInTransaction {
+            projects.detachNotes(id, System.currentTimeMillis())
+            projects.deleteProject(id)
+        }
     }
 }
 
@@ -91,8 +101,33 @@ data class BackupRestorePreview(
     val incomingNotes: Int,
     val incomingTasks: Int,
     val noteConflicts: Int,
-    val taskConflicts: Int
+    val taskConflicts: Int,
+    val incomingProjects: Int = 0,
+    val incomingTransactions: Int = 0,
+    val projectConflicts: Int = 0,
+    val transactionConflicts: Int = 0
 ) {
-    val newNotes: Int get() = incomingNotes - noteConflicts
-    val newTasks: Int get() = incomingTasks - taskConflicts
+    val newNotes: Int get() = (incomingNotes - noteConflicts).coerceAtLeast(0)
+    val newTasks: Int get() = (incomingTasks - taskConflicts).coerceAtLeast(0)
+    val newProjects: Int get() = (incomingProjects - projectConflicts).coerceAtLeast(0)
+    val newTransactions: Int get() = (incomingTransactions - transactionConflicts).coerceAtLeast(0)
+
+    companion object {
+        fun calculate(
+            snapshot: BackupSnapshot,
+            existingNoteIds: Set<String>,
+            existingTaskIds: Set<String>,
+            existingProjectIds: Set<String>,
+            existingTransactionIds: Set<String>
+        ) = BackupRestorePreview(
+            incomingNotes = snapshot.notes.size,
+            incomingTasks = snapshot.tasks.size,
+            noteConflicts = snapshot.notes.count { it.id in existingNoteIds },
+            taskConflicts = snapshot.tasks.count { it.id in existingTaskIds },
+            incomingProjects = snapshot.projects.size,
+            incomingTransactions = snapshot.transactions.size,
+            projectConflicts = snapshot.projects.count { it.id in existingProjectIds },
+            transactionConflicts = snapshot.transactions.count { it.id in existingTransactionIds }
+        )
+    }
 }

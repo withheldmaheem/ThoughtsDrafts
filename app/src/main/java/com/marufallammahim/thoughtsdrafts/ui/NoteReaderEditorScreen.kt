@@ -99,6 +99,9 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.marufallammahim.thoughtsdrafts.media.friendlyVoiceMemoLabel
 import android.media.MediaMetadataRetriever
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -406,7 +409,7 @@ fun NoteReaderEditorScreen(
                     Spacer(Modifier.height(6.dp))
                     val metadata = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(note?.updatedAt ?: System.currentTimeMillis()))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(metadata + " • " + body.length + " chars • " + saveStatus, color = colors.mutedInk.copy(alpha = .65f), fontSize = 11.sp)
+                        Text(metadata + " • " + body.length + " chars • " + saveStatus, color = animatedTextColor.copy(alpha = .68f), fontSize = 11.sp)
                         AnimatedVisibility(visible = reminderAt != null, enter = fadeIn(tween(160)) + scaleIn(tween(160)), exit = fadeOut(tween(120))) {
                             reminderAt?.let {
                             Surface(color = if (colors.isAmoled) colors.surface else PaperPalette.WarmIvory, shape = RoundedCornerShape(50)) {
@@ -429,8 +432,8 @@ fun NoteReaderEditorScreen(
                     }
                     if (attachments.isNotEmpty()) {
                         Spacer(Modifier.height(18.dp))
-                        Text("Voice memos", color = colors.ink, fontWeight = FontWeight.Bold)
-                        attachments.forEach { memo ->
+                        Text("Voice memos", color = animatedTextColor, fontWeight = FontWeight.Bold)
+                        attachments.forEachIndexed { memoIndex, memo ->
                             Row(
                                 Modifier.fillMaxWidth().heightIn(min = 48.dp)
                                     .background(colors.surface, RoundedCornerShape(14.dp))
@@ -439,7 +442,7 @@ fun NoteReaderEditorScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(Icons.Outlined.GraphicEq, contentDescription = "Voice memo", tint = colors.ink)
-                                Text(memo.filePath.substringAfterLast('/'), Modifier.weight(1f).padding(start = 8.dp), color = colors.ink, maxLines = 1)
+                                Text(friendlyVoiceMemoLabel(memoIndex, attachments.size), Modifier.weight(1f).padding(start = 8.dp), color = colors.ink, maxLines = 1)
                                 VoiceMemoPlaybackRowV3(memo.filePath)
                                 Box {
                                     IconButton(onClick = { memoMenuId = memo.id }, modifier = Modifier.size(48.dp)) {
@@ -477,8 +480,8 @@ fun NoteReaderEditorScreen(
                                     val textAlpha by animateFloatAsState(if (checked) .5f else 1f, tween(MotionSpecs.CheckboxMillis), label = "check-alpha")
                                     Text(label, Modifier.weight(1f).drawWithContent {
                                         drawContent()
-                                        if (strikeProgress > 0f) drawLine(colors.ink.copy(alpha = .65f), androidx.compose.ui.geometry.Offset(0f, size.height / 2f), androidx.compose.ui.geometry.Offset(size.width * strikeProgress, size.height / 2f), 1.5.dp.toPx())
-                                    }.graphicsLayer { alpha = textAlpha }.clickable { mode = ReaderMode.EDIT; scope.launch { bodyFocus.requestFocus(); bodyFlash.snapTo(1f); bodyFlash.animateTo(0f, tween(240)) } }, color = colors.ink, fontSize = 16.sp)
+                                        if (strikeProgress > 0f) drawLine(animatedTextColor.copy(alpha = .65f), androidx.compose.ui.geometry.Offset(0f, size.height / 2f), androidx.compose.ui.geometry.Offset(size.width * strikeProgress, size.height / 2f), 1.5.dp.toPx())
+                                    }.graphicsLayer { alpha = textAlpha }.clickable { mode = ReaderMode.EDIT; scope.launch { bodyFocus.requestFocus(); bodyFlash.snapTo(1f); bodyFlash.animateTo(0f, tween(240)) } }, color = animatedTextColor, fontSize = 16.sp)
                                 }
                                 }
                             }
@@ -498,7 +501,7 @@ fun NoteReaderEditorScreen(
                     }
                     if (checkedChecklistItems.isNotEmpty()) {
                         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Checked items (" + checkedChecklistItems.size + ")", Modifier.weight(1f), color = colors.mutedInk, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            Text("Checked items (" + checkedChecklistItems.size + ")", Modifier.weight(1f), color = animatedTextColor.copy(alpha = .72f), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                             TextButton(onClick = {
                                 val previousBody = body
                                 val updated = NotePresentation.deleteCheckedItems(body)
@@ -534,7 +537,7 @@ fun NoteReaderEditorScreen(
                                             updateBody(TextFieldValue(updated, TextRange(updated.length)))
                                             scope.launch { onSave(makeNote(bodyOverride = updated)) }
                                         })
-                                        Text(item.text, Modifier.weight(1f), color = colors.mutedInk.copy(alpha = .55f), textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough, fontSize = 15.sp)
+                                        Text(item.text, Modifier.weight(1f), color = animatedTextColor.copy(alpha = .55f), textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough, fontSize = 15.sp)
                                     }
                                 }
                             }
@@ -552,7 +555,7 @@ fun NoteReaderEditorScreen(
                         cursorBrush = SolidColor(animatedTextColor),
                         decorationBox = { inner -> Box { if (title.isEmpty()) Text("Title", color = animatedTextColor.copy(alpha = .50f), fontSize = 24.sp, fontWeight = FontWeight.Bold); inner() } }
                     )
-                    Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(note?.updatedAt ?: System.currentTimeMillis())) + " • " + body.length + " chars • " + saveStatus, color = colors.mutedInk.copy(alpha = .65f), fontSize = 11.sp)
+                    Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(note?.updatedAt ?: System.currentTimeMillis())) + " • " + body.length + " chars • " + saveStatus, color = animatedTextColor.copy(alpha = .68f), fontSize = 11.sp)
                     BasicTextField(
                         value = tags,
                         onValueChange = { tags = it },
@@ -814,17 +817,21 @@ fun NoteReaderEditorScreen(
 private fun VoiceMemoPlaybackRowV3(path: String) {
     val playback = remember(path) { AndroidVoicePlayback() }
     val colors = LocalThoughtsDraftsColors.current
-    val durationLabel = remember(path) {
-        val retriever = MediaMetadataRetriever()
-        val duration = try {
-            retriever.setDataSource(path)
-            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
-        } catch (_: Exception) {
-            0L
-        } finally {
-            retriever.release()
+    val context = LocalContext.current
+    var durationLabel by remember(path) { mutableStateOf("0:00") }
+    LaunchedEffect(path) {
+        val duration = withContext(Dispatchers.IO) {
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(path)
+                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+            } catch (_: Exception) {
+                0L
+            } finally {
+                try { retriever.release() } catch (_: Exception) { }
+            }
         }
-        "%d:%02d".format(java.util.Locale.getDefault(), duration / 60_000L, (duration / 1_000L) % 60L)
+        durationLabel = "%d:%02d".format(java.util.Locale.getDefault(), duration / 60_000L, (duration / 1_000L) % 60L)
     }
     var playing by remember(path) { mutableStateOf(false) }
     DisposableEffect(playback) { onDispose { playback.stop() } }
@@ -834,7 +841,17 @@ private fun VoiceMemoPlaybackRowV3(path: String) {
             if (playing) { playback.stop(); playing = false }
             else {
                 val file = File(path)
-                if (file.isFile && file.length() > 0L) { playback.play(file) { playing = false }; playing = true }
+                if (!file.isFile || file.length() <= 0L) {
+                    android.widget.Toast.makeText(context, "Voice memo is missing or empty", android.widget.Toast.LENGTH_SHORT).show()
+                } else {
+                    try {
+                        playback.play(file) { playing = false }
+                        playing = true
+                    } catch (_: Exception) {
+                        playing = false
+                        android.widget.Toast.makeText(context, "Could not play this voice memo", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }
             }
         }, modifier = Modifier.size(48.dp)) {
             androidx.compose.animation.Crossfade(targetState = playing, animationSpec = tween(120), label = "memo-play-pause") { active ->
@@ -852,6 +869,4 @@ private fun VoiceMemoPlaybackRowV3(path: String) {
             }
         }
     }
-
-
 }

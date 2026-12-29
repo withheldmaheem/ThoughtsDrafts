@@ -11,6 +11,8 @@ import android.widget.RemoteViews
 import com.marufallammahim.thoughtsdrafts.MainActivity
 import com.marufallammahim.thoughtsdrafts.R
 import com.marufallammahim.thoughtsdrafts.data.NotesDatabase
+import com.marufallammahim.thoughtsdrafts.data.UserPreferences
+import kotlinx.coroutines.flow.first
 import com.marufallammahim.thoughtsdrafts.ui.NoteColorPalette
 import com.marufallammahim.thoughtsdrafts.ui.NotePresentation
 import com.marufallammahim.thoughtsdrafts.ui.StickyNoteWidgetConfigureActivity
@@ -78,10 +80,20 @@ class StickyNoteWidgetProvider : AppWidgetProvider() {
         private suspend fun updateOneNow(context: Context, appWidgetId: Int) {
             val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val noteId = preferences.getString(WidgetRequestCodes.stickyPreferenceKey(appWidgetId), null)
+            val hidePreviews = runCatching {
+                UserPreferences(context.applicationContext).preferences.first().hidePreviews
+            }.getOrDefault(true)
             // NotesDao reads only the public notes table; Vault ciphertext is never queried.
             val note = noteId?.let { NotesDatabase.get(context).notesDao().getNote(it) }?.takeUnless { it.archived }
             val views = RemoteViews(context.packageName, R.layout.widget_sticky_note)
-            if (note == null) {
+            if (hidePreviews && note != null) {
+                views.setTextViewText(R.id.widget_sticky_title, "ThoughtsDrafts Note")
+                views.setTextViewText(R.id.widget_sticky_body, "Preview hidden for privacy")
+                views.setInt(R.id.widget_sticky_root, "setBackgroundColor", Color.rgb(250, 244, 225))
+                views.setTextColor(R.id.widget_sticky_title, Color.rgb(31, 31, 28))
+                views.setTextColor(R.id.widget_sticky_body, Color.rgb(31, 31, 28))
+                views.setOnClickPendingIntent(R.id.widget_sticky_root, openNoteIntent(context, appWidgetId, note.id))
+            } else if (note == null) {
                 views.setTextViewText(R.id.widget_sticky_title, "Tap to choose a note")
                 views.setTextViewText(R.id.widget_sticky_body, "Keep one thought close.")
                 views.setInt(R.id.widget_sticky_root, "setBackgroundColor", Color.rgb(250, 244, 225))
@@ -94,15 +106,22 @@ class StickyNoteWidgetProvider : AppWidgetProvider() {
                 val textHex = NoteColorPalette.textHex(selection.textKey, bgHex)
                 views.setTextViewText(R.id.widget_sticky_title, NotePresentation.homeCardTitle(note.title, note.body))
                 views.setTextViewText(R.id.widget_sticky_body, NotePresentation.homePreview(note.body).take(220))
-                views.setInt(R.id.widget_sticky_root, "setBackgroundColor", Color.parseColor(bgHex))
-                views.setTextColor(R.id.widget_sticky_title, Color.parseColor(textHex))
-                views.setTextColor(R.id.widget_sticky_body, Color.parseColor(textHex))
-                val open = Intent(context, MainActivity::class.java)
-                    .putExtra(ReminderScheduler.EXTRA_NOTE_ID, note.id)
-                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                views.setOnClickPendingIntent(R.id.widget_sticky_root, PendingIntent.getActivity(context, 4000 + appWidgetId, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+                views.setInt(R.id.widget_sticky_root, "setBackgroundColor", parseColorOr(bgHex, Color.rgb(250, 244, 225)))
+                views.setTextColor(R.id.widget_sticky_title, parseColorOr(textHex, Color.rgb(31, 31, 28)))
+                views.setTextColor(R.id.widget_sticky_body, parseColorOr(textHex, Color.rgb(31, 31, 28)))
+                views.setOnClickPendingIntent(R.id.widget_sticky_root, openNoteIntent(context, appWidgetId, note.id))
             }
             AppWidgetManager.getInstance(context).updateAppWidget(appWidgetId, views)
+        }
+
+        private fun parseColorOr(hex: String, fallback: Int): Int =
+            try { Color.parseColor(hex) } catch (_: IllegalArgumentException) { fallback }
+
+        private fun openNoteIntent(context: Context, appWidgetId: Int, noteId: String): PendingIntent {
+            val intent = Intent(context, MainActivity::class.java)
+                .putExtra(ReminderScheduler.EXTRA_NOTE_ID, noteId)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            return PendingIntent.getActivity(context, 4000 + appWidgetId, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         }
 
         private fun configureIntent(context: Context, appWidgetId: Int): PendingIntent {

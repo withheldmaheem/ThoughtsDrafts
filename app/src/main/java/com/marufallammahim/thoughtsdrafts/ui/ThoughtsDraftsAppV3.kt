@@ -36,6 +36,12 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -111,6 +117,7 @@ import com.marufallammahim.thoughtsdrafts.ui.components.paperPress
 import com.marufallammahim.thoughtsdrafts.ui.components.PaperPillToggle
 import com.marufallammahim.thoughtsdrafts.ui.components.softExtruded
 import com.marufallammahim.thoughtsdrafts.ui.components.tornPaperHeader
+import com.marufallammahim.thoughtsdrafts.ui.components.PaperZineHeader
 import com.marufallammahim.thoughtsdrafts.ui.theme.LocalThoughtsDraftsColors
 import com.marufallammahim.thoughtsdrafts.ui.theme.PaperPalette
 import java.time.YearMonth
@@ -176,6 +183,11 @@ fun ThoughtsDraftsAppV3(
     val fabHeight by animateDpAsState(if (compactFab) 52.dp else 56.dp, tween(180), label = "compact-home-fab-height")
     val fabWidth by animateDpAsState(if (compactFab) 52.dp else 100.dp, tween(180), label = "compact-home-fab-width")
     var query by rememberSaveable { mutableStateOf("") }
+    var searchRevealed by rememberSaveable { mutableStateOf(false) }
+    var downwardSearchPullPx by remember { mutableFloatStateOf(0f) }
+    var upwardSearchPullPx by remember { mutableFloatStateOf(0f) }
+    val density = LocalDensity.current
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     var sortMenuExpanded by remember { mutableStateOf(false) }
     var calendarOpen by rememberSaveable { mutableStateOf(false) }
     var templatesOpen by rememberSaveable { mutableStateOf(false) }
@@ -211,6 +223,42 @@ fun ThoughtsDraftsAppV3(
             else homeGridState.firstVisibleItemIndex to homeGridState.firstVisibleItemScrollOffset
         }
     }
+    val homeSearchConnection = remember(homeScrollPosition, activeTab, searchFocused, query, density) {
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (activeTab == V3Tab.HOME && source == NestedScrollSource.UserInput &&
+                    homeScrollPosition.first == 0 && homeScrollPosition.second == 0 && available.y > 0f
+                ) {
+                    downwardSearchPullPx += available.y
+                    val threshold = with(density) { 32.dp.toPx() }
+                    if (HomeSearchBehavior.shouldRevealOnPull(true, true, downwardSearchPullPx, threshold)) {
+                        searchRevealed = true
+                        downwardSearchPullPx = 0f
+                    }
+                }
+                return Offset.Zero
+            }
+
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (available.y < 0f) {
+                    downwardSearchPullPx = 0f
+                    if (activeTab == V3Tab.HOME && source == NestedScrollSource.UserInput) {
+                        upwardSearchPullPx += -available.y
+                        if (HomeSearchBehavior.shouldCollapseOnUpwardDrag(
+                                upwardSearchPullPx, searchFocused, query
+                            )
+                        ) {
+                            searchRevealed = false
+                            upwardSearchPullPx = 0f
+                        }
+                    }
+                } else if (available.y > 0f) {
+                    upwardSearchPullPx = 0f
+                }
+                return Offset.Zero
+            }
+        }
+    }
     LaunchedEffect(preferences.viewMode) {
         var previousIndex = 0
         var previousOffset = 0
@@ -219,6 +267,13 @@ fun ThoughtsDraftsAppV3(
             if (index == 0 && offset == 0) isScrollingDown = false
             previousIndex = index
             previousOffset = offset
+        }
+    }
+    LaunchedEffect(activeTab) {
+        if (activeTab != V3Tab.HOME) {
+            searchRevealed = false
+            downwardSearchPullPx = 0f
+            upwardSearchPullPx = 0f
         }
     }
     androidx.activity.compose.BackHandler(selectedNoteIds.isNotEmpty()) { selectedNoteIds = emptySet() }
@@ -393,7 +448,14 @@ fun ThoughtsDraftsAppV3(
                 initialBody = editorInitialBody,
                 startAudioPanel = editorStartAudio,
                 onBack = { editorOpen = false; editorNoteId = null; editorSessionId = UUID.randomUUID().toString() },
-                onTagClick = { tag -> query = tag; filter = "All"; editorOpen = false; editorNoteId = null; editorSessionId = UUID.randomUUID().toString() }
+                onTagClick = { tag ->
+                    query = tag
+                    searchRevealed = true
+                    filter = "All"
+                    editorOpen = false
+                    editorNoteId = null
+                    editorSessionId = UUID.randomUUID().toString()
+                }
             )
         }
         return
@@ -403,11 +465,10 @@ fun ThoughtsDraftsAppV3(
     val homeFilters = remember(categories) { listOf("All", "Pinned", "Archived") + categories + "Transactions" }
     val pendingDeleteId = pendingNoteDelete?.id
     val pendingBatchDeleteIds = remember(pendingBatchDelete) { pendingBatchDelete.mapTo(hashSetOf()) { it.id } }
-    val filteredNotes = remember(notes, archivedNotes, filter, query, pendingDeleteId) {
+    val filteredNotes = remember(notes, archivedNotes, filter, query, pendingDeleteId, pendingBatchDeleteIds) {
         val base = if (filter == "Archived") archivedNotes else notes
-        base.filter { note ->
-            note.id != pendingDeleteId && note.id !in pendingBatchDeleteIds &&
-                (filter == "All" || filter == "Archived" || (filter == "Pinned" && note.pinned) || note.category == filter) &&
+        NoteBatchActions.excludePendingDeletes(base, pendingDeleteId, pendingBatchDeleteIds).filter { note ->
+            (filter == "All" || filter == "Archived" || (filter == "Pinned" && note.pinned) || note.category == filter) &&
                 (query.isBlank() || note.title.contains(query, true) || note.body.contains(query, true) || note.tags.contains(query, true))
         }
     }
@@ -429,14 +490,18 @@ fun ThoughtsDraftsAppV3(
                 (filter == "Done" && task.completed)
         }
     }
-    val projectNotes = remember(notes, selectedProjectId, pendingDeleteId) {
-        notes.filter { it.id != pendingDeleteId && (selectedProjectId == null || it.projectId == selectedProjectId) }
+    val projectNotes = remember(notes, selectedProjectId, pendingDeleteId, pendingBatchDeleteIds) {
+        NoteBatchActions.excludePendingDeletes(notes, pendingDeleteId, pendingBatchDeleteIds)
+            .filter { selectedProjectId == null || it.projectId == selectedProjectId }
     }
-    val recentNotes = remember(notes, pendingDeleteId) {
-        notes.filterNot { it.id == pendingDeleteId }.sortedByDescending { it.updatedAt }.take(8)
+    val recentNotes = remember(notes, pendingDeleteId, pendingBatchDeleteIds) {
+        NoteBatchActions.excludePendingDeletes(notes, pendingDeleteId, pendingBatchDeleteIds)
+            .sortedByDescending { it.updatedAt }.take(8)
     }
+    val showSearchBar = activeTab == V3Tab.HOME && selectedNoteIds.isEmpty() &&
+        HomeSearchBehavior.isVisible(searchRevealed, searchFocused, query)
 
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().nestedScroll(homeSearchConnection)) {
         Scaffold(
             containerColor = colors.canvas,
             snackbarHost = { SnackbarHost(snackbarHostState) { data -> V3UndoSnackbar(data, hapticTick) } },
@@ -498,16 +563,9 @@ fun ThoughtsDraftsAppV3(
             }
             Column(
                 Modifier.fillMaxSize().padding(padding).statusBarsPadding()
-                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                    .padding(top = 4.dp, start = 12.dp, end = 12.dp, bottom = 6.dp)
             ) {
-                Box(
-                    Modifier.fillMaxWidth().height(40.dp)
-                        .tornPaperHeader(paper = if (colors.isAmoled) colors.canvas else colors.paper, ink = colors.ink),
-                    contentAlignment = Alignment.CenterStart
-                ) {
-                    Text("ThoughtsDrafts", Modifier.padding(start = 12.dp), color = colors.ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                }
-                Spacer(Modifier.height(5.dp))
+                PaperZineHeader(Modifier.fillMaxWidth())
                 AnimatedContent(targetState = selectedNoteIds.isNotEmpty() && activeTab == V3Tab.HOME, label = "home-selection-actions") { selecting ->
                     if (selecting) {
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -538,38 +596,47 @@ fun ThoughtsDraftsAppV3(
                         }
                     }
                 }
-                if (activeTab != V3Tab.SETTINGS && selectedNoteIds.isEmpty()) {
-                    Row(
-                        Modifier.fillMaxWidth().height(46.dp)
-                            .background(colors.surface, RoundedCornerShape(10.dp))
-                            .border(searchBorderWidth, searchBorderColor, RoundedCornerShape(10.dp))
-                            .padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        BasicTextField(
-                            value = query,
-                            onValueChange = { query = it; if (activeTab != V3Tab.HOME) activeTab = V3Tab.HOME },
-                            modifier = Modifier.weight(1f),
-                            interactionSource = focusInteraction,
-                            singleLine = true,
-                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.ink),
-                            decorationBox = { inner -> Box { if (query.isEmpty()) Text("Search notes...", color = colors.mutedInk); inner() } }
-                        )
-                        AnimatedVisibility(visible = query.isNotEmpty(), enter = fadeIn(tween(120)) + scaleIn(tween(120), initialScale = .7f), exit = fadeOut(tween(100)) + scaleOut(tween(100), targetScale = .7f)) {
-                            IconButton(onClick = { query = "" }, modifier = Modifier.size(48.dp)) {
-                                Icon(Icons.Rounded.Close, contentDescription = "Clear search", tint = colors.ink)
+                AnimatedVisibility(
+                    visible = showSearchBar,
+                    enter = expandVertically(tween(180)) + fadeIn(tween(160)),
+                    exit = shrinkVertically(tween(140)) + fadeOut(tween(120))
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth().height(48.dp)
+                                .background(colors.surface, RoundedCornerShape(10.dp))
+                                .border(searchBorderWidth, searchBorderColor, RoundedCornerShape(10.dp))
+                                .padding(horizontal = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            BasicTextField(
+                                value = query,
+                                onValueChange = { query = it },
+                                modifier = Modifier.weight(1f).padding(start = 6.dp),
+                                interactionSource = focusInteraction,
+                                singleLine = true,
+                                textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.ink),
+                                decorationBox = { inner -> Box { if (query.isEmpty()) Text("Search notes...", color = colors.mutedInk); inner() } }
+                            )
+                            IconButton(
+                                onClick = {
+                                    query = ""
+                                    searchRevealed = false
+                                    focusManager.clearFocus()
+                                },
+                                modifier = Modifier.size(48.dp)
+                            ) { Icon(Icons.Rounded.Close, contentDescription = "Clear and collapse search", tint = colors.ink) }
+                        }
+                        if (searchFocused && query.isBlank() && preferences.recentSearches.isNotEmpty()) {
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                preferences.recentSearches.take(6).forEach { recent ->
+                                    AssistChip(onClick = { query = recent }, label = { Text(recent, maxLines = 1) }, modifier = Modifier.heightIn(min = 48.dp))
+                                }
+                                TextButton(onClick = { onPreferencesChange { it.copy(recentSearches = emptyList()) } }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Clear", color = colors.mutedInk) }
                             }
                         }
+                        Spacer(Modifier.height(8.dp))
                     }
-                    if (activeTab == V3Tab.HOME && searchFocused && query.isBlank() && preferences.recentSearches.isNotEmpty()) {
-                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            preferences.recentSearches.take(6).forEach { recent ->
-                                AssistChip(onClick = { query = recent }, label = { Text(recent, maxLines = 1) }, modifier = Modifier.heightIn(min = 48.dp))
-                            }
-                            TextButton(onClick = { onPreferencesChange { it.copy(recentSearches = emptyList()) } }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Clear", color = colors.mutedInk) }
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
                 }
                 AnimatedContent(
                     targetState = activeTab,
@@ -623,7 +690,7 @@ fun ThoughtsDraftsAppV3(
                                     else viewModel.updateNoteFlags(note.id, !note.pinned, false)
                                 },
                                 onOpen = { note ->
-                                    if (note.id != pendingDeleteId) {
+                                    if (!NoteBatchActions.isPendingDelete(note.id, pendingDeleteId, pendingBatchDeleteIds)) {
                                         editorNoteId = note.id
                                         editorSessionId = UUID.randomUUID().toString()
                                         editorCategory = note.category
@@ -636,10 +703,12 @@ fun ThoughtsDraftsAppV3(
                                     notes = notes,
                                     transactions = currentTransactions,
                                     onOpenNote = { note ->
-                                        editorNoteId = note.id
-                                        editorSessionId = UUID.randomUUID().toString()
-                                        editorCategory = note.category
-                                        editorOpen = true
+                                        if (!NoteBatchActions.isPendingDelete(note.id, pendingDeleteId, pendingBatchDeleteIds)) {
+                                            editorNoteId = note.id
+                                            editorSessionId = UUID.randomUUID().toString()
+                                            editorCategory = note.category
+                                            editorOpen = true
+                                        }
                                     },
                                     onDismiss = { calendarOpen = false }
                                 )
@@ -690,7 +759,7 @@ fun ThoughtsDraftsAppV3(
                             onSelectProject = { selectedProjectId = it },
                             onClearProject = { selectedProjectId = null },
                             onOpen = { note ->
-                                if (note.id != pendingDeleteId) {
+                                if (!NoteBatchActions.isPendingDelete(note.id, pendingDeleteId, pendingBatchDeleteIds)) {
                                     editorNoteId = note.id
                                     editorSessionId = UUID.randomUUID().toString()
                                     editorCategory = note.category
@@ -748,9 +817,10 @@ fun ThoughtsDraftsAppV3(
                     title = { Text("Review backup restore") },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text("Incoming: " + preview.incomingNotes + " notes and " + preview.incomingTasks + " tasks.")
-                            Text("New: " + preview.newNotes + " notes and " + preview.newTasks + " tasks.")
-                            Text("Conflicts: " + preview.noteConflicts + " notes and " + preview.taskConflicts + " tasks.")
+                            Text("Notes — Incoming: ${preview.incomingNotes} · Conflicts: ${preview.noteConflicts} · New: ${preview.newNotes}")
+                            Text("Tasks — Incoming: ${preview.incomingTasks} · Conflicts: ${preview.taskConflicts} · New: ${preview.newTasks}")
+                            Text("Projects — Incoming: ${preview.incomingProjects} · Conflicts: ${preview.projectConflicts} · New: ${preview.newProjects}")
+                            Text("Transactions — Incoming: ${preview.incomingTransactions} · Conflicts: ${preview.transactionConflicts} · New: ${preview.newTransactions}")
                             Text("Vault notes and ciphertext are excluded.")
                             if (restoreInProgress) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
@@ -1002,12 +1072,16 @@ private fun V3FilterChip(label: String, selected: Boolean, onClick: () -> Unit) 
         } else onClick()
     }
     Box(
-        Modifier.height(36.dp).background(background, RoundedCornerShape(50))
-            .border(if (selected && colors.isAmoled) 2.dp else 1.dp, border, RoundedCornerShape(50))
-            .calmSelectionPop(selected).paperPress(onClick = clickChip).padding(horizontal = 13.dp),
+        Modifier.heightIn(min = 48.dp).paperPress(onClick = clickChip),
         contentAlignment = Alignment.Center
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(
+            Modifier.height(36.dp).background(background, RoundedCornerShape(50))
+                .border(if (selected && colors.isAmoled) 2.dp else 1.dp, border, RoundedCornerShape(50))
+                .calmSelectionPop(selected).padding(horizontal = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
             Text(label, color = colors.ink, fontSize = 12.sp, maxLines = 1)
             if (label == "Transactions") Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = colors.ink, modifier = Modifier.size(14.dp).graphicsLayer { translationX = arrowNudge.value.dp.toPx() })
         }
@@ -1018,7 +1092,7 @@ private fun V3FilterChip(label: String, selected: Boolean, onClick: () -> Unit) 
 private fun QuickActionPill(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
     val colors = LocalThoughtsDraftsColors.current
     Row(
-        Modifier.heightIn(min = 40.dp).softExtruded(cornerRadius = 20.dp)
+        Modifier.heightIn(min = 48.dp).softExtruded(cornerRadius = 20.dp)
             .background(colors.surface, RoundedCornerShape(20.dp))
             .paperPress(onClick = onClick).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically

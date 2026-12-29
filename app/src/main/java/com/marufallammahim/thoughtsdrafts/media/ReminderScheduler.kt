@@ -15,6 +15,8 @@ import androidx.core.content.ContextCompat
 import com.marufallammahim.thoughtsdrafts.MainActivity
 import com.marufallammahim.thoughtsdrafts.R
 import com.marufallammahim.thoughtsdrafts.data.NotesDatabase
+import com.marufallammahim.thoughtsdrafts.data.UserPreferences
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -27,7 +29,7 @@ class ReminderScheduler(context: Context) {
     fun scheduleReminder(noteId: String, title: String, triggerAtMillis: Long) {
         require(noteId.isNotBlank()) { "A note id is required" }
         require(title.isNotBlank()) { "A reminder title is required" }
-        val pendingIntent = reminderPendingIntent(noteId, title)
+        val pendingIntent = reminderPendingIntent(noteId, title, triggerAtMillis)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && alarmManager.canScheduleExactAlarms()) {
             alarmManager.setExactAndAllowWhileIdle(
                 AlarmManager.RTC_WAKEUP,
@@ -45,16 +47,17 @@ class ReminderScheduler(context: Context) {
 
     fun cancelReminder(noteId: String) {
         if (noteId.isBlank()) return
-        val pendingIntent = reminderPendingIntent(noteId, "")
+        val pendingIntent = reminderPendingIntent(noteId, "", 0L)
         alarmManager.cancel(pendingIntent)
         pendingIntent.cancel()
     }
 
-    private fun reminderPendingIntent(noteId: String, title: String): PendingIntent {
+    private fun reminderPendingIntent(noteId: String, title: String, scheduledAt: Long): PendingIntent {
         val intent = Intent(appContext, ReminderReceiver::class.java).apply {
             action = ACTION_SHOW_REMINDER
             putExtra(EXTRA_NOTE_ID, noteId)
             putExtra(EXTRA_TITLE, title)
+            putExtra(EXTRA_SCHEDULED_AT, scheduledAt)
         }
         return PendingIntent.getBroadcast(
             appContext,
@@ -69,6 +72,7 @@ class ReminderScheduler(context: Context) {
         const val ACTION_SHOW_REMINDER = "com.marufallammahim.thoughtsdrafts.SHOW_NOTE_REMINDER"
         const val EXTRA_NOTE_ID = "extra_note_id"
         const val EXTRA_TITLE = "extra_note_title"
+        const val EXTRA_SCHEDULED_AT = "extra_scheduled_at"
 
         fun requestCode(context: Context, noteId: String): Int {
             val prefs = context.applicationContext.getSharedPreferences("reminder_pending_intents", Context.MODE_PRIVATE)
@@ -102,13 +106,19 @@ class ReminderReceiver : BroadcastReceiver() {
         if (intent.action != ReminderScheduler.ACTION_SHOW_REMINDER) return
         val noteId = intent.getStringExtra(ReminderScheduler.EXTRA_NOTE_ID) ?: return
         val fallbackTitle = intent.getStringExtra(ReminderScheduler.EXTRA_TITLE).orEmpty()
+        val scheduledAt = intent.getLongExtra(ReminderScheduler.EXTRA_SCHEDULED_AT, -1L)
+        if (scheduledAt < 0L) return
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val note = runCatching {
                     NotesDatabase.get(context).notesDao().getNote(noteId)
                 }.getOrNull() ?: return@launch
-                if (note.archived || note.reminderAt == null) return@launch
+                val now = System.currentTimeMillis()
+                if (!ReminderPrivacy.isCurrentReminder(note.archived, note.reminderAt, scheduledAt, now)) return@launch
+                val hidePreviews = runCatching {
+                    UserPreferences(context.applicationContext).preferences.first().hidePreviews
+                }.getOrDefault(true)
                 if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return@launch
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                     ContextCompat.checkSelfPermission(
@@ -128,20 +138,29 @@ class ReminderReceiver : BroadcastReceiver() {
                     openIntent,
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
-                val snippet = note.body.lineSequence().firstOrNull { it.isNotBlank() }
-                    ?.take(120).orEmpty()
-                val title = note.title.ifBlank { fallbackTitle.ifBlank { "Note reminder" } }
-                val notification = NotificationCompat.Builder(context, ReminderScheduler.CHANNEL_ID)
+                val preview = ReminderPrivacy.notificationPreview(
+                    hidePreviews = hidePreviews,
+                    title = note.title.ifBlank { fallbackTitle.ifBlank { "Note reminder" } },
+                    body = note.body
+                )
+                val notificationBuilder = NotificationCompat.Builder(context, ReminderScheduler.CHANNEL_ID)
                     .setSmallIcon(R.drawable.ic_notification_note)
-                    .setContentTitle(title)
-                    .setContentText(snippet.ifBlank { "You asked to be reminded about this note." })
-                    .setStyle(NotificationCompat.BigTextStyle().bigText(snippet.ifBlank {
-                        "You asked to be reminded about this note."
-                    }))
+                    .setContentTitle(preview.title)
+                    .setContentText(preview.body)
+                    .setStyle(NotificationCompat.BigTextStyle().bigText(preview.body))
                     .setContentIntent(contentIntent)
                     .setAutoCancel(true)
                     .setPriority(NotificationCompat.PRIORITY_HIGH)
-                    .build()
+                    .setVisibility(if (hidePreviews) NotificationCompat.VISIBILITY_PRIVATE else NotificationCompat.VISIBILITY_PUBLIC)
+                if (hidePreviews) {
+                    val publicVersion = NotificationCompat.Builder(context, ReminderScheduler.CHANNEL_ID)
+                        .setSmallIcon(R.drawable.ic_notification_note)
+                        .setContentTitle("ThoughtsDrafts Reminder")
+                        .setContentText("Open app to view note")
+                        .build()
+                    notificationBuilder.setPublicVersion(publicVersion)
+                }
+                val notification = notificationBuilder.build()
                 NotificationManagerCompat.from(context).notify(
                     ReminderScheduler.requestCode(context, noteId),
                     notification

@@ -261,3 +261,15 @@ Format: Date | Branch Name | Base | Purpose | Status | Key Files Touched
 - Swipe actions: Home List uses start-to-end Pin (or Archive when already pinned) and end-to-start Delete. Transactions use end-to-start Delete and the existing exact-entity restore callback. Both use an explicit conservative positional threshold.
 - Widget lifecycle: sticky-widget preference keys are removed in AppWidgetProvider.onDeleted; quick-capture PendingIntent request codes use stable action indexes rather than hash codes. DEFAULT widget background is warm ivory.
 - R8 status: isMinifyEnabled = false and isShrinkResources = false. No full keep-rule set for Room, DataStore, serialization, BackupCodec, and VaultCrypto has been validated; do not enable shrinking until both debug tests and release assembly pass with those rules.
+
+
+## UI/UX and audit remediation decisions — 2026-12-29
+
+1. **Biometric boundary:** BiometricPrompt is an app-level Vault session gate. The Android Keystore key is not currently created with setUserAuthenticationRequired(true); do not describe it as per-operation biometric-bound key access.
+2. **Legacy Vault migration:** Preserve the MIGRATION_1_2 fail-closed check. If legacy inVault = 1 rows exist, abort migration without copying, dropping, or reinterpreting them. The planned recovery is an explicit user-facing legacy-data export/recovery flow followed by separately reviewed encryption and migration; no automatic plaintext migration is allowed.
+3. **R8:** Keep isMinifyEnabled = false and isShrinkResources = false. No complete, tested keep-rule set for Room, DataStore, serialization, BackupCodec and VaultCrypto has been verified with assembleRelease.
+4. **Home search:** Search is Home-only and starts hidden. A user pull-down at the Home list top reveals it; upward user scroll collapses it only when the field is unfocused and the query is blank. Focus, nonblank query and View-mode tag navigation keep it open.
+5. **Preview privacy:** hidePreviews is fail-closed when the preference cannot be read by a widget or reminder receiver. Sticky widgets and reminder notifications must never render note title/body when enabled.
+6. **Reminder identity:** Each alarm carries its exact scheduled timestamp. The receiver rejects missing, stale, archived, cleared and implausibly early reminder intents.
+7. **Voice recorder lifecycle:** Recorder state transitions are serialized under one lock; blocking MediaRecorder operations run on IO. Audio-focus loss pauses recording; amplitude read failures produce a zero meter sample without terminating the recording.
+8. **Project delete:** Note detachment and project deletion execute inside one Room database transaction.

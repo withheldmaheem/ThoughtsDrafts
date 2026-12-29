@@ -418,3 +418,42 @@ Implementation and CI checks are marked [x] where verified. Device/instrumentati
 - [x] Merge commit: `cc132a376561e9e8145522bb20634435bdc3414a`.
 - [x] Preserve Room schema snapshots `1.json`–`5.json`, `BackupCodec`, and `VaultCrypto`; no protected files were deleted in the merge.
 - [ ] Confirm main-branch Android CI completes and uploads the Debug APK artifact.
+
+
+## UI/UX and audit remediation — feat/ui-ux-and-audit-fixes (2026-12-29)
+
+### Branch and protected contracts
+- [x] Create feat/ui-ux-and-audit-fixes directly from main commit 0d03b75775ca927c3b05aee1e29bed4e4c9594c1.
+- [x] Keep main, feat/v3-reader-editor-transactions and feat/v4-editor-ux-normalize out of scope.
+- [x] Preserve Room schema snapshots 1.json–5.json, data/BackupCodec.kt and security/VaultCrypto.kt.
+- [ ] Verify zero !!, zero unconditional AnimatedVisibility(true), no Navigation Compose and no deprecated ReceiptLong references across all production Kotlin files.
+
+### Privacy, correctness and restore
+- [ ] Verify widget and notification hidePreviews redaction on Android devices.
+- [ ] Verify stale alarm intents are rejected and rescheduled alarms are delivered correctly.
+- [ ] Verify four-type restore preview and post-restore widget refresh on device.
+- [ ] Execute Room v1→v5 migration instrumentation, including fail-closed legacy Vault rows.
+- [ ] Verify project detach/delete rollback behavior with Room instrumentation.
+- [ ] Verify Home, Project and Recent pending-delete filtering plus Undo and open guards.
+
+### Voice memo and editor
+- [ ] Execute JVM tests for voice normalization, labels, controller lifecycle, metering exceptions and disposal finalization.
+- [ ] Verify MediaRecorder start/stop/pause/resume/play on physical Redmi/Xiaomi, Realme, Samsung and emulator hardware where available.
+- [ ] Verify audio-focus loss auto-pause and manual resume.
+- [ ] Verify Gemini-style waveform motion and 45ms meter sampling on a physical device.
+- [ ] Verify playback errors are surfaced without crashes and metadata loading remains off the main thread.
+
+### UI/UX and accessibility
+- [ ] Verify 60dp Paper-Zine header spacing and torn-paper visual on Light/Paper/AMOLED.
+- [ ] Verify Home pull-down search reveal/collapse feel, tag navigation and focus/query keep-open behavior.
+- [ ] Verify search never appears on To-Do, Transaction, Project, Settings or the full-screen editor.
+- [ ] Verify dark-note text readability, editor bottom dock IME insets and View-mode Edit pill insets.
+- [ ] Verify 48dp touch targets, TalkBack semantics, large font scaling and no clipped labels.
+- [ ] Verify Animator duration scale 0 behavior and Vault 0ms lock/redaction.
+
+### Build and release
+- [ ] Run ./gradlew :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin :app:lintDebug :app:assembleDebug.
+- [ ] Run ./gradlew :app:assembleRelease.
+- [ ] Confirm the feature-branch GitHub Actions run passes and Debug APK artifact is downloadable.
+- [ ] Keep R8 minification and resource shrinking disabled; no verified keep-rule set exists yet.
+- [ ] Physical-device checks remain pending until performed; Android-test source compilation does not count as instrumentation execution.

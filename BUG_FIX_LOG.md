@@ -136,3 +136,17 @@ Format: ID | Date | Branch | File/Component | Error/Mismatch | Root Cause | Exac
 - Sticky widget cleanup removes stale per-widget note mappings; quick-capture request codes are deterministic; DEFAULT uses #FAF4E1.
 - Replaced the ReceiptLong vector with the supported Description icon.
 - Added long-press multi-select and batch actions, five-second Undo for archive/delete, Home List swipe actions, Transaction swipe-to-delete with exact-entity Undo, and the Projects calendar shortcut.
+
+
+## Audit remediation — 2026-12-29 (branch: feat/ui-ux-and-audit-fixes)
+
+- H-01: Sticky widgets and reminder notifications now read persisted hidePreviews before rendering; preference read failures default to redacted output. Widget colors use safe parsing fallbacks.
+- M-01: Pending single and batch deletion IDs are part of Home, Project and Recent list dependencies; note-opening callbacks reject both pending-delete sets.
+- M-02: Reminder intents carry scheduledAt; receivers reject missing, mismatched, archived, cleared and prematurely fired alarms.
+- M-03: Restore preview reports incoming/conflict/new counts for Notes, Tasks, Projects and Transactions; restore confirmation includes all four types.
+- M-04: Successful Room restore and reminder rescheduling refresh Sticky Note widgets.
+- M-05: Project note detachment and project deletion are wrapped by the Room transaction runner.
+- Voice memo hardening: serialized lifecycle, IO recorder operations, safe amplitude reads, dual sample-rate fallback, transient audio focus, zero/short-file cleanup and non-cancelled disposal finalization.
+- Editor: metadata extraction is asynchronous; playback failures are surfaced as friendly messages; attachment labels no longer expose UUID filenames; note-background text uses the resolved text color.
+- UI: Home-only pull-down search starts collapsed; main-shell header uses deterministic torn-paper rendering; filter tap targets are 48dp.
+- Verification status must be updated only from actual CI/device results. No physical-device behavior is claimed verified by source changes alone.

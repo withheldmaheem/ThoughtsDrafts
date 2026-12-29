@@ -249,3 +249,13 @@ Root cause: icon symbol unavailable through the declared Material icons artifact
 - Pre-merge CI: run #356 (52411568017) passed on the implementation commit; latest feature head CI run 52412467435 also passed.
 - Main-branch CI was triggered by the merge push; verify its final result and Debug APK artifact in the Actions run linked from the merge handoff.
 - Feature branch remains intact. Room schema snapshots `1.json`–`5.json`, `BackupCodec`, and `VaultCrypto` are retained; no protected files were deleted.
+
+
+## Audit remediation branch — 2026-12-29
+
+- Branch: feat/ui-ux-and-audit-fixes; created directly from main commit 0d03b75775ca927c3b05aee1e29bed4e4c9594c1.
+- Scope: preview privacy for widgets/notifications, stale alarm validation, four-type restore preview, post-restore widget refresh, atomic project deletion, batch-delete list/open guards, Home-only pull-down search, compact Paper-Zine header, real-data Project folder-grid polish, VoiceMemo lifecycle/fallback/audio focus and reactive waveform, editor metadata/playback safety, accessibility touch targets and documentation.
+- Never edit or regenerate Room schema snapshots 1.json–5.json; never modify data/BackupCodec.kt or security/VaultCrypto.kt.
+- Keep main, feat/v3-reader-editor-transactions and feat/v4-editor-ux-normalize untouched.
+- Keep R8 minification and resource shrinking disabled until complete keep rules are validated with Release assembly.
+- Device-only verification is not complete merely because JVM tests, lint, Android-test compilation or APK assembly pass.

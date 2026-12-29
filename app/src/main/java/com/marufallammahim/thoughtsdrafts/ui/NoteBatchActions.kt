@@ -14,4 +14,13 @@ object NoteBatchActions {
         notes.map { it.copy(paperColorKey = paperColorKey, updatedAt = now) }
     fun moveToProject(notes: List<NoteEntity>, projectId: String?, now: Long = System.currentTimeMillis()): List<NoteEntity> =
         notes.map { it.copy(projectId = projectId, updatedAt = now) }
+
+    fun isPendingDelete(noteId: String, pendingDeleteId: String?, pendingBatchDeleteIds: Set<String>): Boolean =
+        noteId == pendingDeleteId || noteId in pendingBatchDeleteIds
+
+    fun excludePendingDeletes(
+        notes: List<NoteEntity>,
+        pendingDeleteId: String?,
+        pendingBatchDeleteIds: Set<String>
+    ): List<NoteEntity> = notes.filterNot { isPendingDelete(it.id, pendingDeleteId, pendingBatchDeleteIds) }
 }
