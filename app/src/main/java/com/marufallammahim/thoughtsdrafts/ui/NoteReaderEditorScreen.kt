@@ -288,13 +288,10 @@ fun NoteReaderEditorScreen(
             .statusBarsPadding()
     ) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp).then(if (colors.isAmoled && paperColorKey !in listOf("DEFAULT", "IVORY")) Modifier.background(animatedAccent.copy(alpha = .10f)) else Modifier).padding(horizontal = 8.dp),
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).then(if (colors.isAmoled && paperColorKey !in listOf("DEFAULT", "IVORY")) Modifier.background(animatedAccent.copy(alpha = .10f)) else Modifier).padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = {
-                if (dirty && (title.isNotBlank() || body.isNotBlank() || tags.isNotBlank() || attachments.isNotEmpty())) scope.launch { onSave(makeNote()) }
-                if (mode == ReaderMode.EDIT && note != null) mode = ReaderMode.VIEW else onBack()
-            }, modifier = Modifier.size(48.dp)) {
+            IconButton(onClick = ::saveDraftAndLeave, modifier = Modifier.size(48.dp)) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = colors.ink)
             }
             Spacer(Modifier.weight(1f))
@@ -486,16 +483,6 @@ fun NoteReaderEditorScreen(
                         textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.ink, fontSize = 16.sp, lineHeight = 24.sp),
                         decorationBox = { inner -> Column { if (body.isEmpty()) Text("Start typing...", color = colors.mutedInk, fontSize = 16.sp); inner() } }
                     )
-                    AnimatedVisibility(visible = showAudioPanel, enter = expandVertically(tween(180)) + fadeIn(tween(160)), exit = shrinkVertically(tween(140)) + fadeOut(tween(110))) {
-                        VoiceMemoPanel(onSaved = { path ->
-                            scope.launch {
-                                val draft = makeNote().copy(title = title.trim().ifBlank { "Voice Note" })
-                                onSave(draft)
-                                onAttach(draft.id, path)
-                                noteId = draft.id
-                            }
-                        })
-                    }
                     Spacer(Modifier.height(70.dp))
                 }
             }
