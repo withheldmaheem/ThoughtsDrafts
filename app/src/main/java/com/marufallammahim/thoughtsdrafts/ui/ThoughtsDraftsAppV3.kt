@@ -350,7 +350,8 @@ fun ThoughtsDraftsAppV3(
                 onVaultUnlock = onVaultUnlock,
                 initialBody = editorInitialBody,
                 startAudioPanel = editorStartAudio,
-                onBack = { editorOpen = false; editorNoteId = null; editorSessionId = UUID.randomUUID().toString() }
+                onBack = { editorOpen = false; editorNoteId = null; editorSessionId = UUID.randomUUID().toString() },
+                onTagClick = { tag -> query = tag; filter = "All"; editorOpen = false; editorNoteId = null; editorSessionId = UUID.randomUUID().toString() }
             )
         }
         return
@@ -492,6 +493,7 @@ fun ThoughtsDraftsAppV3(
                             preferences.recentSearches.take(6).forEach { recent ->
                                 AssistChip(onClick = { query = recent }, label = { Text(recent, maxLines = 1) }, modifier = Modifier.heightIn(min = 48.dp))
                             }
+                            TextButton(onClick = { onPreferencesChange { it.copy(recentSearches = emptyList()) } }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Clear", color = colors.mutedInk) }
                         }
                     }
                     Spacer(Modifier.height(8.dp))
