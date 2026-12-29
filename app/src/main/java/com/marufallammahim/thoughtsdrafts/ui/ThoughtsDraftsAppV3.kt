@@ -619,7 +619,7 @@ fun ThoughtsDraftsAppV3(
                                 onLongPress = { id -> hapticTick(); selectedNoteIds = selectedNoteIds + id },
                                 onSwipeAction = { note, action ->
                                     if (action == "DELETE") beginNoteDelete(note)
-                                    else if (action == "ARCHIVE") scope.launch { viewModel.saveNotesBatch(listOf(note.copy(archived = true, updatedAt = System.currentTimeMillis()))); val result = snackbarHostState.showSnackbar("Note archived", "Undo", true, SnackbarDuration.Short); if (result == SnackbarResult.ActionPerformed) viewModel.saveNotesBatch(listOf(note)) }
+                                    else if (action == "ARCHIVE") scope.launch { viewModel.saveNotesBatch(listOf(note.copy(archived = true, updatedAt = System.currentTimeMillis()))); val result = coroutineScope { val pending = async { snackbarHostState.showSnackbar("Note archived", "Undo", true, SnackbarDuration.Indefinite) }; delay(5_000); snackbarHostState.currentSnackbarData?.dismiss(); pending.await() }; if (result == SnackbarResult.ActionPerformed) viewModel.saveNotesBatch(listOf(note)) }
                                     else viewModel.updateNoteFlags(note.id, !note.pinned, false)
                                 },
                                 onOpen = { note ->
