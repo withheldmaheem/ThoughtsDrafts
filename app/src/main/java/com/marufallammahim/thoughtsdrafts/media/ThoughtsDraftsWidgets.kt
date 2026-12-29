@@ -75,7 +75,7 @@ class StickyNoteWidgetProvider : AppWidgetProvider() {
                 views.setOnClickPendingIntent(R.id.widget_sticky_root, configureIntent(context, appWidgetId))
             } else {
                 val selection = NoteColorPalette.decode(note.paperColorKey)
-                val bgHex = NoteColorPalette.backgroundHex(selection.backgroundKey) ?: "#FAF4E1"
+                val bgHex = NoteColorPalette.backgroundHex(selection.backgroundKey) ?: "#000000"
                 val textHex = NoteColorPalette.textHex(selection.textKey, bgHex)
                 views.setTextViewText(R.id.widget_sticky_title, NotePresentation.homeCardTitle(note.title, note.body))
                 views.setTextViewText(R.id.widget_sticky_body, NotePresentation.homePreview(note.body).take(220))
