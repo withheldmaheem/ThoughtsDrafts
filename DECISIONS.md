@@ -242,3 +242,22 @@ Format: Date | Branch Name | Base | Purpose | Status | Key Files Touched
 5. **Preview privacy:** `hidePreviews` is implemented as immediate conditional redaction in Home and Project note previews, not a fade. Pending note deletion remains excluded from filtered, project and recent lists throughout Undo.
 6. **No persistence/crypto redesign:** Motion work must not change Room v5 schema history (`1.json`–`5.json`), BackupCodec serialization/encryption, VaultCrypto key/AES-GCM behavior or VaultNotePayload v1 encoding.
 7. **Verification gate:** Source changes are not considered verified until the exact debug test/compile/lint/assemble and release assemble commands pass on the current feature branch. Device reduced-motion, Vault lifecycle and visual QA remain separate acceptance checks.
+
+
+## v4 editor UX normalization decisions
+
+- **Branch isolation:** v4 work is isolated on \`feat/v4-editor-ux-normalize\`, branched from the v3 feature head. No main merge or v3 branch rewrite.
+- **No schema migration:** encode color choices in the existing \`paperColorKey\` column as \`BG_KEY|TEXT_KEY\`. Decode all five legacy keys; do not edit schema snapshots.
+- **Color contrast:** Auto selects the higher-contrast of \`#1F1F1C\` and \`#F4F2EA\` using WCAG relative luminance. The 20 backgrounds are unit-tested against 4.5:1.
+- **Insets:** \`enableEdgeToEdge()\` and \`adjustResize\` remain. The root consumes status-bar insets; the dock owns navigation-bar and IME padding, avoiding an additional root-level IME inset.
+- **Widgets:** use platform \`AppWidgetProvider\` + \`RemoteViews\`, not Glance, to avoid introducing a second Compose/Kotlin compatibility dependency. Sticky widgets resolve only public \`notes\` rows; Vault remains isolated.
+- **Autosave:** debounce at 700ms, save on Back and lifecycle pause/stop, and do not create an empty new note. Existing notes may be saved empty after deliberate edits.
+- **Release shrinking:** keep minification/resource shrinking disabled until Room, DataStore, serialization, BackupCodec, and VaultCrypto keep rules are validated by a clean release build.
+- **Navigation dependency:** do not remove \`navigation-compose\` until a complete source reference scan confirms zero usage.
+
+
+## v4 follow-up decisions (2026-12-29)
+- Multi-select batch note transformations are pure helpers. Archive is reversible via a five-second snackbar; batch delete remains pending/hidden during the same undo window and is physically deleted only after expiry.
+- Swipe actions: Home List uses start-to-end Pin (or Archive when already pinned) and end-to-start Delete. Transactions use end-to-start Delete and the existing exact-entity restore callback. Both use an explicit conservative positional threshold.
+- Widget lifecycle: sticky-widget preference keys are removed in AppWidgetProvider.onDeleted; quick-capture PendingIntent request codes use stable action indexes rather than hash codes. DEFAULT widget background is warm ivory.
+- R8 status: isMinifyEnabled = false and isShrinkResources = false. No full keep-rule set for Room, DataStore, serialization, BackupCodec, and VaultCrypto has been validated; do not enable shrinking until both debug tests and release assembly pass with those rules.

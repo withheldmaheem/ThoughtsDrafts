@@ -1,0 +1,77 @@
+package com.marufallammahim.thoughtsdrafts.ui
+
+import android.appwidget.AppWidgetManager
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.lifecycleScope
+import com.marufallammahim.thoughtsdrafts.data.NoteEntity
+import com.marufallammahim.thoughtsdrafts.data.NotesDatabase
+import com.marufallammahim.thoughtsdrafts.media.StickyNoteWidgetProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class StickyNoteWidgetConfigureActivity : ComponentActivity() {
+    private var notes by mutableStateOf<List<NoteEntity>>(emptyList())
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+        if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
+            setResult(RESULT_CANCELED)
+            finish()
+            return
+        }
+        setResult(RESULT_CANCELED)
+        lifecycleScope.launch {
+            notes = withContext(Dispatchers.IO) {
+                NotesDatabase.get(applicationContext).notesDao().exportNotes().filterNot { it.archived }
+            }
+        }
+        setContent {
+            MaterialTheme {
+                Surface {
+                    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Choose a sticky note", style = MaterialTheme.typography.titleLarge)
+                        Text("Only regular notes are listed. Vault notes are not available to widgets.", style = MaterialTheme.typography.bodySmall)
+                        if (notes.isEmpty()) Text("No regular notes yet. Create one first.")
+                        LazyColumn {
+                            items(notes, key = { it.id }) { note ->
+                                TextButton(onClick = {
+                                    getSharedPreferences("thoughtsdrafts_sticky_widgets", MODE_PRIVATE)
+                                        .edit().putString("note_$widgetId", note.id).apply()
+                                    StickyNoteWidgetProvider.refreshOne(this@StickyNoteWidgetConfigureActivity, widgetId)
+                                    setResult(RESULT_OK, intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
+                                    finish()
+                                }, modifier = Modifier.fillMaxWidth()) {
+                                    Column(Modifier.fillMaxWidth()) {
+                                        Text(NotePresentation.homeCardTitle(note.title, note.body), color = MaterialTheme.colorScheme.onSurface)
+                                        Text(NotePresentation.homePreview(note.body).take(90), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

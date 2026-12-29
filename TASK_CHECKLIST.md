@@ -363,6 +363,55 @@ Implementation and CI checks are marked [x] where verified. Device/instrumentati
 - [ ] Complete physical-device visual, accessibility and Vault lock/hidePreviews instant-redaction acceptance.
 
 
+## v4 editor UX normalization — \`feat/v4-editor-ux-normalize\`
+
+### Implemented in this branch
+- [x] Horizontal top-right action rows; 48dp controls and coral Save pill.
+- [x] Guard empty-note sharing.
+- [x] Weighted editor content and dock-owned navigation/IME insets; retain edge-to-edge and adjustResize.
+- [x] Paper-Zine dock with Voice, Checklist, Color, and formatting-strip toggle.
+- [x] Automatic RECORD_AUDIO request on Voice activation, inline denial state, and Settings deep link for permanent denial.
+- [x] Debounced autosave, Back save, and ON_PAUSE/ON_STOP save hooks; skip empty new drafts while allowing empty edits to existing notes.
+- [x] Restored torn-paper header across the main shell.
+- [x] 20 background / 8 text palette resolver, Auto WCAG contrast selection, legacy color decoding, and \`BG_KEY|TEXT_KEY\` storage.
+- [x] Home first-line title fallback, display-only Markdown cleanup, color-aware cards, list/grid control, sort preference, recent-search persistence/clear, matched-substring highlighting, and clickable tag-to-search navigation.
+- [x] Checklist grouping, checked-item delete with Undo snackbar, all-checked title treatment in reader/Home, and Enter continuation helper.
+- [x] Markdown heading/bold/italic/inline-code/bullet reading preview.
+- [x] Four note templates and offline calendar diary.
+- [x] Quick-capture and sticky-note RemoteViews widgets; widget queries are restricted to regular notes.
+- [x] Removed cancellable delayed task completion mutation; completion now persists immediately.
+- [x] Consolidated minor-unit formatting in TransactionMath.
+- [x] Removed a release-signing non-null assertion; release shrinking remains disabled pending keep-rule verification.
+- [x] Added focused palette, card-presentation/search-highlight, checklist, and Enter-continuation unit tests.
+
+### Not yet implemented / not claimed complete
+- [ ] Home long-press multi-select action bar (Pin / Color / Move to Project / Archive / Delete).
+- [ ] Home list-card and Transaction-row SwipeToDismissBox gestures with full directional Pin/Archive/Delete actions.
+- [ ] A full visual contrast audit for all manually selected text/background combinations (Auto is covered by unit tests).
+- [x] Scanned all 61 Kotlin files under `app/src`; no Navigation Compose references found, then removed the dependency from `app/build.gradle.kts`.
+- [ ] Compiler-warning review for all prior audit warnings and full R8/ProGuard keep-rule validation.
+
+### Verification
+- [ ] \`./gradlew :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin :app:lintDebug :app:assembleDebug\`
+- [ ] \`./gradlew :app:assembleRelease\`
+- [ ] Confirm current-head GitHub Actions run is green and inspect artifacts.
+- [ ] Device checks: keyboard/IME gap, RECORD_AUDIO dialog and permanent denial, widget add/resize/update/open, Room v4→v5 migration, animator scale 0, Vault 0ms lock.
+
+
+## v4 follow-up completion record (2026-12-29)
+- [x] Fix dark-background editor text, cursor, and placeholder colors; remove nested editor weight.
+- [x] Apply navigation-bar insets to the floating Edit pill.
+- [x] Use Home's first-line title fallback in View Mode.
+- [x] Toggle Voice strip only when recording is not active.
+- [x] Clear sticky-widget preference keys from onDeleted; use deterministic request codes and warm DEFAULT paper.
+- [x] Replace deprecated ReceiptLong icon reference.
+- [x] Add Home multi-select, batch Pin/Color/Move/Archive/Delete actions, and five-second Undo for archive/delete.
+- [x] Add conservative Home List and Transaction swipe actions with transaction restoration through the existing Undo callback.
+- [x] Add Calendar Diary shortcut to the Projects utility row.
+- [x] Add JVM tests for batch note transforms and widget request-code/key helpers.
+- [x] Record R8 status: release minification and resource shrinking are disabled; keep rules are not yet validated.
+- [ ] Run current-head CI and confirm Debug APK upload; record exact result.
+- [ ] Device checks: keyboard/IME gap, RECORD_AUDIO dialog and permanent denial, widget add/resize/delete, dark-note typing readability, multi-select and swipe feel, Room v4→v5 migration, animator scale 0, Vault 0ms lock.
 ## Main merge record — 2026-12-29
 
 - [x] Merge `feat/v3-reader-editor-transactions` into `main` via PR #8 without force-pushing or deleting the feature branch.

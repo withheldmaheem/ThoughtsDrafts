@@ -1,5 +1,6 @@
 package com.marufallammahim.thoughtsdrafts.ui
 
+import com.marufallammahim.thoughtsdrafts.data.TransactionMath
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -28,7 +29,7 @@ import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.Fastfood
-import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
@@ -48,7 +49,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.marufallammahim.thoughtsdrafts.data.TransactionEntity
-import com.marufallammahim.thoughtsdrafts.data.TransactionMath
 import com.marufallammahim.thoughtsdrafts.ui.components.maskingTape
 import com.marufallammahim.thoughtsdrafts.ui.components.MotionSpecs
 import com.marufallammahim.thoughtsdrafts.ui.components.calmSelectionPop
@@ -58,7 +58,6 @@ import com.marufallammahim.thoughtsdrafts.ui.components.softExtruded
 import com.marufallammahim.thoughtsdrafts.ui.theme.LocalThoughtsDraftsColors
 import java.math.BigDecimal
 import java.text.DateFormat
-import java.text.DecimalFormat
 import java.text.SimpleDateFormat
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -141,7 +140,7 @@ fun TransactionContent(
                         Text(date, Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 2.dp), color = colors.mutedInk, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                     }
                     items(entries, key = { it.id }) { transaction ->
-                        TransactionRow(transaction, currencySymbol, Modifier.animateItem(fadeInSpec = tween(160), fadeOutSpec = tween(150))) { editing = transaction; sheetOpen = true }
+                        TransactionRow(transaction, currencySymbol, Modifier.animateItem(fadeInSpec = tween(160), fadeOutSpec = tween(150)), onDelete = { onDelete(transaction.id) }) { editing = transaction; sheetOpen = true }
                     }
                 }
             }
@@ -173,25 +172,39 @@ private fun SummaryCard(title: String, currency: String, amountMinor: Long, fill
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Text(title, color = if (colors.isAmoled) colors.mutedInk else colors.ink, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-        AnimatedContent(targetState = prefix + currency + formatMinor(amountMinor), transitionSpec = { (androidx.compose.animation.slideInVertically(tween(MotionSpecs.CounterMillis)) { it / 2 } + fadeIn(tween(140))) togetherWith (androidx.compose.animation.slideOutVertically(tween(MotionSpecs.CounterMillis)) { -it / 2 } + fadeOut(tween(120))) }, label = "summary-counter") { value -> Text(value, color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 2) }
+        AnimatedContent(targetState = prefix + currency + TransactionMath.formatMinor(amountMinor), transitionSpec = { (androidx.compose.animation.slideInVertically(tween(MotionSpecs.CounterMillis)) { it / 2 } + fadeIn(tween(140))) togetherWith (androidx.compose.animation.slideOutVertically(tween(MotionSpecs.CounterMillis)) { -it / 2 } + fadeOut(tween(120))) }, label = "summary-counter") { value -> Text(value, color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 2) }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TransactionRow(transaction: TransactionEntity, currencySymbol: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun TransactionRow(transaction: TransactionEntity, currencySymbol: String, modifier: Modifier = Modifier, onDelete: () -> Unit, onClick: () -> Unit) {
     val colors = LocalThoughtsDraftsColors.current
     val isIncome = transaction.type == TransactionEntity.TYPE_INCOME
     val icon = when (transaction.category) {
         "Food" -> Icons.Filled.Fastfood
         "Travel" -> Icons.Filled.DirectionsBus
         "Groceries" -> Icons.Filled.ShoppingCart
-        "Bills" -> Icons.Filled.ReceiptLong
+        "Bills" -> Icons.Outlined.Description
         "Salary" -> Icons.Filled.AccountBalanceWallet
         else -> Icons.Filled.Category
     }
     val time = remember(transaction.occurredAt) { SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(transaction.occurredAt)) }
+    val dismissState = rememberSwipeToDismissBoxState(positionalThreshold = { distance -> distance * .72f })
+    SwipeToDismissBox(
+        state = dismissState,
+        modifier = modifier.fillMaxWidth(),
+        enableDismissFromStartToEnd = false,
+        enableDismissFromEndToStart = true,
+        backgroundContent = {
+            Row(Modifier.fillMaxSize().background(colors.coral, RoundedCornerShape(8.dp)).padding(horizontal = 18.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Delete, contentDescription = "Delete transaction", tint = Color.White)
+            }
+        },
+        onDismiss = { direction -> if (direction == SwipeToDismissBoxValue.EndToStart) onDelete() }
+    ) {
     Row(
-        modifier.fillMaxWidth().heightIn(min = 58.dp)
+        Modifier.fillMaxWidth().heightIn(min = 58.dp)
             .background(colors.surface, RoundedCornerShape(8.dp))
             .border(1.dp, colors.border, RoundedCornerShape(8.dp))
             .paperPress(onClick = onClick)
@@ -206,7 +219,8 @@ private fun TransactionRow(transaction: TransactionEntity, currencySymbol: Strin
             Text(transaction.title, color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1)
             Text(listOf(time, transaction.noteText).filter { it.isNotBlank() }.joinToString(" · "), color = colors.mutedInk, style = MaterialTheme.typography.labelSmall, maxLines = 1)
         }
-        Text((if (isIncome) "+" else "−") + currencySymbol + formatMinor(transaction.amountMinor), color = colors.ink, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text((if (isIncome) "+" else "−") + currencySymbol + TransactionMath.formatMinor(transaction.amountMinor), color = colors.ink, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
     }
 }
 
@@ -280,7 +294,7 @@ private fun TransactionQuickAddSheet(
                         "Food" -> Icons.Filled.Fastfood
                         "Travel" -> Icons.Filled.DirectionsBus
                         "Groceries" -> Icons.Filled.ShoppingCart
-                        "Bills" -> Icons.Filled.ReceiptLong
+                        "Bills" -> Icons.Outlined.Description
                         "Salary" -> Icons.Filled.AccountBalanceWallet
                         else -> Icons.Filled.Category
                     }
@@ -356,5 +370,4 @@ private fun TransactionQuickAddSheet(
     }
 }
 
-private fun formatMinor(amountMinor: Long): String =
-    DecimalFormat("#,##0.##").format(BigDecimal.valueOf(amountMinor, 2))
+

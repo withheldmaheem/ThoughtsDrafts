@@ -107,13 +107,10 @@ fun BatchBTodoContent(tasks: List<TaskEntity>, status: ContentStatus, onToggle: 
     var dateDialog by remember { mutableStateOf(false) }
     val todayStartMillis = remember { todayStart() }
     val dateFormatter = remember { DateFormat.getDateInstance() }
-    val scope = rememberCoroutineScope()
-    val pendingCompletions = remember { mutableStateMapOf<String, Boolean>() }
+    // Persist immediately; the visual transition follows Room state and cannot be
+    // stranded by a tab switch cancelling a composable-scoped delay.
     fun toggleTask(task: TaskEntity, checked: Boolean) {
-        if (!task.completed && checked) {
-            pendingCompletions[task.id] = true
-            scope.launch { delay(MotionSpecs.ChecklistDelayMillis); onToggle(task, true); pendingCompletions.remove(task.id) }
-        } else { pendingCompletions.remove(task.id); onToggle(task, checked) }
+        onToggle(task, checked)
     }
     val dueDateFormat = remember { java.text.SimpleDateFormat("MMM d", Locale.getDefault()) }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -137,7 +134,7 @@ fun BatchBTodoContent(tasks: List<TaskEntity>, status: ContentStatus, onToggle: 
         if (tasks.isEmpty() && !status.loading && status.error == null) Text("No tasks yet. Add one above.", color = colors.mutedInk)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(tasks, key = { it.id }) { task ->
-                val displayChecked = pendingCompletions[task.id] ?: task.completed
+                val displayChecked = task.completed
                 val strikeProgress by animateFloatAsState(if (displayChecked) 1f else 0f, tween(MotionSpecs.CheckboxMillis), label = "todo-strike")
                 val textAlpha by animateFloatAsState(if (displayChecked) .5f else 1f, tween(MotionSpecs.CheckboxMillis), label = "todo-text-alpha")
                 val overdue = !task.completed && task.dueAt?.let { it < todayStartMillis } == true

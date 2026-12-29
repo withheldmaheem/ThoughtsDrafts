@@ -110,3 +110,29 @@ Format: ID | Date | Branch | File/Component | Error/Mismatch | Root Cause | Exac
 | OBS-061 | 2026-12-29 | feat/v3-reader-editor-transactions | Motion/interaction pass across Compose shell, reader, transactions, tasks, projects, archive, Vault and settings | UI state changes were largely immediate and repeated screens used inconsistent feedback; sensitive content must never inherit decorative exit motion | Centralize motion timings/springs/haptics; add keyed item transitions, counters, selection/press feedback, bounded shake/strike/pulse effects, animated theme tokens and secure conditional visibility; lock/preview hiding remain immediate; Room v5 snapshots, BackupCodec and VaultCrypto are unchanged | Source/build verification passed in CI run #356 (52411568017), including Debug, JVM tests, Android-test compilation, lint and Release assembly; device visual/security QA remains pending. |
 
 | OBS-062 | 2026-12-29 | feat/v3-reader-editor-transactions | ThoughtsDraftsAppV3.kt, NoteReaderEditorScreen.kt, BatchBContent.kt, TransactionContent.kt | Home empty state was obscured; Undo/palette/backup/Vault enter animations were skipped; project grid left empty LazyColumn rows; settings selector allowed an empty-options division and had a 38dp hit area; transaction chip animation state was read inline; snackbar retained a non-null assertion | Empty state was composed as a sibling outside the list/grid content bounds; AnimatedVisibility was initialized with visible=true; Vault visibility was nested inside the unlocked branch; project rows each occupied a LazyColumn item even while hidden; SettingLineV3 divided by options.size without a guard; actionLabel was force-unwrapped | Overlay the empty state in a shared full-size Box; use nullable actionLabel.let; initialize snackbar and palette with MutableTransitionState; animate backup text with AnimatedContent; keep Vault AnimatedVisibility mounted outside the conditional with ExitTransition.None; group the project grid into one LazyColumn item; guard empty selector options and increase height to 48dp; hoist transaction chip animated colors | Initial CI run #355 (52411343098) exposed missing MutableTransitionState imports; imports corrected in commits c5d04884 and 14895c1d. Final CI run #356 (52411568017) passed debug assembly, JVM unit tests, Android-test Kotlin compilation, lintDebug, Release assembly and Room schema artifact upload. Android instrumentation execution and physical-device visual/security QA remain separate. |
+
+
+## v4 editor UX normalization fixes
+
+- Fixed top action stacking by explicitly arranging VIEW and EDIT actions in horizontal Rows.
+- Replaced the flat editor toolbar with a Paper-Zine floating dock and moved voice recording outside the scrollable editor body.
+- Removed root-level navigation/IME padding; the bottom dock owns both insets while the editor body receives weight.
+- Guarded empty-note sharing and added a user-visible empty-content message path.
+- Added automatic microphone permission request and a permanent-denial Settings route.
+- Added 700ms autosave and lifecycle/Back saves; normal note navigation no longer uses a destructive discard confirmation.
+- Restored the torn-paper ThoughtsDrafts shell header.
+- Added backward-compatible color-key decoding and 20×8 palette selection with Auto contrast.
+- Added display-only Markdown cleanup, checklist continuation/grouping, checked-item removal with Undo, all-done title treatment, and tag-to-search navigation. Added subtle Home search-match highlighting.
+- Fixed task completion being delayed in a composable-scoped coroutine that could be cancelled by tab changes.
+- Moved attached voice memo presentation directly below note metadata and added mm:ss duration labels.
+- Added offline templates, calendar diary, and two RemoteViews widgets with public-notes-only sticky note lookup.
+- Centralized minor-unit formatting, removed the verified-unused Navigation Compose app dependency, and removed a release-signing non-null assertion.
+
+
+## 2026-12-29 v4 audit follow-up
+- Edit Mode title/tags/body now use the selected palette text color and matching cursor brush; placeholders use a readable text-color alpha. Removed the nested weight(1f) modifier.
+- View Mode uses NotePresentation.homeCardTitle; floating Edit pill now applies navigation-bar insets.
+- Voice dock toggles closed only when the recording controller reports no active recording.
+- Sticky widget cleanup removes stale per-widget note mappings; quick-capture request codes are deterministic; DEFAULT uses #FAF4E1.
+- Replaced the ReceiptLong vector with the supported Description icon.
+- Added long-press multi-select and batch actions, five-second Undo for archive/delete, Home List swipe actions, Transaction swipe-to-delete with exact-entity Undo, and the Projects calendar shortcut.

@@ -63,7 +63,12 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material3.*
@@ -81,6 +86,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -90,6 +96,7 @@ import com.marufallammahim.thoughtsdrafts.data.BackupRestorePreview
 import com.marufallammahim.thoughtsdrafts.data.NoteEntity
 import com.marufallammahim.thoughtsdrafts.data.ProjectEntity
 import com.marufallammahim.thoughtsdrafts.data.TransactionEntity
+import com.marufallammahim.thoughtsdrafts.data.TransactionMath
 import com.marufallammahim.thoughtsdrafts.data.VoiceMemoEntity
 import com.marufallammahim.thoughtsdrafts.security.VaultNoteContent
 import com.marufallammahim.thoughtsdrafts.security.VaultNotePayload
@@ -103,6 +110,7 @@ import com.marufallammahim.thoughtsdrafts.ui.components.halftoneOverlay
 import com.marufallammahim.thoughtsdrafts.ui.components.paperPress
 import com.marufallammahim.thoughtsdrafts.ui.components.PaperPillToggle
 import com.marufallammahim.thoughtsdrafts.ui.components.softExtruded
+import com.marufallammahim.thoughtsdrafts.ui.components.tornPaperHeader
 import com.marufallammahim.thoughtsdrafts.ui.theme.LocalThoughtsDraftsColors
 import com.marufallammahim.thoughtsdrafts.ui.theme.PaperPalette
 import java.time.YearMonth
@@ -123,6 +131,7 @@ private enum class V3Tab(val label: String) {
     HOME("Home"), TODO("To-Do"), TRANSACTION("Transaction"), PROJECT("Project"), SETTINGS("Settings")
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ThoughtsDraftsAppV3(
     viewModel: NotesViewModel,
@@ -138,7 +147,9 @@ fun ThoughtsDraftsAppV3(
     onConfirmRestore: () -> Unit,
     onDismissRestore: () -> Unit,
     initialNoteId: String? = null,
-    onInitialNoteConsumed: () -> Unit = {}
+    onInitialNoteConsumed: () -> Unit = {},
+    initialWidgetAction: String? = null,
+    onWidgetActionConsumed: () -> Unit = {}
 ) {
     val colors = LocalThoughtsDraftsColors.current
     val hapticTick = rememberHapticTick()
@@ -165,6 +176,9 @@ fun ThoughtsDraftsAppV3(
     val fabHeight by animateDpAsState(if (compactFab) 52.dp else 56.dp, tween(180), label = "compact-home-fab-height")
     val fabWidth by animateDpAsState(if (compactFab) 52.dp else 100.dp, tween(180), label = "compact-home-fab-width")
     var query by rememberSaveable { mutableStateOf("") }
+    var sortMenuExpanded by remember { mutableStateOf(false) }
+    var calendarOpen by rememberSaveable { mutableStateOf(false) }
+    var templatesOpen by rememberSaveable { mutableStateOf(false) }
     var filter by rememberSaveable { mutableStateOf("All") }
     var editorOpen by rememberSaveable { mutableStateOf(false) }
     var editorNoteId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -175,6 +189,12 @@ fun ThoughtsDraftsAppV3(
     var quickActionsExpanded by rememberSaveable { mutableStateOf(false) }
     var quickAddSignal by rememberSaveable { mutableIntStateOf(0) }
     var pendingNoteDelete by remember { mutableStateOf<NoteEntity?>(null) }
+    var selectedNoteIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var batchColorOpen by remember { mutableStateOf(false) }
+    var batchBackgroundKey by remember { mutableStateOf("WARM_IVORY") }
+    var batchProjectOpen by remember { mutableStateOf(false) }
+    var pendingBatchDelete by remember { mutableStateOf<List<NoteEntity>>(emptyList()) }
+    val selectedNotes = remember(notes, archivedNotes, selectedNoteIds) { (notes + archivedNotes).distinctBy { it.id }.filter { it.id in selectedNoteIds } }
     var activeSnackbarJob by remember { mutableStateOf<Job?>(null) }
     var selectedProjectId by rememberSaveable { mutableStateOf<String?>(null) }
     var openVaultSection by rememberSaveable { mutableStateOf(false) }
@@ -201,6 +221,9 @@ fun ThoughtsDraftsAppV3(
             previousOffset = offset
         }
     }
+    androidx.activity.compose.BackHandler(selectedNoteIds.isNotEmpty()) { selectedNoteIds = emptySet() }
+    LaunchedEffect(activeTab) { if (activeTab != V3Tab.HOME) selectedNoteIds = emptySet() }
+
     LaunchedEffect(initialNoteId) {
         if (!initialNoteId.isNullOrBlank()) {
             editorNoteId = initialNoteId
@@ -210,7 +233,17 @@ fun ThoughtsDraftsAppV3(
             onInitialNoteConsumed()
         }
     }
-    LaunchedEffect(query) { delay(150); viewModel.setSearchQuery(query) }
+    LaunchedEffect(query) {
+        delay(150)
+        viewModel.setSearchQuery(query)
+    }
+    LaunchedEffect(query, searchFocused) {
+        if (searchFocused && query.isNotBlank()) {
+            delay(900)
+            val term = query.trim()
+            if (term.isNotBlank()) onPreferencesChange { it.copy(recentSearches = (listOf(term) + it.recentSearches).distinct().take(6)) }
+        }
+    }
     LaunchedEffect(preferences.ftsEnabled) { viewModel.setFtsEnabled(preferences.ftsEnabled) }
 
     val monthStart = remember(month) {
@@ -248,6 +281,15 @@ fun ThoughtsDraftsAppV3(
         editorStartAudio = startAudioPanel
         editorOpen = true
         quickActionsExpanded = false
+    }
+
+    LaunchedEffect(initialWidgetAction) {
+        when (initialWidgetAction) {
+            "NOTE" -> openNewNote()
+            "VOICE" -> openNewNote(startAudioPanel = true)
+            "EXPENSE" -> { activeTab = V3Tab.TRANSACTION; quickAddSignal++ }
+        }
+        if (initialWidgetAction != null) onWidgetActionConsumed()
     }
 
     fun cancelPreviousUndo() {
@@ -297,6 +339,34 @@ fun ThoughtsDraftsAppV3(
         }
     }
 
+    if (batchColorOpen) {
+        ModalBottomSheet(onDismissRequest = { batchColorOpen = false }, containerColor = colors.surface) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Background", color = colors.ink, fontWeight = FontWeight.Bold)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    NoteColorPalette.backgrounds.forEach { choice ->
+                        val swatch = Color(android.graphics.Color.parseColor(choice.hex))
+                        TextButton(onClick = { batchBackgroundKey = choice.key }, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text(if (batchBackgroundKey == choice.key) "✓ " + choice.label else choice.label, color = colors.ink, modifier = Modifier.background(swatch, RoundedCornerShape(8.dp)).padding(7.dp))
+                        }
+                    }
+                }
+                Text("Text color", color = colors.ink, fontWeight = FontWeight.Bold)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    NoteColorPalette.textColors.forEach { choice ->
+                        TextButton(onClick = { scope.launch { viewModel.saveNotesBatch(NoteBatchActions.color(selectedNotes, NoteColorPalette.encode(batchBackgroundKey, choice.key))); batchColorOpen = false; selectedNoteIds = emptySet() } }, modifier = Modifier.heightIn(min = 48.dp)) { Text(choice.label, color = colors.ink) }
+                    }
+                }
+            }
+        }
+    }
+    if (batchProjectOpen) {
+        AlertDialog(onDismissRequest = { batchProjectOpen = false }, title = { Text("Move selected notes") }, text = { Column {
+            TextButton(onClick = { scope.launch { viewModel.saveNotesBatch(NoteBatchActions.moveToProject(selectedNotes, null)); selectedNoteIds = emptySet(); batchProjectOpen = false } }) { Text("No project") }
+            projects.forEach { project -> TextButton(onClick = { scope.launch { viewModel.saveNotesBatch(NoteBatchActions.moveToProject(selectedNotes, project.id)); selectedNoteIds = emptySet(); batchProjectOpen = false } }) { Text(project.name) } }
+        } }, confirmButton = { TextButton(onClick = { batchProjectOpen = false }) { Text("Close") } })
+    }
+
     if (editorOpen) {
         if (editorNoteId != null && editingNote == null) {
             Box(Modifier.fillMaxSize().background(colors.canvas), contentAlignment = Alignment.Center) {
@@ -322,7 +392,8 @@ fun ThoughtsDraftsAppV3(
                 onVaultUnlock = onVaultUnlock,
                 initialBody = editorInitialBody,
                 startAudioPanel = editorStartAudio,
-                onBack = { editorOpen = false; editorNoteId = null; editorSessionId = UUID.randomUUID().toString() }
+                onBack = { editorOpen = false; editorNoteId = null; editorSessionId = UUID.randomUUID().toString() },
+                onTagClick = { tag -> query = tag; filter = "All"; editorOpen = false; editorNoteId = null; editorSessionId = UUID.randomUUID().toString() }
             )
         }
         return
@@ -331,12 +402,21 @@ fun ThoughtsDraftsAppV3(
     val categories = remember(notes) { notes.map { it.category }.distinct().sorted() }
     val homeFilters = remember(categories) { listOf("All", "Pinned", "Archived") + categories + "Transactions" }
     val pendingDeleteId = pendingNoteDelete?.id
+    val pendingBatchDeleteIds = remember(pendingBatchDelete) { pendingBatchDelete.mapTo(hashSetOf()) { it.id } }
     val filteredNotes = remember(notes, archivedNotes, filter, query, pendingDeleteId) {
         val base = if (filter == "Archived") archivedNotes else notes
         base.filter { note ->
-            note.id != pendingDeleteId &&
+            note.id != pendingDeleteId && note.id !in pendingBatchDeleteIds &&
                 (filter == "All" || filter == "Archived" || (filter == "Pinned" && note.pinned) || note.category == filter) &&
                 (query.isBlank() || note.title.contains(query, true) || note.body.contains(query, true) || note.tags.contains(query, true))
+        }
+    }
+    val sortedFilteredNotes = remember(filteredNotes, preferences.sortMode) {
+        when (preferences.sortMode) {
+            "CREATED" -> filteredNotes.sortedByDescending { it.createdAt }
+            "TITLE" -> filteredNotes.sortedBy { NotePresentation.homeCardTitle(it.title, it.body).lowercase() }
+            "COLOR" -> filteredNotes.sortedBy { it.paperColorKey }
+            else -> filteredNotes.sortedByDescending { it.updatedAt }
         }
     }
     val filteredTasks = remember(tasks, filter) {
@@ -390,9 +470,10 @@ fun ThoughtsDraftsAppV3(
                         Box(
                             Modifier.size(fabWidth, fabHeight).softExtruded(cornerRadius = 28.dp)
                                 .background(colors.coral, RoundedCornerShape(50))
-                                .paperPress(hapticsEnabled = preferences.haptics, onClick = {
-                                    if (activeTab == V3Tab.TRANSACTION) quickAddSignal++ else openNewNote()
-                                }),
+                                .combinedClickable(
+                                    onClick = { if (activeTab == V3Tab.TRANSACTION) quickAddSignal++ else openNewNote() },
+                                    onLongClick = { if (activeTab == V3Tab.HOME) templatesOpen = true }
+                                ),
                             contentAlignment = Alignment.Center
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -419,9 +500,45 @@ fun ThoughtsDraftsAppV3(
                 Modifier.fillMaxSize().padding(padding).statusBarsPadding()
                     .padding(horizontal = 14.dp, vertical = 8.dp)
             ) {
-                if (activeTab != V3Tab.SETTINGS) {
-                    Text("ThoughtsDrafts", color = colors.ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(9.dp))
+                Box(
+                    Modifier.fillMaxWidth().height(40.dp)
+                        .tornPaperHeader(paper = if (colors.isAmoled) colors.canvas else colors.paper, ink = colors.ink),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Text("ThoughtsDrafts", Modifier.padding(start = 12.dp), color = colors.ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.height(5.dp))
+                AnimatedContent(targetState = selectedNoteIds.isNotEmpty() && activeTab == V3Tab.HOME, label = "home-selection-actions") { selecting ->
+                    if (selecting) {
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            IconButton(onClick = { selectedNoteIds = emptySet() }, modifier = Modifier.size(48.dp)) { Icon(Icons.Rounded.Close, "Close selection", tint = colors.ink) }
+                            Text("${selectedNoteIds.size} selected", Modifier.weight(1f), color = colors.ink, fontWeight = FontWeight.SemiBold)
+                            IconButton(onClick = { scope.launch { viewModel.saveNotesBatch(NoteBatchActions.pin(selectedNotes)); selectedNoteIds = emptySet() } }, enabled = selectedNotes.isNotEmpty(), modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.PushPin, "Pin selected", tint = colors.ink) }
+                            IconButton(onClick = { batchBackgroundKey = NoteColorPalette.decode(selectedNotes.firstOrNull()?.paperColorKey).backgroundKey; batchColorOpen = true }, enabled = selectedNotes.isNotEmpty(), modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.Palette, "Color selected", tint = colors.ink) }
+                            IconButton(onClick = { batchProjectOpen = true }, enabled = selectedNotes.isNotEmpty(), modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.Folder, "Move to project", tint = colors.ink) }
+                            IconButton(onClick = {
+                                val snapshot = selectedNotes
+                                scope.launch {
+                                    viewModel.saveNotesBatch(NoteBatchActions.archive(snapshot))
+                                    val result = coroutineScope { val pending = async { snackbarHostState.showSnackbar("Archived ${snapshot.size} notes", "Undo", true, SnackbarDuration.Indefinite) }; delay(5_000); snackbarHostState.currentSnackbarData?.dismiss(); pending.await() }
+                                    if (result == SnackbarResult.ActionPerformed) viewModel.saveNotesBatch(snapshot)
+                                }
+                                selectedNoteIds = emptySet()
+                            }, enabled = selectedNotes.isNotEmpty(), modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.Archive, "Archive selected", tint = colors.ink) }
+                            IconButton(onClick = {
+                                val snapshot = selectedNotes
+                                pendingBatchDelete = snapshot
+                                selectedNoteIds = emptySet()
+                                scope.launch {
+                                    val result = coroutineScope { val pending = async { snackbarHostState.showSnackbar("Deleted ${snapshot.size} notes", "Undo", true, SnackbarDuration.Indefinite) }; delay(5_000); snackbarHostState.currentSnackbarData?.dismiss(); pending.await() }
+                                    if (result != SnackbarResult.ActionPerformed) snapshot.forEach { viewModel.deleteNoteAndWait(it.id) }
+                                    pendingBatchDelete = emptyList()
+                                }
+                            }, enabled = selectedNotes.isNotEmpty(), modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.Delete, "Delete selected", tint = colors.coral) }
+                        }
+                    }
+                }
+                if (activeTab != V3Tab.SETTINGS && selectedNoteIds.isEmpty()) {
                     Row(
                         Modifier.fillMaxWidth().height(46.dp)
                             .background(colors.surface, RoundedCornerShape(10.dp))
@@ -444,6 +561,14 @@ fun ThoughtsDraftsAppV3(
                             }
                         }
                     }
+                    if (activeTab == V3Tab.HOME && searchFocused && query.isBlank() && preferences.recentSearches.isNotEmpty()) {
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            preferences.recentSearches.take(6).forEach { recent ->
+                                AssistChip(onClick = { query = recent }, label = { Text(recent, maxLines = 1) }, modifier = Modifier.heightIn(min = 48.dp))
+                            }
+                            TextButton(onClick = { onPreferencesChange { it.copy(recentSearches = emptyList()) } }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Clear", color = colors.mutedInk) }
+                        }
+                    }
                     Spacer(Modifier.height(8.dp))
                 }
                 AnimatedContent(
@@ -459,20 +584,44 @@ fun ThoughtsDraftsAppV3(
                             if (currentTransactions.isNotEmpty()) {
                                 LedgerStrip(currentMonth, currentIncome ?: 0L, currentExpense ?: 0L, preferences.currencySymbol) { activeTab = V3Tab.TRANSACTION }
                             }
+                            if (selectedNoteIds.isEmpty()) {
                             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                 homeFilters.forEach { item -> V3FilterChip(item, filter == item) { if (item == "Transactions") { activeTab = V3Tab.TRANSACTION } else filter = item } }
                             }
-                            Spacer(Modifier.height(8.dp))
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+                                IconButton(onClick = { calendarOpen = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.CalendarMonth, contentDescription = "Calendar diary", tint = colors.ink) }
+                                TextButton(onClick = { onPreferencesChange { it.copy(viewMode = "GRID") } }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (preferences.viewMode == "GRID") "✓ Grid" else "Grid", color = colors.ink) }
+                                TextButton(onClick = { onPreferencesChange { it.copy(viewMode = "LIST") } }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (preferences.viewMode == "LIST") "✓ List" else "List", color = colors.ink) }
+                                Box {
+                                    TextButton(onClick = { sortMenuExpanded = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Sort: " + when (preferences.sortMode) { "CREATED" -> "Created"; "TITLE" -> "Title"; "COLOR" -> "Color"; else -> "Updated" }, color = colors.ink) }
+                                    DropdownMenu(expanded = sortMenuExpanded, onDismissRequest = { sortMenuExpanded = false }) {
+                                        listOf("UPDATED" to "Updated", "CREATED" to "Created", "TITLE" to "Title", "COLOR" to "Color").forEach { (key, label) ->
+                                            DropdownMenuItem(text = { Text(label) }, onClick = { onPreferencesChange { it.copy(sortMode = key) }; sortMenuExpanded = false })
+                                        }
+                                    }
+                                }
+                            }
+                            }
+                            Spacer(Modifier.height(4.dp))
                             BatchBStatus(notesStatus)
                             HomeNotes(
-                                notes = filteredNotes,
+                                notes = sortedFilteredNotes,
                                 viewMode = preferences.viewMode,
                                 layoutDensity = preferences.layoutDensity,
                                 cardTilt = preferences.cardTilt,
                                 hidePreviews = preferences.hidePreviews,
+                                query = query,
                                 listState = homeListState,
                                 gridState = homeGridState,
                                 onCreate = { openNewNote() },
+                                selectedIds = selectedNoteIds,
+                                onToggleSelection = { id -> selectedNoteIds = if (id in selectedNoteIds) selectedNoteIds - id else selectedNoteIds + id },
+                                onLongPress = { id -> hapticTick(); selectedNoteIds = selectedNoteIds + id },
+                                onSwipeAction = { note, action ->
+                                    if (action == "DELETE") beginNoteDelete(note)
+                                    else if (action == "ARCHIVE") scope.launch { viewModel.saveNotesBatch(listOf(note.copy(archived = true, updatedAt = System.currentTimeMillis()))); val result = coroutineScope { val pending = async { snackbarHostState.showSnackbar("Note archived", "Undo", true, SnackbarDuration.Indefinite) }; delay(5_000); snackbarHostState.currentSnackbarData?.dismiss(); pending.await() }; if (result == SnackbarResult.ActionPerformed) viewModel.saveNotesBatch(listOf(note)) }
+                                    else viewModel.updateNoteFlags(note.id, !note.pinned, false)
+                                },
                                 onOpen = { note ->
                                     if (note.id != pendingDeleteId) {
                                         editorNoteId = note.id
@@ -482,6 +631,19 @@ fun ThoughtsDraftsAppV3(
                                     }
                                 }
                             )
+                            if (calendarOpen) {
+                                CalendarDiaryView(
+                                    notes = notes,
+                                    transactions = currentTransactions,
+                                    onOpenNote = { note ->
+                                        editorNoteId = note.id
+                                        editorSessionId = UUID.randomUUID().toString()
+                                        editorCategory = note.category
+                                        editorOpen = true
+                                    },
+                                    onDismiss = { calendarOpen = false }
+                                )
+                            }
                         }
                         V3Tab.TODO -> Column(Modifier.fillMaxSize()) {
                             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -507,7 +669,12 @@ fun ThoughtsDraftsAppV3(
                             onDelete = ::beginTransactionDelete,
                             quickAddSignal = quickAddSignal
                         )
-                        V3Tab.PROJECT -> BatchBProjectContent(
+                        V3Tab.PROJECT -> Column(Modifier.fillMaxSize()) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Spacer(Modifier.weight(1f))
+                                IconButton(onClick = { activeTab = V3Tab.HOME; calendarOpen = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.CalendarMonth, "Calendar diary", tint = colors.ink) }
+                            }
+                            BatchBProjectContent(
                             projects = projects,
                             archivedProjects = archivedProjects,
                             recent = recentNotes,
@@ -535,6 +702,7 @@ fun ThoughtsDraftsAppV3(
                             vaultUnlocked = vaultUnlocked,
                             hidePreviews = preferences.hidePreviews
                         )
+                        }
                         V3Tab.SETTINGS -> V3SettingsContent(
                             preferences = preferences,
                             onChange = onPreferencesChange,
@@ -551,6 +719,26 @@ fun ThoughtsDraftsAppV3(
                             onBackupExport = onBackupExport,
                             onBackupImport = onBackupImport
                         )
+                    }
+                }
+            }
+            if (templatesOpen) {
+                ModalBottomSheet(onDismissRequest = { templatesOpen = false }, containerColor = colors.surface) {
+                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("New note template", color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        TextButton(onClick = { templatesOpen = false; openNewNote() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Blank Note", color = colors.ink) }
+                        TextButton(onClick = { templatesOpen = false; openNewNote(initialBody = "- [ ] ") }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Shopping List", color = colors.ink) }
+                        TextButton(onClick = {
+                            val today = DateFormat.getDateInstance(DateFormat.FULL).format(Date())
+                            templatesOpen = false
+                            openNewNote(initialBody = "# " + today + "\n\n## Today\n\n## Notes\n")
+                        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Daily Diary", color = colors.ink) }
+                        TextButton(onClick = {
+                            val today = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date())
+                            templatesOpen = false
+                            openNewNote(initialBody = "Date: " + today + "\n\n## Topics\n\n## Action Items\n- [ ] ")
+                        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Meeting Notes", color = colors.ink) }
+                        Spacer(Modifier.height(12.dp))
                     }
                 }
             }
@@ -625,6 +813,7 @@ private fun V3BottomNavigation(selected: V3Tab, haptics: Boolean, onSelect: (V3T
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HomeNotes(
     notes: List<NoteEntity>,
@@ -632,13 +821,19 @@ private fun HomeNotes(
     layoutDensity: String,
     cardTilt: Boolean,
     hidePreviews: Boolean,
+    query: String,
     listState: androidx.compose.foundation.lazy.LazyListState,
     gridState: androidx.compose.foundation.lazy.grid.LazyGridState,
     onCreate: () -> Unit,
+    selectedIds: Set<String>,
+    onToggleSelection: (String) -> Unit,
+    onLongPress: (String) -> Unit,
+    onSwipeAction: (NoteEntity, String) -> Unit,
     onOpen: (NoteEntity) -> Unit
 ) {
     val colors = LocalThoughtsDraftsColors.current
     val spacing = if (layoutDensity == "COMPACT") 6.dp else 10.dp
+    val swipeScope = rememberCoroutineScope()
     Box(Modifier.fillMaxSize()) {
     AnimatedContent(
         targetState = viewMode,
@@ -647,18 +842,29 @@ private fun HomeNotes(
     ) { targetMode ->
         if (targetMode == "LIST") {
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(spacing), contentPadding = PaddingValues(bottom = 90.dp)) {
-                items(notes, key = { it.id }) { note -> NoteCardV3(note, true, cardTilt, layoutDensity, hidePreviews, onOpen, Modifier.animateItem()) }
+                items(notes, key = { it.id }) { note ->
+                    val selected = note.id in selectedIds
+                    val dismiss = rememberSwipeToDismissBoxState(positionalThreshold = { distance -> distance * .76f })
+                    SwipeToDismissBox(state = dismiss, modifier = Modifier.fillMaxWidth(), enableDismissFromStartToEnd = true, enableDismissFromEndToStart = true, gesturesEnabled = selectedIds.isEmpty(),
+                        backgroundContent = { Row(Modifier.fillMaxSize().background(if (note.pinned) colors.mustard else colors.teal, RoundedCornerShape(8.dp)).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) { Icon(if (note.pinned) Icons.Outlined.Archive else Icons.Outlined.PushPin, null, tint = colors.ink); Text(if (note.pinned) "Archive" else "Pin", Modifier.padding(start = 7.dp), color = colors.ink, fontWeight = FontWeight.SemiBold) } },
+                        onDismiss = { direction -> swipeScope.launch { if (direction == SwipeToDismissBoxValue.StartToEnd) onSwipeAction(note, if (note.pinned) "ARCHIVE" else "PIN") else onSwipeAction(note, "DELETE"); dismiss.reset() } }) {
+                        NoteCardV3(note, true, cardTilt, layoutDensity, hidePreviews, query, { if (selectedIds.isNotEmpty()) onToggleSelection(note.id) else onOpen(note) }, Modifier.animateItem(), selected, { onLongPress(note.id) })
+                    }
+                }
             }
         } else {
             LazyVerticalGrid(
                 state = gridState,
-                columns = GridCells.Fixed(if (layoutDensity == "COMPACT") 3 else 2),
+                columns = GridCells.Fixed(2),
                 modifier = Modifier.fillMaxSize(),
                 horizontalArrangement = Arrangement.spacedBy(spacing),
                 verticalArrangement = Arrangement.spacedBy(spacing),
                 contentPadding = PaddingValues(bottom = 90.dp)
             ) {
-                gridItems(notes, key = { it.id }) { note -> NoteCardV3(note, false, cardTilt, layoutDensity, hidePreviews, onOpen, Modifier.animateItem()) }
+                gridItems(notes, key = { it.id }) { note ->
+                    val selected = note.id in selectedIds
+                    NoteCardV3(note, false, cardTilt, layoutDensity, hidePreviews, query, { if (selectedIds.isNotEmpty()) onToggleSelection(note.id) else onOpen(note) }, Modifier.animateItem(), selected, { onLongPress(note.id) })
+                }
             }
         }
     }
@@ -687,7 +893,7 @@ private fun HomeNotes(
 }
 
 @Composable
-private fun NoteCardV3(note: NoteEntity, list: Boolean, cardTilt: Boolean, layoutDensity: String, hidePreviews: Boolean, onOpen: (NoteEntity) -> Unit, itemModifier: Modifier = Modifier) {
+private fun NoteCardV3(note: NoteEntity, list: Boolean, cardTilt: Boolean, layoutDensity: String, hidePreviews: Boolean, query: String, onOpen: (NoteEntity) -> Unit, itemModifier: Modifier = Modifier, selected: Boolean = false, onLongPress: () -> Unit = {}) {
     val colors = LocalThoughtsDraftsColors.current
     var isPressed by remember(note.id) { mutableStateOf(false) }
     val baseTilt = if (cardTilt && !list) (Math.floorMod(note.id.hashCode(), 3) - 1) * .25f else 0f
@@ -707,33 +913,40 @@ private fun NoteCardV3(note: NoteEntity, list: Boolean, cardTilt: Boolean, layou
         wasPinned = note.pinned
     }
     val dateLabel = remember(note.updatedAt) { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(note.updatedAt)) }
-    val card = when {
-        colors.isAmoled -> colors.paper
-        note.paperColorKey == "MUSTARD" -> PaperPalette.Mustard
-        note.paperColorKey == "CORAL" -> PaperPalette.Coral
-        note.paperColorKey == "TEAL" -> PaperPalette.Teal
-        else -> PaperPalette.WarmIvory
-    }
+    val notePalette = NoteColorPalette.decode(note.paperColorKey)
+    val noteBackgroundHex = NoteColorPalette.backgroundHex(notePalette.backgroundKey)
+    val card = noteBackgroundHex?.let { Color(android.graphics.Color.parseColor(it)) } ?: PaperPalette.WarmIvory
+    val cardInk = if (noteBackgroundHex != null) Color(android.graphics.Color.parseColor(NoteColorPalette.textHex(notePalette.textKey, noteBackgroundHex))) else colors.ink
+    val cardBackground = if (colors.isAmoled && notePalette.backgroundKey == "DEFAULT") colors.canvas else card
     Column(
-        itemModifier.fillMaxWidth().heightIn(min = if (list) 88.dp else 132.dp)
+        itemModifier.fillMaxWidth().then(if (list) Modifier.height(100.dp) else Modifier.heightIn(min = 132.dp))
             .softExtruded(cornerRadius = 5.dp)
-            .background(if (colors.isAmoled) colors.paper else card, RoundedCornerShape(5.dp))
+            .background(cardBackground, RoundedCornerShape(5.dp))
             .then(if (colors.isAmoled) Modifier else Modifier.halftoneOverlay())
-            .border(1.dp, colors.border.copy(alpha = .6f), RoundedCornerShape(5.dp))
+            .border(if (selected) 2.dp else 1.dp, if (selected) colors.coral else colors.border.copy(alpha = .6f), RoundedCornerShape(5.dp))
             .graphicsLayer { rotationZ = tilt }
-            .paperPress(onPressState = { isPressed = it }, onClick = { onOpen(note) })
+            .combinedClickable(onClick = { onOpen(note) }, onLongClick = onLongPress)
              .padding(if (layoutDensity == "COMPACT") 8.dp else 12.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (hidePreviews) "Private note" else note.title.ifBlank { "Untitled" }, Modifier.weight(1f), color = colors.ink, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                text = if (hidePreviews) androidx.compose.ui.text.AnnotatedString("Private note") else NotePresentation.highlightMatch(NotePresentation.homeCardTitle(note.title, note.body), query),
+                Modifier.weight(1f),
+                color = cardInk,
+                fontWeight = FontWeight.Bold,
+                textDecoration = if (!hidePreviews && NotePresentation.allChecklistItemsChecked(note.body)) TextDecoration.LineThrough else TextDecoration.None,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
             if (note.pinned) Icon(Icons.Outlined.PushPin, contentDescription = "Pinned", tint = colors.ink, modifier = Modifier.size(16.dp).graphicsLayer { scaleX = pinScale.value; scaleY = pinScale.value; rotationZ = pinRotation.value })
             if (note.reminderAt != null) Icon(Icons.Outlined.Alarm, contentDescription = "Reminder set", tint = colors.ink, modifier = Modifier.size(16.dp))
+            if (selected) Box(Modifier.size(24.dp).background(colors.coral, CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Check, "Selected", tint = Color.White, modifier = Modifier.size(16.dp)) }
         }
-        Text(if (hidePreviews) "Preview hidden" else note.body.ifBlank { "No additional text" }, color = colors.ink, maxLines = if (list) 2 else 4, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
+        Text(text = if (hidePreviews) androidx.compose.ui.text.AnnotatedString("Preview hidden") else NotePresentation.highlightMatch(NotePresentation.homePreview(note.body), query), color = cardInk, maxLines = if (list) 1 else 4, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Surface(color = if (colors.isAmoled) colors.surface else PaperPalette.WarmIvory, shape = RoundedCornerShape(50), border = androidx.compose.foundation.BorderStroke(1.dp, colors.border)) {
-                Text(note.category, Modifier.padding(horizontal = 7.dp, vertical = 3.dp), color = colors.ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                Text(note.category, Modifier.padding(horizontal = 7.dp, vertical = 3.dp), color = cardInk, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
             }
             Text(dateLabel, color = colors.mutedInk, fontSize = 10.sp)
         }
@@ -756,7 +969,7 @@ private fun LedgerStrip(month: YearMonth, income: Long, expense: Long, currency:
         Icon(Icons.Filled.AccountBalanceWallet, contentDescription = null, tint = colors.ink)
         Column(Modifier.weight(1f).padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(month.month.name.lowercase().replaceFirstChar { it.uppercase() } + " Ledger", color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-            AnimatedContent(targetState = "+" + currency + formatMinorV3(income) + "  •  −" + currency + formatMinorV3(expense), transitionSpec = { (slideInVertically(tween(MotionSpecs.CounterMillis)) { it / 2 } + fadeIn(tween(140))) togetherWith (slideOutVertically(tween(MotionSpecs.CounterMillis)) { -it / 2 } + fadeOut(tween(120))) }, label = "ledger-counter") { amountText ->
+            AnimatedContent(targetState = "+" + currency + TransactionMath.formatMinor(income) + "  •  −" + currency + TransactionMath.formatMinor(expense), transitionSpec = { (slideInVertically(tween(MotionSpecs.CounterMillis)) { it / 2 } + fadeIn(tween(140))) togetherWith (slideOutVertically(tween(MotionSpecs.CounterMillis)) { -it / 2 } + fadeOut(tween(120))) }, label = "ledger-counter") { amountText ->
                 Text(amountText, color = colors.mutedInk, fontSize = 11.sp)
             }
             Box(Modifier.fillMaxWidth().height(4.dp).background(if (income == 0L && expense == 0L) colors.border else colors.border.copy(alpha = .45f), RoundedCornerShape(50))) {
@@ -766,7 +979,7 @@ private fun LedgerStrip(month: YearMonth, income: Long, expense: Long, currency:
                 }
             }
         }
-        AnimatedContent(targetState = currency + formatMinorV3(balance), transitionSpec = { (slideInVertically(tween(MotionSpecs.CounterMillis)) { it / 2 } + fadeIn(tween(140))) togetherWith (slideOutVertically(tween(MotionSpecs.CounterMillis)) { -it / 2 } + fadeOut(tween(120))) }, label = "ledger-balance") { amountText ->
+        AnimatedContent(targetState = currency + TransactionMath.formatMinor(balance), transitionSpec = { (slideInVertically(tween(MotionSpecs.CounterMillis)) { it / 2 } + fadeIn(tween(140))) togetherWith (slideOutVertically(tween(MotionSpecs.CounterMillis)) { -it / 2 } + fadeOut(tween(120))) }, label = "ledger-balance") { amountText ->
             Text(amountText, color = colors.ink, fontWeight = FontWeight.Bold)
         }
     }
@@ -1052,5 +1265,4 @@ private fun V3UndoSnackbar(data: SnackbarData, onUndoTick: () -> Unit) {
     }
 }
 
-private fun formatMinorV3(amount: Long): String =
-    java.text.DecimalFormat("#,##0.##").format(java.math.BigDecimal.valueOf(amount, 2))
+

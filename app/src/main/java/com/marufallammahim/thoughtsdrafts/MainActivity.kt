@@ -42,12 +42,14 @@ class MainActivity : FragmentActivity() {
     private val notesViewModel: NotesViewModel by viewModels()
     private lateinit var userPreferences: UserPreferences
     private var reminderNoteId by mutableStateOf<String?>(null)
+    private var widgetAction by mutableStateOf<String?>(null)
     private val vaultSession = VaultSession.appSession
     private val vaultAutoLock = VaultAutoLockObserver(vaultSession)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         reminderNoteId = intent.getStringExtra(ReminderScheduler.EXTRA_NOTE_ID)
+        widgetAction = intent.getStringExtra(EXTRA_WIDGET_ACTION)
         ReminderScheduler.ensureNotificationChannel(this)
         enableEdgeToEdge()
         userPreferences = UserPreferences(applicationContext)
@@ -212,7 +214,9 @@ class MainActivity : FragmentActivity() {
                     },
                     onDismissRestore = { pendingRestoreSnapshot = null; restorePreview = null },
                     initialNoteId = reminderNoteId,
-                    onInitialNoteConsumed = { reminderNoteId = null }
+                    onInitialNoteConsumed = { reminderNoteId = null },
+                    initialWidgetAction = widgetAction,
+                    onWidgetActionConsumed = { widgetAction = null }
                 )
             }
         }
@@ -222,6 +226,7 @@ class MainActivity : FragmentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         reminderNoteId = intent.getStringExtra(ReminderScheduler.EXTRA_NOTE_ID)
+        widgetAction = intent.getStringExtra(EXTRA_WIDGET_ACTION)
     }
 
     override fun onDestroy() {
@@ -229,4 +234,8 @@ class MainActivity : FragmentActivity() {
         vaultAutoLock.dispose()
         super.onDestroy()
     }
+    companion object {
+        const val EXTRA_WIDGET_ACTION = "com.marufallammahim.thoughtsdrafts.EXTRA_WIDGET_ACTION"
+    }
+
 }

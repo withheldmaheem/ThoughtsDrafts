@@ -13,6 +13,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class EditorTextHistoryTest {
     @Test fun undoAndRedoRestorePreviousText() {
         val history = EditorTextHistory("first").push("second").push("third")
