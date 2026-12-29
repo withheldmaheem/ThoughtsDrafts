@@ -10,7 +10,7 @@ class NoteBatchActionsTest {
     )
 
     @Test fun pinTogglesAllSelectedTogether() {
-        assertEquals(listOf(false, false), NoteBatchActions.pin(listOf(note("a", true), note("b")), 10L).map { it.pinned })
+        assertEquals(listOf(true, true), NoteBatchActions.pin(listOf(note("a", true), note("b")), 10L).map { it.pinned })
         assertEquals(listOf(false, false), NoteBatchActions.pin(listOf(note("a", true), note("b", true)), 11L).map { it.pinned })
     }
 
