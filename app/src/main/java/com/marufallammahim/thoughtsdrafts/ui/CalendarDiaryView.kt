@@ -30,6 +30,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -43,7 +44,6 @@ import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.TextStyle
 import java.util.Date
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -54,6 +54,7 @@ fun CalendarDiaryView(
     onDismiss: () -> Unit
 ) {
     val colors = LocalThoughtsDraftsColors.current
+    val locale = LocalLocale.current.platformLocale
     var month by remember { mutableStateOf(YearMonth.now()) }
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
     val zone = remember { ZoneId.systemDefault() }
@@ -70,7 +71,7 @@ fun CalendarDiaryView(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Diary", Modifier.weight(1f), color = colors.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 TextButton(onClick = { month = month.minusMonths(1); selectedDate = month.atDay(1) }) { Text("‹", color = colors.ink, fontSize = 22.sp) }
-                Text(month.month.getDisplayName(TextStyle.FULL, Locale.getDefault()) + " " + month.year, color = colors.ink, fontWeight = FontWeight.SemiBold)
+                Text(month.month.getDisplayName(TextStyle.FULL, locale) + " " + month.year, color = colors.ink, fontWeight = FontWeight.SemiBold)
                 TextButton(onClick = { month = month.plusMonths(1); selectedDate = month.atDay(1) }) { Text("›", color = colors.ink, fontSize = 22.sp) }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {

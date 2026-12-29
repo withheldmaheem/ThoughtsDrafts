@@ -29,7 +29,7 @@ import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.Fastfood
-import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
@@ -184,7 +184,7 @@ private fun TransactionRow(transaction: TransactionEntity, currencySymbol: Strin
         "Food" -> Icons.Filled.Fastfood
         "Travel" -> Icons.Filled.DirectionsBus
         "Groceries" -> Icons.Filled.ShoppingCart
-        "Bills" -> Icons.Outlined.ReceiptLong
+        "Bills" -> Icons.AutoMirrored.Outlined.ReceiptLong
         "Salary" -> Icons.Filled.AccountBalanceWallet
         else -> Icons.Filled.Category
     }
