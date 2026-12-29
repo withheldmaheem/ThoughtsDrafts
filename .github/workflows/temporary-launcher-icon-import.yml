@@ -30,7 +30,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ZIP="tmp/ThoughtsDrafts-AppIcon-Assets.zip"
+          ZIP="ThoughtsDrafts-AppIcon-Assets.zip"
           test -f "$ZIP"
           TMP="$(mktemp -d)"
           trap 'rm -rf "$TMP"' EXIT
@@ -52,7 +52,7 @@ jobs:
 
       - name: Remove temporary inputs and workflow
         run: |
-          rm -f tmp/ThoughtsDrafts-AppIcon-Assets.zip
+          rm -f ThoughtsDrafts-AppIcon-Assets.zip
           rm -f .github/workflows/temporary-launcher-icon-import.yml
 
       - name: Commit launcher assets only
