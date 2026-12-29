@@ -14,6 +14,7 @@ import com.marufallammahim.thoughtsdrafts.data.TaskEntity
 import com.marufallammahim.thoughtsdrafts.data.TransactionEntity
 import com.marufallammahim.thoughtsdrafts.data.VoiceMemoEntity
 import com.marufallammahim.thoughtsdrafts.media.ReminderScheduler
+import com.marufallammahim.thoughtsdrafts.media.StickyNoteWidgetProvider
 import com.marufallammahim.thoughtsdrafts.security.VaultCrypto
 import com.marufallammahim.thoughtsdrafts.security.VaultRepository
 import com.marufallammahim.thoughtsdrafts.security.VaultSession
@@ -112,11 +113,13 @@ class NotesViewModel private constructor(
     fun saveNote(note: NoteEntity) = viewModelScope.launch {
         repository.saveNote(note)
         syncReminder(note)
+        StickyNoteWidgetProvider.refresh(getApplication())
     }
 
     suspend fun saveNoteAndWait(note: NoteEntity) {
         repository.saveNote(note)
         syncReminder(note)
+        StickyNoteWidgetProvider.refresh(getApplication())
     }
 
     fun deleteNote(id: String) = viewModelScope.launch { deleteNoteAndWait(id) }
@@ -130,6 +133,7 @@ class NotesViewModel private constructor(
                 attached
             }
             reminderScheduler.cancelReminder(id)
+            StickyNoteWidgetProvider.refresh(getApplication())
             var cleanupFailed = false
             withContext(Dispatchers.IO) {
                 memos.forEach { memo ->
@@ -151,12 +155,14 @@ class NotesViewModel private constructor(
     fun unarchiveNote(id: String) = viewModelScope.launch {
         repository.unarchiveNote(id)
         database.notesDao().getNote(id)?.let(::syncReminder)
+        StickyNoteWidgetProvider.refresh(getApplication())
     }
 
     fun updateNoteFlags(id: String, pinned: Boolean, archived: Boolean) =
         viewModelScope.launch {
             repository.updateNoteFlags(id, pinned, archived)
             database.notesDao().getNote(id)?.let(::syncReminder)
+            StickyNoteWidgetProvider.refresh(getApplication())
         }
 
     fun observeTransactions(startMillis: Long, endMillis: Long) =
