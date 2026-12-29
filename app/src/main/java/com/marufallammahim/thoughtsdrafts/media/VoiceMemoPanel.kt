@@ -74,7 +74,7 @@ fun VoiceMemoPanel(autoStart: Boolean = false, onSaved: (String) -> Unit = {}) {
     var permanentlyDenied by remember { mutableStateOf(false) }
     fun startRecording() {
         deliveredPath = null
-        controller.start(File(context.filesDir, "voice-memos/\${UUID.randomUUID()}.m4a"))
+        controller.start(File(context.filesDir, "voice-memos/" + UUID.randomUUID().toString() + ".m4a"))
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         permissionDenied = !granted
@@ -149,7 +149,7 @@ fun VoiceMemoPanel(autoStart: Boolean = false, onSaved: (String) -> Unit = {}) {
         Text("Microphone access is needed to record a voice memo.", color = colors.mutedInk)
         if (permanentlyDenied) {
             TextButton(onClick = {
-                val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:\${context.packageName}"))
+                val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))
                 context.startActivity(intent)
             }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Open Settings", color = colors.coral) }
         }
