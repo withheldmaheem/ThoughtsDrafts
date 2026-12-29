@@ -28,7 +28,7 @@ import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.Fastfood
-import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
@@ -56,9 +56,7 @@ import com.marufallammahim.thoughtsdrafts.ui.components.subtleShake
 import com.marufallammahim.thoughtsdrafts.ui.components.paperPress
 import com.marufallammahim.thoughtsdrafts.ui.components.softExtruded
 import com.marufallammahim.thoughtsdrafts.ui.theme.LocalThoughtsDraftsColors
-import java.math.BigDecimal
 import java.text.DateFormat
-import java.text.DecimalFormat
 import java.text.SimpleDateFormat
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
