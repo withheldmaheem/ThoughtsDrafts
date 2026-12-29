@@ -437,7 +437,7 @@ Implementation and CI checks are marked [x] where verified. Device/instrumentati
 - [ ] Verify Home, Project and Recent pending-delete filtering plus Undo and open guards.
 
 ### Voice memo and editor
-- [ ] Execute JVM tests for voice normalization, labels, controller lifecycle, metering exceptions and disposal finalization.
+- [x] Execute JVM tests for voice normalization, labels, controller lifecycle, metering exceptions, pending-pause stop race and disposal finalization.
 - [ ] Verify MediaRecorder start/stop/pause/resume/play on physical Redmi/Xiaomi, Realme, Samsung and emulator hardware where available.
 - [ ] Verify audio-focus loss auto-pause and manual resume.
 - [ ] Verify Gemini-style waveform motion and 45ms meter sampling on a physical device.
@@ -452,8 +452,8 @@ Implementation and CI checks are marked [x] where verified. Device/instrumentati
 - [ ] Verify Animator duration scale 0 behavior and Vault 0ms lock/redaction.
 
 ### Build and release
-- [ ] Run ./gradlew :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin :app:lintDebug :app:assembleDebug.
-- [ ] Run ./gradlew :app:assembleRelease.
-- [ ] Confirm the feature-branch GitHub Actions run passes and Debug APK artifact is downloadable.
-- [ ] Keep R8 minification and resource shrinking disabled; no verified keep-rule set exists yet.
+- [x] Run ./gradlew :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin :app:lintDebug :app:assembleDebug — CI run 52521126624 passed.
+- [x] Run ./gradlew :app:assembleRelease — CI run 52521126624 passed.
+- [x] Confirm feature-branch GitHub Actions run 52521126624 passed and Debug APK artifact 18144157803 was uploaded.
+- [x] Keep R8 minification and resource shrinking disabled; no verified keep-rule set exists yet.
 - [ ] Physical-device checks remain pending until performed; Android-test source compilation does not count as instrumentation execution.

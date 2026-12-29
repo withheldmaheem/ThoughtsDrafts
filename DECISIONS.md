@@ -246,7 +246,7 @@ Format: Date | Branch Name | Base | Purpose | Status | Key Files Touched
 
 ## v4 editor UX normalization decisions
 
-- **Branch isolation:** v4 work is isolated on \`feat/v4-editor-ux-normalize\`, branched from the v3 feature head. No main merge or v3 branch rewrite.
+- **Historical branch isolation:** v4 was initially isolated on \`feat/v4-editor-ux-normalize\`, branched from the v3 feature head. The v4 implementation was subsequently merged into main without rewriting the v3 branch.
 - **No schema migration:** encode color choices in the existing \`paperColorKey\` column as \`BG_KEY|TEXT_KEY\`. Decode all five legacy keys; do not edit schema snapshots.
 - **Color contrast:** Auto selects the higher-contrast of \`#1F1F1C\` and \`#F4F2EA\` using WCAG relative luminance. The 20 backgrounds are unit-tested against 4.5:1.
 - **Insets:** \`enableEdgeToEdge()\` and \`adjustResize\` remain. The root consumes status-bar insets; the dock owns navigation-bar and IME padding, avoiding an additional root-level IME inset.
