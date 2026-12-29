@@ -147,11 +147,11 @@ fun NoteReaderEditorScreen(
     var projectPickerOpen by remember { mutableStateOf(false) }
     var vaultConfirmOpen by remember { mutableStateOf(false) }
     var deleteConfirmOpen by remember { mutableStateOf(false) }
-    var leaveConfirmOpen by remember { mutableStateOf(false) }
     var showAudioPanel by rememberSaveable(sessionId) { mutableStateOf(startAudioPanel) }
     var showFormatStrip by remember { mutableStateOf(false) }
     var reminderShakeTrigger by remember { mutableIntStateOf(0) }
     var saveCompleted by remember { mutableStateOf(false) }
+    var saveStatus by rememberSaveable(sessionId) { mutableStateOf("Saved") }
     val bodyFlash = remember { Animatable(0f) }
     val savePulse = remember { Animatable(1f) }
     val reminderRotation = remember { Animatable(0f) }
@@ -220,7 +220,7 @@ fun NoteReaderEditorScreen(
         val now = System.currentTimeMillis()
         return NoteEntity(
             id = noteId,
-            title = title.trim().ifBlank { "Untitled" },
+            title = title.trim(),
             body = bodyOverride,
             category = category,
             projectId = projectOverride,
@@ -237,9 +237,16 @@ fun NoteReaderEditorScreen(
     fun saveAndView() {
         scope.launch {
             keyboard?.hide()
+            val hasContent = title.isNotBlank() || body.isNotBlank() || tags.isNotBlank() || attachments.isNotEmpty()
+            if (note == null && !hasContent) {
+                mode = ReaderMode.VIEW
+                return@launch
+            }
+            saveStatus = "Saving…"
             val saved = makeNote()
             onSave(saved)
             noteId = saved.id
+            saveStatus = "Saved"
             saveCompleted = true
             savePulse.snapTo(1f)
             savePulse.animateTo(1.22f, tween(90))
@@ -251,11 +258,28 @@ fun NoteReaderEditorScreen(
         }
     }
 
-    BackHandler {
-        if (mode == ReaderMode.EDIT && dirty) leaveConfirmOpen = true
-        else if (mode == ReaderMode.EDIT && note != null) mode = ReaderMode.VIEW
-        else onBack()
+    fun saveDraftAndLeave() {
+        scope.launch {
+            val hasContent = title.isNotBlank() || body.isNotBlank() || tags.isNotBlank() || attachments.isNotEmpty()
+            if (dirty && hasContent) {
+                saveStatus = "Saving…"
+                onSave(makeNote())
+                saveStatus = "Saved"
+            }
+            if (mode == ReaderMode.EDIT && note != null) mode = ReaderMode.VIEW else onBack()
+        }
     }
+
+    LaunchedEffect(title, tags, body, paperColorKey, reminderAt, pinned, projectId, attachments.size, dirty) {
+        val hasContent = title.isNotBlank() || body.isNotBlank() || tags.isNotBlank() || attachments.isNotEmpty()
+        if (!dirty || !hasContent) return@LaunchedEffect
+        saveStatus = "Saving…"
+        kotlinx.coroutines.delay(700)
+        onSave(makeNote())
+        saveStatus = "Saved"
+    }
+
+    BackHandler { saveDraftAndLeave() }
 
     Column(
         Modifier.fillMaxSize().background(bg)
@@ -360,7 +384,7 @@ fun NoteReaderEditorScreen(
                     Spacer(Modifier.height(6.dp))
                     val metadata = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(note?.updatedAt ?: System.currentTimeMillis()))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(metadata + "  |  " + body.length + " characters", color = colors.mutedInk, fontSize = 12.sp)
+                        Text(metadata + " • " + body.length + " chars • " + saveStatus, color = colors.mutedInk.copy(alpha = .65f), fontSize = 11.sp)
                         AnimatedVisibility(visible = reminderAt != null, enter = fadeIn(tween(160)) + scaleIn(tween(160)), exit = fadeOut(tween(120))) {
                             reminderAt?.let {
                             Surface(color = if (colors.isAmoled) colors.surface else PaperPalette.WarmIvory, shape = RoundedCornerShape(50)) {
@@ -446,7 +470,7 @@ fun NoteReaderEditorScreen(
                         textStyle = MaterialTheme.typography.headlineSmall.copy(color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 24.sp),
                         decorationBox = { inner -> Box { if (title.isEmpty()) Text("Title", color = colors.mutedInk, fontSize = 24.sp, fontWeight = FontWeight.Bold); inner() } }
                     )
-                    Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(note?.updatedAt ?: System.currentTimeMillis())) + "  |  " + body.length + " characters", color = colors.mutedInk, fontSize = 12.sp)
+                    Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(note?.updatedAt ?: System.currentTimeMillis())) + " • " + body.length + " chars • " + saveStatus, color = colors.mutedInk.copy(alpha = .65f), fontSize = 11.sp)
                     BasicTextField(
                         value = tags,
                         onValueChange = { tags = it },
@@ -480,7 +504,7 @@ fun NoteReaderEditorScreen(
         if (mode == ReaderMode.EDIT) {
             Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding()) {
                 AnimatedVisibility(visible = showAudioPanel, enter = expandVertically(tween(180)) + fadeIn(tween(160)), exit = shrinkVertically(tween(140)) + fadeOut(tween(110))) {
-                    VoiceMemoPanel(onSaved = { path -> scope.launch {
+                    VoiceMemoPanel(autoStart = showAudioPanel, onSaved = { path -> scope.launch {
                         val draft = makeNote().copy(title = title.trim().ifBlank { "Voice Note" })
                         onSave(draft); onAttach(draft.id, path); noteId = draft.id
                     } })
@@ -665,20 +689,6 @@ fun NoteReaderEditorScreen(
         )
     }
 
-    if (leaveConfirmOpen) {
-        AlertDialog(
-            onDismissRequest = { leaveConfirmOpen = false },
-            title = { Text("Save changes?") },
-            text = { Text("Your edits have not been saved yet.") },
-            confirmButton = { TextButton(onClick = { leaveConfirmOpen = false; saveAndView() }) { Text("Save") } },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = { leaveConfirmOpen = false }) { Text("Keep editing") }
-                    TextButton(onClick = { leaveConfirmOpen = false; onBack() }) { Text("Discard") }
-                }
-            }
-        )
-    }
 }
 
 @Composable
