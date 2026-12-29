@@ -279,7 +279,7 @@ private fun TransactionQuickAddSheet(
                         "Food" -> Icons.Filled.Fastfood
                         "Travel" -> Icons.Filled.DirectionsBus
                         "Groceries" -> Icons.Filled.ShoppingCart
-                        "Bills" -> Icons.Outlined.ReceiptLong
+                        "Bills" -> Icons.AutoMirrored.Filled.ReceiptLong
                         "Salary" -> Icons.Filled.AccountBalanceWallet
                         else -> Icons.Filled.Category
                     }
