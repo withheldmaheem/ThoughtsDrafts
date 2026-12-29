@@ -752,7 +752,7 @@ private fun HomeNotes(
         } else {
             LazyVerticalGrid(
                 state = gridState,
-                columns = GridCells.Fixed(if (layoutDensity == "COMPACT") 3 else 2),
+                columns = GridCells.Fixed(2),
                 modifier = Modifier.fillMaxSize(),
                 horizontalArrangement = Arrangement.spacedBy(spacing),
                 verticalArrangement = Arrangement.spacedBy(spacing),
@@ -813,7 +813,7 @@ private fun NoteCardV3(note: NoteEntity, list: Boolean, cardTilt: Boolean, layou
     val cardInk = if (noteBackgroundHex != null) Color(android.graphics.Color.parseColor(NoteColorPalette.textHex(notePalette.textKey, noteBackgroundHex))) else colors.ink
     val cardBackground = if (colors.isAmoled && notePalette.backgroundKey == "DEFAULT") colors.canvas else card
     Column(
-        itemModifier.fillMaxWidth().heightIn(min = if (list) 88.dp else 132.dp)
+        itemModifier.fillMaxWidth().then(if (list) Modifier.height(88.dp) else Modifier.heightIn(min = 132.dp))
             .softExtruded(cornerRadius = 5.dp)
             .background(cardBackground, RoundedCornerShape(5.dp))
             .then(if (colors.isAmoled) Modifier else Modifier.halftoneOverlay())
