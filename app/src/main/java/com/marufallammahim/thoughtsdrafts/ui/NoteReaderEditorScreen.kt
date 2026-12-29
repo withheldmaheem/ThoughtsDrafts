@@ -315,7 +315,7 @@ fun NoteReaderEditorScreen(
             .statusBarsPadding()
     ) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp).then(if (colors.isAmoled && paperColorKey !in listOf("DEFAULT", "IVORY")) Modifier.background(animatedAccent.copy(alpha = .10f)) else Modifier).padding(horizontal = 4.dp),
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).then(if (paletteSelection.backgroundKey != "DEFAULT") Modifier.background(animatedAccent.copy(alpha = if (colors.isAmoled) .14f else .10f)) else Modifier).padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = ::saveDraftAndLeave, modifier = Modifier.size(48.dp)) {
@@ -330,6 +330,21 @@ fun NoteReaderEditorScreen(
                 if (actionMode == ReaderMode.VIEW) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         IconButton(onClick = { paletteSheetOpen = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.Palette, contentDescription = "Paper color", tint = colors.ink) }
+                        val shareText = listOf(title.trim(), body.trim()).filter { it.isNotBlank() }.joinToString("\n\n")
+                        val shareEnabled = shareText.isNotBlank()
+                        IconButton(enabled = shareEnabled, onClick = {
+                            if (!shareEnabled) {
+                                android.widget.Toast.makeText(context, "No content to share", android.widget.Toast.LENGTH_SHORT).show()
+                                return@IconButton
+                            }
+                            val intent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, shareText) }
+                            try { context.startActivity(Intent.createChooser(intent, "Share note")) }
+                            catch (_: android.content.ActivityNotFoundException) {
+                                android.widget.Toast.makeText(context, "No app available to share", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        }, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.Outlined.Share, contentDescription = "Share note", tint = colors.ink.copy(alpha = if (shareEnabled) 1f else .38f))
+                        }
                         Box {
                             IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.Rounded.MoreVert, contentDescription = "More actions", tint = colors.ink) }
                             DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
