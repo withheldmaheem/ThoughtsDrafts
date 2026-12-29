@@ -860,7 +860,7 @@ private fun LedgerStrip(month: YearMonth, income: Long, expense: Long, currency:
         Icon(Icons.Filled.AccountBalanceWallet, contentDescription = null, tint = colors.ink)
         Column(Modifier.weight(1f).padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(month.month.name.lowercase().replaceFirstChar { it.uppercase() } + " Ledger", color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-            AnimatedContent(targetState = "+" + currency + TransactionMath.formatMinor(income) + "  •  −" + currency + formatMinorV3(expense), transitionSpec = { (slideInVertically(tween(MotionSpecs.CounterMillis)) { it / 2 } + fadeIn(tween(140))) togetherWith (slideOutVertically(tween(MotionSpecs.CounterMillis)) { -it / 2 } + fadeOut(tween(120))) }, label = "ledger-counter") { amountText ->
+            AnimatedContent(targetState = "+" + currency + TransactionMath.formatMinor(income) + "  •  −" + currency + TransactionMath.formatMinor(expense), transitionSpec = { (slideInVertically(tween(MotionSpecs.CounterMillis)) { it / 2 } + fadeIn(tween(140))) togetherWith (slideOutVertically(tween(MotionSpecs.CounterMillis)) { -it / 2 } + fadeOut(tween(120))) }, label = "ledger-counter") { amountText ->
                 Text(amountText, color = colors.mutedInk, fontSize = 11.sp)
             }
             Box(Modifier.fillMaxWidth().height(4.dp).background(if (income == 0L && expense == 0L) colors.border else colors.border.copy(alpha = .45f), RoundedCornerShape(50))) {
@@ -870,7 +870,7 @@ private fun LedgerStrip(month: YearMonth, income: Long, expense: Long, currency:
                 }
             }
         }
-        AnimatedContent(targetState = currency + formatMinorV3(balance), transitionSpec = { (slideInVertically(tween(MotionSpecs.CounterMillis)) { it / 2 } + fadeIn(tween(140))) togetherWith (slideOutVertically(tween(MotionSpecs.CounterMillis)) { -it / 2 } + fadeOut(tween(120))) }, label = "ledger-balance") { amountText ->
+        AnimatedContent(targetState = currency + TransactionMath.formatMinor(balance), transitionSpec = { (slideInVertically(tween(MotionSpecs.CounterMillis)) { it / 2 } + fadeIn(tween(140))) togetherWith (slideOutVertically(tween(MotionSpecs.CounterMillis)) { -it / 2 } + fadeOut(tween(120))) }, label = "ledger-balance") { amountText ->
             Text(amountText, color = colors.ink, fontWeight = FontWeight.Bold)
         }
     }
