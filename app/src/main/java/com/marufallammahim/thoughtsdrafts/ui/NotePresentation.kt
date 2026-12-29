@@ -1,5 +1,12 @@
 package com.marufallammahim.thoughtsdrafts.ui
 
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+
 data class ChecklistLine(val lineIndex: Int, val text: String, val checked: Boolean)
 
 object NotePresentation {
@@ -46,4 +53,27 @@ object NotePresentation {
     fun deleteCheckedItems(body: String): String = body.lines().filterNot { line ->
         checklistPrefix.find(line)?.groupValues?.get(1)?.equals("x", true) == true
     }.joinToString("\n").trimEnd()
+    fun headingLevel(line: String): Int = Regex("^(#{1,3})\\s+").find(line)?.groupValues?.get(1)?.length ?: 0
+
+    fun markdownAnnotatedLine(line: String): AnnotatedString = buildAnnotatedString {
+        var source = line
+        val heading = Regex("^#{1,3}\\s+").find(source)
+        if (heading != null) source = source.removeRange(heading.range)
+        val isBullet = source.startsWith("- ")
+        if (isBullet) source = source.removePrefix("- ")
+        if (isBullet) append("•  ")
+        val token = Regex("\\*\\*(.+?)\\*\\*|_([^_]+)_|\\x60([^\\x60]+)\\x60")
+        var cursor = 0
+        token.findAll(source).forEach { match ->
+            append(source.substring(cursor, match.range.first))
+            when {
+                match.groups[1] != null -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(match.groupValues[1]) }
+                match.groups[2] != null -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(match.groupValues[2]) }
+                else -> withStyle(SpanStyle(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)) { append(match.groupValues[3]) }
+            }
+            cursor = match.range.last + 1
+        }
+        append(source.substring(cursor))
+    }
+
 }
