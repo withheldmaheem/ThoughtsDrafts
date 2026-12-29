@@ -127,6 +127,7 @@ private enum class V3Tab(val label: String) {
     HOME("Home"), TODO("To-Do"), TRANSACTION("Transaction"), PROJECT("Project"), SETTINGS("Settings")
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ThoughtsDraftsAppV3(
     viewModel: NotesViewModel,

@@ -1,7 +1,6 @@
 package com.marufallammahim.thoughtsdrafts.ui
 
 import com.marufallammahim.thoughtsdrafts.data.TransactionMath
-
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -50,7 +49,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.marufallammahim.thoughtsdrafts.data.TransactionEntity
-import com.marufallammahim.thoughtsdrafts.data.TransactionMath
 import com.marufallammahim.thoughtsdrafts.ui.components.maskingTape
 import com.marufallammahim.thoughtsdrafts.ui.components.MotionSpecs
 import com.marufallammahim.thoughtsdrafts.ui.components.calmSelectionPop
@@ -58,6 +56,7 @@ import com.marufallammahim.thoughtsdrafts.ui.components.subtleShake
 import com.marufallammahim.thoughtsdrafts.ui.components.paperPress
 import com.marufallammahim.thoughtsdrafts.ui.components.softExtruded
 import com.marufallammahim.thoughtsdrafts.ui.theme.LocalThoughtsDraftsColors
+import java.math.BigDecimal
 import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.time.YearMonth
@@ -206,7 +205,7 @@ private fun TransactionRow(transaction: TransactionEntity, currencySymbol: Strin
             Text(transaction.title, color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1)
             Text(listOf(time, transaction.noteText).filter { it.isNotBlank() }.joinToString(" · "), color = colors.mutedInk, style = MaterialTheme.typography.labelSmall, maxLines = 1)
         }
-        Text((if (isIncome) "+" else "−") + currencySymbol + formatMinor(transaction.amountMinor), color = colors.ink, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text((if (isIncome) "+" else "−") + currencySymbol + TransactionMath.formatMinor(transaction.amountMinor), color = colors.ink, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
@@ -280,7 +279,7 @@ private fun TransactionQuickAddSheet(
                         "Food" -> Icons.Filled.Fastfood
                         "Travel" -> Icons.Filled.DirectionsBus
                         "Groceries" -> Icons.Filled.ShoppingCart
-                        "Bills" -> Icons.Filled.ReceiptLong
+                        "Bills" -> Icons.Outlined.ReceiptLong
                         "Salary" -> Icons.Filled.AccountBalanceWallet
                         else -> Icons.Filled.Category
                     }

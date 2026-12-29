@@ -104,6 +104,7 @@ import java.time.ZoneOffset
 private enum class ReaderMode { VIEW, EDIT }
 
 @OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NoteReaderEditorScreen(
     note: NoteEntity?,
@@ -758,36 +759,6 @@ fun NoteReaderEditorScreen(
         )
     }
 
-}
-
-@Composable
-private fun VoiceMemoPlaybackRowV3(path: String) {
-    val playback = remember(path) { AndroidVoicePlayback() }
-    var playing by remember(path) { mutableStateOf(false) }
-    DisposableEffect(playback) { onDispose { playback.stop() } }
-    val playScale by animateFloatAsState(if (playing) .85f else 1f, tween(120), label = "memo-play-pop")
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = {
-            if (playing) { playback.stop(); playing = false }
-            else {
-                val file = File(path)
-                if (file.isFile && file.length() > 0L) { playback.play(file) { playing = false }; playing = true }
-            }
-        }, modifier = Modifier.size(48.dp)) {
-            androidx.compose.animation.Crossfade(targetState = playing, animationSpec = tween(120), label = "memo-play-pause") { active ->
-                Icon(if (active) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = if (active) "Pause voice memo" else "Play voice memo", tint = LocalThoughtsDraftsColors.current.ink, modifier = Modifier.graphicsLayer { scaleX = playScale; scaleY = playScale })
-            }
-        }
-        AnimatedVisibility(visible = playing, enter = fadeIn(tween(120)), exit = fadeOut(tween(100))) {
-            val pulse = rememberInfiniteTransition(label = "memo-equalizer")
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                repeat(3) { index ->
-                    val height by pulse.animateFloat(4f, 11f + index * 2f, androidx.compose.animation.core.infiniteRepeatable(tween(240 + index * 30), repeatMode = RepeatMode.Reverse), label = "memo-bar-$index")
-                    Box(Modifier.width(2.5.dp).height(height.dp).background(LocalThoughtsDraftsColors.current.teal, RoundedCornerShape(50)))
-                }
-            }
-        }
-    }
     if (paletteSheetOpen) {
         ModalBottomSheet(onDismissRequest = { paletteSheetOpen = false }, containerColor = colors.surface) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -832,5 +803,36 @@ private fun VoiceMemoPlaybackRowV3(path: String) {
             }
         }
     }
+}
+
+@Composable
+private fun VoiceMemoPlaybackRowV3(path: String) {
+    val playback = remember(path) { AndroidVoicePlayback() }
+    var playing by remember(path) { mutableStateOf(false) }
+    DisposableEffect(playback) { onDispose { playback.stop() } }
+    val playScale by animateFloatAsState(if (playing) .85f else 1f, tween(120), label = "memo-play-pop")
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = {
+            if (playing) { playback.stop(); playing = false }
+            else {
+                val file = File(path)
+                if (file.isFile && file.length() > 0L) { playback.play(file) { playing = false }; playing = true }
+            }
+        }, modifier = Modifier.size(48.dp)) {
+            androidx.compose.animation.Crossfade(targetState = playing, animationSpec = tween(120), label = "memo-play-pause") { active ->
+                Icon(if (active) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = if (active) "Pause voice memo" else "Play voice memo", tint = LocalThoughtsDraftsColors.current.ink, modifier = Modifier.graphicsLayer { scaleX = playScale; scaleY = playScale })
+            }
+        }
+        AnimatedVisibility(visible = playing, enter = fadeIn(tween(120)), exit = fadeOut(tween(100))) {
+            val pulse = rememberInfiniteTransition(label = "memo-equalizer")
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                repeat(3) { index ->
+                    val height by pulse.animateFloat(4f, 11f + index * 2f, androidx.compose.animation.core.infiniteRepeatable(tween(240 + index * 30), repeatMode = RepeatMode.Reverse), label = "memo-bar-$index")
+                    Box(Modifier.width(2.5.dp).height(height.dp).background(LocalThoughtsDraftsColors.current.teal, RoundedCornerShape(50)))
+                }
+            }
+        }
+    }
+
 
 }
