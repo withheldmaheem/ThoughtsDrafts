@@ -269,7 +269,7 @@ fun NoteReaderEditorScreen(
     fun saveDraftAndLeave() {
         scope.launch {
             val hasContent = title.isNotBlank() || body.isNotBlank() || tags.isNotBlank() || attachments.isNotEmpty()
-            if (dirty && hasContent) {
+            if (dirty && (note != null || hasContent)) {
                 saveStatus = "Saving…"
                 onSave(makeNote())
                 saveStatus = "Saved"
@@ -280,7 +280,7 @@ fun NoteReaderEditorScreen(
 
     LaunchedEffect(title, tags, body, paperColorKey, reminderAt, pinned, projectId, attachments.size, dirty) {
         val hasContent = title.isNotBlank() || body.isNotBlank() || tags.isNotBlank() || attachments.isNotEmpty()
-        if (!dirty || !hasContent) return@LaunchedEffect
+        if (!dirty || (note == null && !hasContent)) return@LaunchedEffect
         saveStatus = "Saving…"
         kotlinx.coroutines.delay(700)
         onSave(makeNote())
@@ -289,7 +289,7 @@ fun NoteReaderEditorScreen(
 
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentDirty = rememberUpdatedState(dirty)
-    val currentHasContent = rememberUpdatedState(title.isNotBlank() || body.isNotBlank() || tags.isNotBlank() || attachments.isNotEmpty())
+    val currentHasContent = rememberUpdatedState(note != null || title.isNotBlank() || body.isNotBlank() || tags.isNotBlank() || attachments.isNotEmpty())
     val currentMakeNote = rememberUpdatedState(newValue = { makeNote() })
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
