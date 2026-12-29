@@ -110,3 +110,20 @@ Format: ID | Date | Branch | File/Component | Error/Mismatch | Root Cause | Exac
 | OBS-061 | 2026-12-29 | feat/v3-reader-editor-transactions | Motion/interaction pass across Compose shell, reader, transactions, tasks, projects, archive, Vault and settings | UI state changes were largely immediate and repeated screens used inconsistent feedback; sensitive content must never inherit decorative exit motion | Centralize motion timings/springs/haptics; add keyed item transitions, counters, selection/press feedback, bounded shake/strike/pulse effects, animated theme tokens and secure conditional visibility; lock/preview hiding remain immediate; Room v5 snapshots, BackupCodec and VaultCrypto are unchanged | Source/build verification passed in CI run #356 (52411568017), including Debug, JVM tests, Android-test compilation, lint and Release assembly; device visual/security QA remains pending. |
 
 | OBS-062 | 2026-12-29 | feat/v3-reader-editor-transactions | ThoughtsDraftsAppV3.kt, NoteReaderEditorScreen.kt, BatchBContent.kt, TransactionContent.kt | Home empty state was obscured; Undo/palette/backup/Vault enter animations were skipped; project grid left empty LazyColumn rows; settings selector allowed an empty-options division and had a 38dp hit area; transaction chip animation state was read inline; snackbar retained a non-null assertion | Empty state was composed as a sibling outside the list/grid content bounds; AnimatedVisibility was initialized with visible=true; Vault visibility was nested inside the unlocked branch; project rows each occupied a LazyColumn item even while hidden; SettingLineV3 divided by options.size without a guard; actionLabel was force-unwrapped | Overlay the empty state in a shared full-size Box; use nullable actionLabel.let; initialize snackbar and palette with MutableTransitionState; animate backup text with AnimatedContent; keep Vault AnimatedVisibility mounted outside the conditional with ExitTransition.None; group the project grid into one LazyColumn item; guard empty selector options and increase height to 48dp; hoist transaction chip animated colors | Initial CI run #355 (52411343098) exposed missing MutableTransitionState imports; imports corrected in commits c5d04884 and 14895c1d. Final CI run #356 (52411568017) passed debug assembly, JVM unit tests, Android-test Kotlin compilation, lintDebug, Release assembly and Room schema artifact upload. Android instrumentation execution and physical-device visual/security QA remain separate. |
+
+
+## v4 editor UX normalization fixes
+
+- Fixed top action stacking by explicitly arranging VIEW and EDIT actions in horizontal Rows.
+- Replaced the flat editor toolbar with a Paper-Zine floating dock and moved voice recording outside the scrollable editor body.
+- Removed root-level navigation/IME padding; the bottom dock owns both insets while the editor body receives weight.
+- Guarded empty-note sharing and added a user-visible empty-content message path.
+- Added automatic microphone permission request and a permanent-denial Settings route.
+- Added 700ms autosave and lifecycle/Back saves; normal note navigation no longer uses a destructive discard confirmation.
+- Restored the torn-paper ThoughtsDrafts shell header.
+- Added backward-compatible color-key decoding and 20×8 palette selection with Auto contrast.
+- Added display-only Markdown cleanup, checklist continuation/grouping, checked-item removal with Undo, and all-done title treatment.
+- Fixed task completion being delayed in a composable-scoped coroutine that could be cancelled by tab changes.
+- Moved attached voice memo presentation directly below note metadata.
+- Added offline templates, calendar diary, and two RemoteViews widgets with public-notes-only sticky note lookup.
+- Centralized minor-unit formatting and removed a release-signing non-null assertion.

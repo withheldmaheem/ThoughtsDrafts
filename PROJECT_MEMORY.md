@@ -240,3 +240,16 @@ Root cause: icon symbol unavailable through the declared Material icons artifact
 - CI run #355 (52411343098) caught missing imports for `MutableTransitionState`; added imports in both affected Kotlin files. Final run #356 (52411568017) passed the debug build/test/lint/Android-test compilation step and unsigned Release assembly. The Room schema artifact upload succeeded; the main-only APK upload was correctly skipped on this feature branch.
 - The successful CI command covered `:app:assembleDebug`, `:app:testDebugUnitTest`, `:app:compileDebugAndroidTestKotlin`, `:app:lintDebug`, and `:app:assembleRelease`. Instrumentation tests were compiled, not executed. Physical-device animation, TalkBack, theme and instant Vault/hidePreviews security acceptance remains pending.
 - The branch remains `feat/v3-reader-editor-transactions`; no new branch or `main` changes were made. Room schema snapshots `1.json`–`5.json`, `BackupCodec`, and `VaultCrypto` remain unchanged.
+
+
+## v4 editor UX normalization branch
+
+- Active work branch: \`feat/v4-editor-ux-normalize\`, created directly from \`feat/v3-reader-editor-transactions\`. Do not merge to \`main\` without explicit approval.
+- Kept Room schema snapshots \`1.json\`–\`5.json\`, \`BackupCodec\`, and \`VaultCrypto\` unchanged. No database migration is part of v4.
+- Existing \`paperColorKey\` now supports \`BG_KEY|TEXT_KEY\`; the legacy values \`DEFAULT\`, \`IVORY\`, \`MUSTARD\`, \`CORAL\`, and \`TEAL\` remain readable.
+- Added the 20-background / 8-text palette resolver with WCAG contrast-based Auto selection; editor and Home cards consume the same resolver.
+- Added reusable display-only Markdown and checklist presentation helpers, title fallback, checked-item grouping, and checklist Enter continuation.
+- Editor work includes horizontal top actions, a coral Save pill, weighted scroll body, inset-aware bottom dock, sticky voice recorder, microphone request/settings recovery, debounced/lifecycle draft saves, and attached memo chips near note metadata.
+- Home work includes the torn-paper shell header, first-line card titles, Markdown-clean previews, DataStore-backed grid/list and sort choices, and recent search chips.
+- Added compact offline templates, a local calendar diary, and standard RemoteViews quick-capture/sticky-note widgets. The sticky widget reads only the regular \`notes\` table; Vault rows are separate and never queried.
+- Remaining v4 work is tracked in TASK_CHECKLIST.md. Build and device verification must be recorded from actual results, not inferred from source changes.

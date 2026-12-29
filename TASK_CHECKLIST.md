@@ -361,3 +361,40 @@ Implementation and CI checks are marked [x] where verified. Device/instrumentati
 - [x] Hoist transaction chip animated colors out of Modifier expressions.
 - [x] Verify debug tasks and Release assembly in Android CI run #356 (52411568017); run passed. Android-test sources compiled, but instrumentation was not executed on an emulator/device.
 - [ ] Complete physical-device visual, accessibility and Vault lock/hidePreviews instant-redaction acceptance.
+
+
+## v4 editor UX normalization — \`feat/v4-editor-ux-normalize\`
+
+### Implemented in this branch
+- [x] Horizontal top-right action rows; 48dp controls and coral Save pill.
+- [x] Guard empty-note sharing.
+- [x] Weighted editor content and dock-owned navigation/IME insets; retain edge-to-edge and adjustResize.
+- [x] Paper-Zine dock with Voice, Checklist, Color, and formatting-strip toggle.
+- [x] Automatic RECORD_AUDIO request on Voice activation, inline denial state, and Settings deep link for permanent denial.
+- [x] Debounced autosave, Back save, and ON_PAUSE/ON_STOP save hooks; skip empty new drafts while allowing empty edits to existing notes.
+- [x] Restored torn-paper header across the main shell.
+- [x] 20 background / 8 text palette resolver, Auto WCAG contrast selection, legacy color decoding, and \`BG_KEY|TEXT_KEY\` storage.
+- [x] Home first-line title fallback, display-only Markdown cleanup, color-aware cards, list/grid control, sort preference, and recent-search persistence.
+- [x] Checklist grouping, checked-item delete with Undo snackbar, all-checked title treatment, and Enter continuation helper.
+- [x] Markdown heading/bold/italic/inline-code/bullet reading preview.
+- [x] Four note templates and offline calendar diary.
+- [x] Quick-capture and sticky-note RemoteViews widgets; widget queries are restricted to regular notes.
+- [x] Removed cancellable delayed task completion mutation; completion now persists immediately.
+- [x] Consolidated minor-unit formatting in TransactionMath.
+- [x] Removed a release-signing non-null assertion; release shrinking remains disabled pending keep-rule verification.
+- [x] Added focused palette, card-presentation, checklist, and Enter-continuation unit tests.
+
+### Not yet implemented / not claimed complete
+- [ ] Home long-press multi-select action bar (Pin / Color / Move to Project / Archive / Delete).
+- [ ] Home list-card and Transaction-row SwipeToDismissBox gestures with full directional Pin/Archive/Delete actions.
+- [ ] Search substring highlighting in Home cards and tag-chip navigation from reader to Home.
+- [ ] Full attached-audio duration display and explicit confirm-to-remove menu polish.
+- [ ] A full visual contrast audit for all manually selected text/background combinations (Auto is covered by unit tests).
+- [ ] Repo-wide confirmation that navigation-compose has zero references; dependency is intentionally retained until verified.
+- [ ] Compiler-warning review for all prior audit warnings and full R8/ProGuard keep-rule validation.
+
+### Verification
+- [ ] \`./gradlew :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin :app:lintDebug :app:assembleDebug\`
+- [ ] \`./gradlew :app:assembleRelease\`
+- [ ] Confirm current-head GitHub Actions run is green and inspect artifacts.
+- [ ] Device checks: keyboard/IME gap, RECORD_AUDIO dialog and permanent denial, widget add/resize/update/open, Room v4→v5 migration, animator scale 0, Vault 0ms lock.
