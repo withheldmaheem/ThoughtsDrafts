@@ -183,7 +183,7 @@ private fun TransactionRow(transaction: TransactionEntity, currencySymbol: Strin
         "Food" -> Icons.Filled.Fastfood
         "Travel" -> Icons.Filled.DirectionsBus
         "Groceries" -> Icons.Filled.ShoppingCart
-        "Bills" -> Icons.Filled.ReceiptLong
+        "Bills" -> Icons.Outlined.ReceiptLong
         "Salary" -> Icons.Filled.AccountBalanceWallet
         else -> Icons.Filled.Category
     }
