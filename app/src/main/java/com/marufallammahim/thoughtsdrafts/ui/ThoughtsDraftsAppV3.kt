@@ -81,6 +81,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -90,6 +91,7 @@ import com.marufallammahim.thoughtsdrafts.data.BackupRestorePreview
 import com.marufallammahim.thoughtsdrafts.data.NoteEntity
 import com.marufallammahim.thoughtsdrafts.data.ProjectEntity
 import com.marufallammahim.thoughtsdrafts.data.TransactionEntity
+import com.marufallammahim.thoughtsdrafts.data.TransactionMath
 import com.marufallammahim.thoughtsdrafts.data.VoiceMemoEntity
 import com.marufallammahim.thoughtsdrafts.security.VaultNoteContent
 import com.marufallammahim.thoughtsdrafts.security.VaultNotePayload
@@ -103,6 +105,7 @@ import com.marufallammahim.thoughtsdrafts.ui.components.halftoneOverlay
 import com.marufallammahim.thoughtsdrafts.ui.components.paperPress
 import com.marufallammahim.thoughtsdrafts.ui.components.PaperPillToggle
 import com.marufallammahim.thoughtsdrafts.ui.components.softExtruded
+import com.marufallammahim.thoughtsdrafts.ui.components.tornPaperHeader
 import com.marufallammahim.thoughtsdrafts.ui.theme.LocalThoughtsDraftsColors
 import com.marufallammahim.thoughtsdrafts.ui.theme.PaperPalette
 import java.time.YearMonth
@@ -419,9 +422,15 @@ fun ThoughtsDraftsAppV3(
                 Modifier.fillMaxSize().padding(padding).statusBarsPadding()
                     .padding(horizontal = 14.dp, vertical = 8.dp)
             ) {
+                Box(
+                    Modifier.fillMaxWidth().height(40.dp)
+                        .tornPaperHeader(paper = if (colors.isAmoled) colors.canvas else colors.paper, ink = colors.ink),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Text("ThoughtsDrafts", Modifier.padding(start = 12.dp), color = colors.ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.height(5.dp))
                 if (activeTab != V3Tab.SETTINGS) {
-                    Text("ThoughtsDrafts", color = colors.ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(9.dp))
                     Row(
                         Modifier.fillMaxWidth().height(46.dp)
                             .background(colors.surface, RoundedCornerShape(10.dp))
@@ -726,11 +735,19 @@ private fun NoteCardV3(note: NoteEntity, list: Boolean, cardTilt: Boolean, layou
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (hidePreviews) "Private note" else note.title.ifBlank { "Untitled" }, Modifier.weight(1f), color = colors.ink, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                if (hidePreviews) "Private note" else NotePresentation.homeCardTitle(note.title, note.body),
+                Modifier.weight(1f),
+                color = colors.ink,
+                fontWeight = FontWeight.Bold,
+                textDecoration = if (!hidePreviews && NotePresentation.allChecklistItemsChecked(note.body)) TextDecoration.LineThrough else TextDecoration.None,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
             if (note.pinned) Icon(Icons.Outlined.PushPin, contentDescription = "Pinned", tint = colors.ink, modifier = Modifier.size(16.dp).graphicsLayer { scaleX = pinScale.value; scaleY = pinScale.value; rotationZ = pinRotation.value })
             if (note.reminderAt != null) Icon(Icons.Outlined.Alarm, contentDescription = "Reminder set", tint = colors.ink, modifier = Modifier.size(16.dp))
         }
-        Text(if (hidePreviews) "Preview hidden" else note.body.ifBlank { "No additional text" }, color = colors.ink, maxLines = if (list) 2 else 4, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
+        Text(if (hidePreviews) "Preview hidden" else NotePresentation.homePreview(note.body), color = colors.ink, maxLines = if (list) 2 else 4, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Surface(color = if (colors.isAmoled) colors.surface else PaperPalette.WarmIvory, shape = RoundedCornerShape(50), border = androidx.compose.foundation.BorderStroke(1.dp, colors.border)) {
                 Text(note.category, Modifier.padding(horizontal = 7.dp, vertical = 3.dp), color = colors.ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
@@ -756,7 +773,7 @@ private fun LedgerStrip(month: YearMonth, income: Long, expense: Long, currency:
         Icon(Icons.Filled.AccountBalanceWallet, contentDescription = null, tint = colors.ink)
         Column(Modifier.weight(1f).padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(month.month.name.lowercase().replaceFirstChar { it.uppercase() } + " Ledger", color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-            AnimatedContent(targetState = "+" + currency + formatMinorV3(income) + "  •  −" + currency + formatMinorV3(expense), transitionSpec = { (slideInVertically(tween(MotionSpecs.CounterMillis)) { it / 2 } + fadeIn(tween(140))) togetherWith (slideOutVertically(tween(MotionSpecs.CounterMillis)) { -it / 2 } + fadeOut(tween(120))) }, label = "ledger-counter") { amountText ->
+            AnimatedContent(targetState = "+" + currency + TransactionMath.formatMinor(income) + "  •  −" + currency + formatMinorV3(expense), transitionSpec = { (slideInVertically(tween(MotionSpecs.CounterMillis)) { it / 2 } + fadeIn(tween(140))) togetherWith (slideOutVertically(tween(MotionSpecs.CounterMillis)) { -it / 2 } + fadeOut(tween(120))) }, label = "ledger-counter") { amountText ->
                 Text(amountText, color = colors.mutedInk, fontSize = 11.sp)
             }
             Box(Modifier.fillMaxWidth().height(4.dp).background(if (income == 0L && expense == 0L) colors.border else colors.border.copy(alpha = .45f), RoundedCornerShape(50))) {
@@ -1052,5 +1069,4 @@ private fun V3UndoSnackbar(data: SnackbarData, onUndoTick: () -> Unit) {
     }
 }
 
-private fun formatMinorV3(amount: Long): String =
-    java.text.DecimalFormat("#,##0.##").format(java.math.BigDecimal.valueOf(amount, 2))
+
