@@ -754,17 +754,15 @@ private fun NoteCardV3(note: NoteEntity, list: Boolean, cardTilt: Boolean, layou
         wasPinned = note.pinned
     }
     val dateLabel = remember(note.updatedAt) { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(note.updatedAt)) }
-    val card = when {
-        colors.isAmoled -> colors.paper
-        note.paperColorKey == "MUSTARD" -> PaperPalette.Mustard
-        note.paperColorKey == "CORAL" -> PaperPalette.Coral
-        note.paperColorKey == "TEAL" -> PaperPalette.Teal
-        else -> PaperPalette.WarmIvory
-    }
+    val notePalette = NoteColorPalette.decode(note.paperColorKey)
+    val noteBackgroundHex = NoteColorPalette.backgroundHex(notePalette.backgroundKey)
+    val card = noteBackgroundHex?.let { Color(android.graphics.Color.parseColor(it)) } ?: PaperPalette.WarmIvory
+    val cardInk = if (noteBackgroundHex != null) Color(android.graphics.Color.parseColor(NoteColorPalette.textHex(notePalette.textKey, noteBackgroundHex))) else colors.ink
+    val cardBackground = if (colors.isAmoled && notePalette.backgroundKey == "DEFAULT") colors.paper else card
     Column(
         itemModifier.fillMaxWidth().heightIn(min = if (list) 88.dp else 132.dp)
             .softExtruded(cornerRadius = 5.dp)
-            .background(if (colors.isAmoled) colors.paper else card, RoundedCornerShape(5.dp))
+            .background(cardBackground, RoundedCornerShape(5.dp))
             .then(if (colors.isAmoled) Modifier else Modifier.halftoneOverlay())
             .border(1.dp, colors.border.copy(alpha = .6f), RoundedCornerShape(5.dp))
             .graphicsLayer { rotationZ = tilt }
@@ -776,7 +774,7 @@ private fun NoteCardV3(note: NoteEntity, list: Boolean, cardTilt: Boolean, layou
             Text(
                 if (hidePreviews) "Private note" else NotePresentation.homeCardTitle(note.title, note.body),
                 Modifier.weight(1f),
-                color = colors.ink,
+                color = cardInk,
                 fontWeight = FontWeight.Bold,
                 textDecoration = if (!hidePreviews && NotePresentation.allChecklistItemsChecked(note.body)) TextDecoration.LineThrough else TextDecoration.None,
                 maxLines = 2,
@@ -785,10 +783,10 @@ private fun NoteCardV3(note: NoteEntity, list: Boolean, cardTilt: Boolean, layou
             if (note.pinned) Icon(Icons.Outlined.PushPin, contentDescription = "Pinned", tint = colors.ink, modifier = Modifier.size(16.dp).graphicsLayer { scaleX = pinScale.value; scaleY = pinScale.value; rotationZ = pinRotation.value })
             if (note.reminderAt != null) Icon(Icons.Outlined.Alarm, contentDescription = "Reminder set", tint = colors.ink, modifier = Modifier.size(16.dp))
         }
-        Text(if (hidePreviews) "Preview hidden" else NotePresentation.homePreview(note.body), color = colors.ink, maxLines = if (list) 2 else 4, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
+        Text(if (hidePreviews) "Preview hidden" else NotePresentation.homePreview(note.body), color = cardInk, maxLines = if (list) 2 else 4, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Surface(color = if (colors.isAmoled) colors.surface else PaperPalette.WarmIvory, shape = RoundedCornerShape(50), border = androidx.compose.foundation.BorderStroke(1.dp, colors.border)) {
-                Text(note.category, Modifier.padding(horizontal = 7.dp, vertical = 3.dp), color = colors.ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                Text(note.category, Modifier.padding(horizontal = 7.dp, vertical = 3.dp), color = cardInk, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
             }
             Text(dateLabel, color = colors.mutedInk, fontSize = 10.sp)
         }
