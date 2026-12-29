@@ -814,7 +814,7 @@ private fun NoteCardV3(note: NoteEntity, list: Boolean, cardTilt: Boolean, layou
     val cardInk = if (noteBackgroundHex != null) Color(android.graphics.Color.parseColor(NoteColorPalette.textHex(notePalette.textKey, noteBackgroundHex))) else colors.ink
     val cardBackground = if (colors.isAmoled && notePalette.backgroundKey == "DEFAULT") colors.canvas else card
     Column(
-        itemModifier.fillMaxWidth().then(if (list) Modifier.height(88.dp) else Modifier.heightIn(min = 132.dp))
+        itemModifier.fillMaxWidth().then(if (list) Modifier.height(100.dp) else Modifier.heightIn(min = 132.dp))
             .softExtruded(cornerRadius = 5.dp)
             .background(cardBackground, RoundedCornerShape(5.dp))
             .then(if (colors.isAmoled) Modifier else Modifier.halftoneOverlay())
@@ -837,7 +837,7 @@ private fun NoteCardV3(note: NoteEntity, list: Boolean, cardTilt: Boolean, layou
             if (note.pinned) Icon(Icons.Outlined.PushPin, contentDescription = "Pinned", tint = colors.ink, modifier = Modifier.size(16.dp).graphicsLayer { scaleX = pinScale.value; scaleY = pinScale.value; rotationZ = pinRotation.value })
             if (note.reminderAt != null) Icon(Icons.Outlined.Alarm, contentDescription = "Reminder set", tint = colors.ink, modifier = Modifier.size(16.dp))
         }
-        Text(text = if (hidePreviews) androidx.compose.ui.text.AnnotatedString("Preview hidden") else NotePresentation.highlightMatch(NotePresentation.homePreview(note.body), query), color = cardInk, maxLines = if (list) 2 else 4, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
+        Text(text = if (hidePreviews) androidx.compose.ui.text.AnnotatedString("Preview hidden") else NotePresentation.highlightMatch(NotePresentation.homePreview(note.body), query), color = cardInk, maxLines = if (list) 1 else 4, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Surface(color = if (colors.isAmoled) colors.surface else PaperPalette.WarmIvory, shape = RoundedCornerShape(50), border = androidx.compose.foundation.BorderStroke(1.dp, colors.border)) {
                 Text(note.category, Modifier.padding(horizontal = 7.dp, vertical = 3.dp), color = cardInk, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)

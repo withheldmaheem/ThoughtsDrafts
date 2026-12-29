@@ -126,4 +126,4 @@ Format: ID | Date | Branch | File/Component | Error/Mismatch | Root Cause | Exac
 - Fixed task completion being delayed in a composable-scoped coroutine that could be cancelled by tab changes.
 - Moved attached voice memo presentation directly below note metadata and added mm:ss duration labels.
 - Added offline templates, calendar diary, and two RemoteViews widgets with public-notes-only sticky note lookup.
-- Centralized minor-unit formatting and removed a release-signing non-null assertion.
+- Centralized minor-unit formatting, removed the verified-unused Navigation Compose app dependency, and removed a release-signing non-null assertion.

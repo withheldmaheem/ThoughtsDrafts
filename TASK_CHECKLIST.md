@@ -388,7 +388,7 @@ Implementation and CI checks are marked [x] where verified. Device/instrumentati
 - [ ] Home long-press multi-select action bar (Pin / Color / Move to Project / Archive / Delete).
 - [ ] Home list-card and Transaction-row SwipeToDismissBox gestures with full directional Pin/Archive/Delete actions.
 - [ ] A full visual contrast audit for all manually selected text/background combinations (Auto is covered by unit tests).
-- [ ] Repo-wide confirmation that navigation-compose has zero references; dependency is intentionally retained until verified.
+- [x] Scanned all 61 Kotlin files under `app/src`; no Navigation Compose references found, then removed the dependency from `app/build.gradle.kts`.
 - [ ] Compiler-warning review for all prior audit warnings and full R8/ProGuard keep-rule validation.
 
 ### Verification
