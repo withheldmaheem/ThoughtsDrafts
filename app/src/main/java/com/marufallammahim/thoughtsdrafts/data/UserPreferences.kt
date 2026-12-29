@@ -22,6 +22,8 @@ data class AppPreferences(
     val fontScale: String = "NORMAL",
     val layoutDensity: String = "COMFORTABLE",
     val viewMode: String = "GRID",
+    val sortMode: String = "UPDATED",
+    val recentSearches: List<String> = emptyList(),
     val currencySymbol: String = "৳"
 )
 
@@ -38,6 +40,8 @@ class UserPreferences(private val context: Context) {
         val fontScale = stringPreferencesKey("font_scale")
         val layoutDensity = stringPreferencesKey("layout_density")
         val viewMode = stringPreferencesKey("view_mode")
+        val sortMode = stringPreferencesKey("sort_mode")
+        val recentSearches = stringPreferencesKey("recent_searches")
         val currencySymbol = stringPreferencesKey("currency_symbol")
     }
 
@@ -53,6 +57,8 @@ class UserPreferences(private val context: Context) {
         fontScale = values[Keys.fontScale] ?: "NORMAL",
         layoutDensity = values[Keys.layoutDensity] ?: "COMFORTABLE",
         viewMode = values[Keys.viewMode] ?: "GRID",
+        sortMode = values[Keys.sortMode] ?: "UPDATED",
+        recentSearches = values[Keys.recentSearches]?.split("|")?.filter { it.isNotBlank() }?.take(6) ?: emptyList(),
         currencySymbol = values[Keys.currencySymbol] ?: "৳"
     )
 
@@ -72,6 +78,8 @@ class UserPreferences(private val context: Context) {
             values[Keys.fontScale] = next.fontScale
             values[Keys.layoutDensity] = next.layoutDensity
             values[Keys.viewMode] = next.viewMode
+            values[Keys.sortMode] = next.sortMode
+            values[Keys.recentSearches] = next.recentSearches.distinct().take(6).joinToString("|")
             values[Keys.currencySymbol] = next.currencySymbol
         }
     }
