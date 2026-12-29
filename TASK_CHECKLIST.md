@@ -242,11 +242,11 @@ Never remove items. Add new items and use [~] only with an explanation.
 - [ ] Complete remaining detailed motion polish: press shadow-depth collapse, card straighten/lift, animated tape entry/exit, focus-sensitive search recess + clear affordance, drawn checkmark/strike progression, priority-pill entry, waveform interpolation/recording pulse, save-state morph and animated Vault lock test.
 - [x] Run the corrected Batch A CI on `feat/v2-motion-and-checklist-complete`; the first run 52032587737 failed at Kotlin compilation because `animateItem` was incorrectly imported as a top-level extension. The scope receiver supplies it; imports have been removed. Verify build, JVM tests, androidTest source compilation, lint, release assembly and schema artifact.
 - [ ] Device QA: animator scale 0/1/10, haptics preference, AMOLED no-shadow behavior, navigation/press feel, Vault lock instant hide and visual regressions.
-- [x] Keep the Debug APK upload guarded by exact `push` + `refs/heads/main`; feature/PR runs must not upload APKs.
+- [x] Historical: Debug APK upload was main-only at that stage. Superseded by the current workflow allowlist for main, v4 and feat/ui-ux-and-audit-fixes.
 
 
 ## Phase 0 source audit (2026-12-27)
-Sections 2–13 (items 8–108) were audited against the source. The Phase 0 backup import fix and exact main-only APK guard are merged in commit 8c414764c97ff9a82bfbf6bf52e60337435cedd3 after green CI run 52034245943. This does not change the v2 Batch A status or imply device verification.
+Sections 2–13 (items 8–108) were audited against the source. The Phase 0 backup import fix and the then-current main-only APK guard were merged in commit 8c414764c97ff9a82bfbf6bf52e60337435cedd3 after green CI run 52034245943. The guard was later expanded to selected feature branches; this does not change the v2 Batch A status or imply device verification.
 - Shared shell, three themes, five destinations, notes/tasks flows, FTS4, repository dispatcher, ciphertext-only Vault storage, SAF backup formats and MediaRecorder/MediaPlayer adapters exist in source.
 - Partial gaps remain in compact 3×3 layout, note metadata, task edit/delete/due-date UX, editor autosave/history/formatting, dedicated Project persistence, settings statistics/About, encrypted backups, voice memo metadata/pause-resume, and broader ViewModel/Compose/accessibility tests.
 - Android instrumentation source compilation is not execution. Migration, crypto, biometric, FLAG_SECURE, SAF provider, audio and screenshot acceptance remain device-only.
@@ -418,3 +418,42 @@ Implementation and CI checks are marked [x] where verified. Device/instrumentati
 - [x] Merge commit: `cc132a376561e9e8145522bb20634435bdc3414a`.
 - [x] Preserve Room schema snapshots `1.json`–`5.json`, `BackupCodec`, and `VaultCrypto`; no protected files were deleted in the merge.
 - [ ] Confirm main-branch Android CI completes and uploads the Debug APK artifact.
+
+
+## UI/UX and audit remediation — feat/ui-ux-and-audit-fixes (2026-12-29)
+
+### Branch and protected contracts
+- [x] Create feat/ui-ux-and-audit-fixes directly from main commit 0d03b75775ca927c3b05aee1e29bed4e4c9594c1.
+- [x] Keep main, feat/v3-reader-editor-transactions and feat/v4-editor-ux-normalize out of scope.
+- [x] Preserve Room schema snapshots 1.json–5.json, data/BackupCodec.kt and security/VaultCrypto.kt.
+- [ ] Verify zero !!, zero unconditional AnimatedVisibility(true), no Navigation Compose and no deprecated ReceiptLong references across all production Kotlin files.
+
+### Privacy, correctness and restore
+- [ ] Verify widget and notification hidePreviews redaction on Android devices.
+- [ ] Verify stale alarm intents are rejected and rescheduled alarms are delivered correctly.
+- [ ] Verify four-type restore preview and post-restore widget refresh on device.
+- [ ] Execute Room v1→v5 migration instrumentation, including fail-closed legacy Vault rows.
+- [ ] Verify project detach/delete rollback behavior with Room instrumentation.
+- [ ] Verify Home, Project and Recent pending-delete filtering plus Undo and open guards.
+
+### Voice memo and editor
+- [x] Execute JVM tests for voice normalization, labels, controller lifecycle, metering exceptions, pending-pause stop race and disposal finalization.
+- [ ] Verify MediaRecorder start/stop/pause/resume/play on physical Redmi/Xiaomi, Realme, Samsung and emulator hardware where available.
+- [ ] Verify audio-focus loss auto-pause and manual resume.
+- [ ] Verify Gemini-style waveform motion and 45ms meter sampling on a physical device.
+- [ ] Verify playback errors are surfaced without crashes and metadata loading remains off the main thread.
+
+### UI/UX and accessibility
+- [ ] Verify 60dp Paper-Zine header spacing and torn-paper visual on Light/Paper/AMOLED.
+- [ ] Verify Home pull-down search reveal/collapse feel, tag navigation and focus/query keep-open behavior.
+- [ ] Verify search never appears on To-Do, Transaction, Project, Settings or the full-screen editor.
+- [ ] Verify dark-note text readability, editor bottom dock IME insets and View-mode Edit pill insets.
+- [ ] Verify 48dp touch targets, TalkBack semantics, large font scaling and no clipped labels.
+- [ ] Verify Animator duration scale 0 behavior and Vault 0ms lock/redaction.
+
+### Build and release
+- [x] Run ./gradlew :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin :app:lintDebug :app:assembleDebug — CI run 52521126624 passed.
+- [x] Run ./gradlew :app:assembleRelease — CI run 52521126624 passed.
+- [x] Confirm feature-branch GitHub Actions run 52521126624 passed and Debug APK artifact 18144157803 was uploaded.
+- [x] Keep R8 minification and resource shrinking disabled; no verified keep-rule set exists yet.
+- [ ] Physical-device checks remain pending until performed; Android-test source compilation does not count as instrumentation execution.

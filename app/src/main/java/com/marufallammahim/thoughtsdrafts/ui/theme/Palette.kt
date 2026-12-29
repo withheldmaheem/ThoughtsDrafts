@@ -32,6 +32,12 @@ object PaperPalette {
     val AmoledBorder = Color(0xFF414141)
     val AmoledInk = Color(0xFFF4F2EA)
     val AmoledMutedInk = Color(0xFFB7B7B0)
+    val ZineIvory = Color(0xFFFAF4E1)
+    val ZineInk = Color(0xFF1F1F1C)
+    val ZineCoral = Color(0xFFE08E79)
+    val ZineMustard = Color(0xFFE6C665)
+    val ZineAmoledSurface = Color(0xFF151614)
+    val ZineCream = Color(0xFFF4F2EA)
 }
 data class ThoughtsDraftsColors(
     val canvas: Color, val surface: Color, val paper: Color,

@@ -34,9 +34,14 @@ class ProjectRepositoryTest {
         assertTrue(dao.observeProjects().first().isEmpty())
         assertTrue(dao.getProject("p1")!!.archived)
     }
-    @Test fun deleteDetachesNotesBeforeDeletingProject() = runBlocking {
+    @Test fun deleteRunsDetachAndDeleteInsideInjectedTransaction() = runBlocking {
         val dao = FakeProjectDao().apply { upsertProject(ProjectEntity("p1", "Project")); attached["n1"] = "p1" }
-        ProjectRepository(dao).delete("p1")
+        var transactionEntered = false
+        ProjectRepository(dao, runInTransaction = { block ->
+            transactionEntered = true
+            block()
+        }).delete("p1")
+        assertTrue(transactionEntered)
         assertNull(dao.attached["n1"])
         assertNull(dao.getProject("p1"))
         assertTrue(dao.detachedBeforeDelete)

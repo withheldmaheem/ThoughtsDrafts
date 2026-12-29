@@ -45,7 +45,7 @@ class NotesViewModel private constructor(
     constructor(application: Application) : this(application, NotesDatabase.get(application), Unit)
     constructor(application: Application, database: NotesDatabase) : this(application, database, Unit)
     private val repository = NotesRepository(database.notesDao())
-    private val projectRepository = ProjectRepository(database.projectDao())
+    private val projectRepository = ProjectRepository(database.projectDao(), database = database)
     private val vaultRepository = VaultRepository(database.vaultDao(), VaultCrypto(), VaultSession.appSession)
     private val reminderScheduler = ReminderScheduler(application.applicationContext)
     private val query = MutableStateFlow("")
@@ -197,7 +197,11 @@ class NotesViewModel private constructor(
         )
 
     suspend fun previewRestore(snapshot: BackupSnapshot): BackupRestorePreview =
-        repository.previewRestore(snapshot)
+        repository.previewRestore(
+            snapshot = snapshot,
+            existingProjects = projectRepository.exportProjects(),
+            existingTransactions = database.transactionDao().getAll()
+        )
 
     suspend fun restoreSnapshot(snapshot: BackupSnapshot) {
         database.withTransaction {
@@ -207,7 +211,11 @@ class NotesViewModel private constructor(
             database.transactionDao().upsertAll(snapshot.transactions)
         }
         val now = System.currentTimeMillis()
-        snapshot.notes.filter { !it.archived && it.reminderAt != null && it.reminderAt > now }.forEach(::syncReminder)
+        snapshot.notes.forEach { note ->
+            if (!note.archived && note.reminderAt != null && note.reminderAt > now) syncReminder(note)
+            else reminderScheduler.cancelReminder(note.id)
+        }
+        StickyNoteWidgetProvider.refresh(getApplication())
     }
 
     suspend fun saveVaultNote(text: String, id: String? = null) =

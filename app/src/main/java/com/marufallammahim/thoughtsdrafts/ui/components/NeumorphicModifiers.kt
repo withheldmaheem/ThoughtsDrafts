@@ -9,10 +9,12 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -35,7 +37,7 @@ import com.marufallammahim.thoughtsdrafts.ui.theme.PaperPalette
 object FolderTabShape : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
         val tab = with(density) { 8.dp.toPx() }
-        val radius = with(density) { 8.dp.toPx() }
+        val radius = with(density) { 16.dp.toPx() }
         val path = Path().apply {
             moveTo(0f, tab + radius)
             quadraticTo(0f, tab, radius, tab)
@@ -206,12 +208,26 @@ fun PaperPillToggle(checked: Boolean, onChecked: (Boolean) -> Unit) {
     val colors = LocalThoughtsDraftsColors.current
     val offset by animateDpAsState(if (checked) 22.dp else 3.dp, animationSpec = spring(), label = "paper-pill-toggle")
     Box(
-        Modifier.size(42.dp, 22.dp)
-            .background(if (checked) colors.teal else if (colors.isAmoled) colors.surface else Color(0xFFB9B29E), RoundedCornerShape(50))
-            .then(if (colors.isAmoled && !checked) Modifier.border(1.dp, colors.border, RoundedCornerShape(50)) else Modifier)
-            .paperPress(onClick = { onChecked(!checked) }),
-        contentAlignment = androidx.compose.ui.Alignment.CenterStart
+        Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).paperPress(onClick = { onChecked(!checked) }),
+        contentAlignment = androidx.compose.ui.Alignment.Center
     ) {
-        Box(Modifier.padding(start = offset).size(16.dp).background(if (colors.isAmoled) PaperPalette.AmoledInk else Color(0xFFFAF9F5), CircleShape))
+        Box(
+            Modifier.size(42.dp, 22.dp)
+                .background(if (checked) colors.teal else if (colors.isAmoled) colors.surface else Color(0xFFB9B29E), RoundedCornerShape(50))
+                .then(if (colors.isAmoled && !checked) Modifier.border(1.dp, colors.border, RoundedCornerShape(50)) else Modifier),
+            contentAlignment = androidx.compose.ui.Alignment.CenterStart
+        ) {
+            Box(Modifier.padding(start = offset).size(16.dp).background(if (colors.isAmoled) PaperPalette.AmoledInk else Color(0xFFFAF9F5), CircleShape))
+        }
     }
+}
+
+
+/** Low, warm paper shadow for the compact zine masthead. */
+fun Modifier.paperCutoutShadow(): Modifier = graphicsLayer {
+    shadowElevation = 4.dp.toPx()
+    shape = RoundedCornerShape(3.dp)
+    clip = false
+    ambientShadowColor = Color(0x1F1F1C)
+    spotShadowColor = Color(0x1F1F1C)
 }

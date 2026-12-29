@@ -68,6 +68,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.marufallammahim.thoughtsdrafts.data.NoteEntity
@@ -261,9 +262,9 @@ fun BatchBProjectContent(
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             item(key = "project-grid") {
                 AnimatedVisibility(visible = selectedProjectId == null, enter = slideInHorizontally(tween(180)) { -it / 5 } + fadeIn(tween(180)), exit = slideOutHorizontally(tween(160)) { -it } + fadeOut(tween(140))) {
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 projects.chunked(3).forEach { rowProjects ->
-                Row(Modifier.animateItem().fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.animateItem().fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     rowProjects.forEach { p ->
                         val countFlow = remember(p.id) { observeActiveNoteCount(p.id) }
                         val activeCount by countFlow.collectAsState(initial = 0)
@@ -280,16 +281,16 @@ fun BatchBProjectContent(
                         var folderPressed by remember(p.id) { mutableStateOf(false) }
                         val folderLift by animateDpAsState(if (folderPressed) 5.dp else 0.dp, MotionSpecs.SlideSpring, label = "project-folder-lift")
                         val folderBorder by animateColorAsState(if (folderPressed) colors.ink else colors.border, tween(120), label = "project-folder-border")
-                        Box(Modifier.weight(1f).heightIn(min = 112.dp).clip(FolderTabShape).graphicsLayer { shadowElevation = folderLift.toPx() }.softExtruded(cornerRadius = 8.dp)
+                        Box(Modifier.weight(1f).heightIn(min = 112.dp).clip(FolderTabShape).graphicsLayer { shadowElevation = folderLift.toPx() }.softExtruded(cornerRadius = 16.dp)
                             .background(folderColor, FolderTabShape)
                             .border(1.dp, folderBorder, FolderTabShape)
                             .then(if (colors.isAmoled) Modifier else Modifier.maskingTape(widthFraction = .22f, angleDegrees = 12f))
                             .paperPress(onPressState = { folderPressed = it }, onClick = { onSelectProject(p.id) }).padding(start = 9.dp, top = 19.dp, end = 7.dp, bottom = 7.dp)) {
                             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(p.name, Modifier.weight(1f), color = colors.ink, fontWeight = FontWeight.Bold, maxLines = 1)
+                                    Text(p.name, Modifier.weight(1f), color = colors.ink, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Box {
-                                        IconButton(onClick = { menuProjectId = p.id }, modifier = Modifier.size(40.dp)) {
+                                        IconButton(onClick = { menuProjectId = p.id }, modifier = Modifier.size(48.dp)) {
                                             Icon(Icons.Outlined.MoreVert, contentDescription = "Project actions", tint = colors.ink, modifier = Modifier.size(17.dp))
                                         }
                                         DropdownMenu(expanded = menuProjectId == p.id, onDismissRequest = { menuProjectId = null }) {

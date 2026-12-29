@@ -1,6 +1,11 @@
 package com.marufallammahim.thoughtsdrafts.ui
 
 import android.content.Intent
+import android.content.Context
+import android.content.ContextWrapper
+import android.net.Uri
+import android.provider.Settings
+import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -78,6 +83,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.core.app.ActivityCompat
 import com.marufallammahim.thoughtsdrafts.data.NoteEntity
 import com.marufallammahim.thoughtsdrafts.security.VaultNotePayload
 import androidx.core.app.NotificationManagerCompat
@@ -99,6 +105,10 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
+import kotlin.coroutines.resume
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.marufallammahim.thoughtsdrafts.media.friendlyVoiceMemoLabel
 import android.media.MediaMetadataRetriever
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -154,7 +164,9 @@ fun NoteReaderEditorScreen(
     var projectPickerOpen by remember { mutableStateOf(false) }
     var vaultConfirmOpen by remember { mutableStateOf(false) }
     var deleteConfirmOpen by remember { mutableStateOf(false) }
-    var showAudioPanel by rememberSaveable(sessionId) { mutableStateOf(startAudioPanel) }
+    var showAudioPanel by rememberSaveable(sessionId) { mutableStateOf(false) }
+    var voicePermissionDenied by rememberSaveable(sessionId) { mutableStateOf(false) }
+    var voicePermissionPermanentlyDenied by rememberSaveable(sessionId) { mutableStateOf(false) }
     var audioRecordingActive by rememberSaveable(sessionId) { mutableStateOf(false) }
     var showFormatStrip by remember { mutableStateOf(false) }
     var checkedExpanded by rememberSaveable(sessionId) { mutableStateOf(false) }
@@ -169,6 +181,31 @@ fun NoteReaderEditorScreen(
     val redoNudge = remember { Animatable(0f) }
     val checklistPulse = remember { Animatable(1f) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> reminderPermissionDenied = !granted }
+    val microphonePermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        voicePermissionDenied = !granted
+        val activity = context.findActivityForVoicePermission()
+        voicePermissionPermanentlyDenied = !granted && activity != null &&
+            !ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.RECORD_AUDIO)
+        if (granted) {
+            voicePermissionPermanentlyDenied = false
+            showAudioPanel = true
+        }
+    }
+    fun requestVoicePanel() {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            voicePermissionDenied = false
+            voicePermissionPermanentlyDenied = false
+            showAudioPanel = true
+        } else {
+            voicePermissionDenied = false
+            try {
+                microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            } catch (_: IllegalStateException) {
+                voicePermissionDenied = true
+                voicePermissionPermanentlyDenied = false
+            }
+        }
+    }
     val titleFocus = remember { FocusRequester() }
     val bodyFocus = remember { FocusRequester() }
     val body = bodyValue.text
@@ -292,6 +329,31 @@ fun NoteReaderEditorScreen(
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(startAudioPanel, lifecycleOwner, sessionId) {
+        if (startAudioPanel) {
+            suspend fun requestAfterResume() {
+                androidx.compose.runtime.withFrameNanos { }
+                requestVoicePanel()
+            }
+            if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                requestAfterResume()
+            } else {
+                kotlinx.coroutines.suspendCancellableCoroutine<Unit> { continuation ->
+                    val resumeObserver = object : LifecycleEventObserver {
+                        override fun onStateChanged(source: androidx.lifecycle.LifecycleOwner, event: Lifecycle.Event) {
+                            if (event == Lifecycle.Event.ON_RESUME && continuation.isActive) {
+                                source.lifecycle.removeObserver(this)
+                                continuation.resume(Unit)
+                            }
+                        }
+                    }
+                    lifecycleOwner.lifecycle.addObserver(resumeObserver)
+                    continuation.invokeOnCancellation { lifecycleOwner.lifecycle.removeObserver(resumeObserver) }
+                }
+                requestAfterResume()
+            }
+        }
+    }
     val currentDirty = rememberUpdatedState(dirty)
     val currentHasContent = rememberUpdatedState(note != null || title.isNotBlank() || body.isNotBlank() || tags.isNotBlank() || attachments.isNotEmpty())
     val currentMakeNote = rememberUpdatedState(newValue = { makeNote() })
@@ -406,7 +468,7 @@ fun NoteReaderEditorScreen(
                     Spacer(Modifier.height(6.dp))
                     val metadata = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(note?.updatedAt ?: System.currentTimeMillis()))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(metadata + " • " + body.length + " chars • " + saveStatus, color = colors.mutedInk.copy(alpha = .65f), fontSize = 11.sp)
+                        Text(metadata + " • " + body.length + " chars • " + saveStatus, color = animatedTextColor.copy(alpha = .68f), fontSize = 11.sp)
                         AnimatedVisibility(visible = reminderAt != null, enter = fadeIn(tween(160)) + scaleIn(tween(160)), exit = fadeOut(tween(120))) {
                             reminderAt?.let {
                             Surface(color = if (colors.isAmoled) colors.surface else PaperPalette.WarmIvory, shape = RoundedCornerShape(50)) {
@@ -429,8 +491,8 @@ fun NoteReaderEditorScreen(
                     }
                     if (attachments.isNotEmpty()) {
                         Spacer(Modifier.height(18.dp))
-                        Text("Voice memos", color = colors.ink, fontWeight = FontWeight.Bold)
-                        attachments.forEach { memo ->
+                        Text("Voice memos", color = animatedTextColor, fontWeight = FontWeight.Bold)
+                        attachments.forEachIndexed { memoIndex, memo ->
                             Row(
                                 Modifier.fillMaxWidth().heightIn(min = 48.dp)
                                     .background(colors.surface, RoundedCornerShape(14.dp))
@@ -439,7 +501,7 @@ fun NoteReaderEditorScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(Icons.Outlined.GraphicEq, contentDescription = "Voice memo", tint = colors.ink)
-                                Text(memo.filePath.substringAfterLast('/'), Modifier.weight(1f).padding(start = 8.dp), color = colors.ink, maxLines = 1)
+                                Text(friendlyVoiceMemoLabel(memoIndex, attachments.size), Modifier.weight(1f).padding(start = 8.dp), color = colors.ink, maxLines = 1)
                                 VoiceMemoPlaybackRowV3(memo.filePath)
                                 Box {
                                     IconButton(onClick = { memoMenuId = memo.id }, modifier = Modifier.size(48.dp)) {
@@ -477,8 +539,8 @@ fun NoteReaderEditorScreen(
                                     val textAlpha by animateFloatAsState(if (checked) .5f else 1f, tween(MotionSpecs.CheckboxMillis), label = "check-alpha")
                                     Text(label, Modifier.weight(1f).drawWithContent {
                                         drawContent()
-                                        if (strikeProgress > 0f) drawLine(colors.ink.copy(alpha = .65f), androidx.compose.ui.geometry.Offset(0f, size.height / 2f), androidx.compose.ui.geometry.Offset(size.width * strikeProgress, size.height / 2f), 1.5.dp.toPx())
-                                    }.graphicsLayer { alpha = textAlpha }.clickable { mode = ReaderMode.EDIT; scope.launch { bodyFocus.requestFocus(); bodyFlash.snapTo(1f); bodyFlash.animateTo(0f, tween(240)) } }, color = colors.ink, fontSize = 16.sp)
+                                        if (strikeProgress > 0f) drawLine(animatedTextColor.copy(alpha = .65f), androidx.compose.ui.geometry.Offset(0f, size.height / 2f), androidx.compose.ui.geometry.Offset(size.width * strikeProgress, size.height / 2f), 1.5.dp.toPx())
+                                    }.graphicsLayer { alpha = textAlpha }.clickable { mode = ReaderMode.EDIT; scope.launch { bodyFocus.requestFocus(); bodyFlash.snapTo(1f); bodyFlash.animateTo(0f, tween(240)) } }, color = animatedTextColor, fontSize = 16.sp)
                                 }
                                 }
                             }
@@ -498,7 +560,7 @@ fun NoteReaderEditorScreen(
                     }
                     if (checkedChecklistItems.isNotEmpty()) {
                         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Checked items (" + checkedChecklistItems.size + ")", Modifier.weight(1f), color = colors.mutedInk, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            Text("Checked items (" + checkedChecklistItems.size + ")", Modifier.weight(1f), color = animatedTextColor.copy(alpha = .72f), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                             TextButton(onClick = {
                                 val previousBody = body
                                 val updated = NotePresentation.deleteCheckedItems(body)
@@ -534,7 +596,7 @@ fun NoteReaderEditorScreen(
                                             updateBody(TextFieldValue(updated, TextRange(updated.length)))
                                             scope.launch { onSave(makeNote(bodyOverride = updated)) }
                                         })
-                                        Text(item.text, Modifier.weight(1f), color = colors.mutedInk.copy(alpha = .55f), textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough, fontSize = 15.sp)
+                                        Text(item.text, Modifier.weight(1f), color = animatedTextColor.copy(alpha = .55f), textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough, fontSize = 15.sp)
                                     }
                                 }
                             }
@@ -552,7 +614,7 @@ fun NoteReaderEditorScreen(
                         cursorBrush = SolidColor(animatedTextColor),
                         decorationBox = { inner -> Box { if (title.isEmpty()) Text("Title", color = animatedTextColor.copy(alpha = .50f), fontSize = 24.sp, fontWeight = FontWeight.Bold); inner() } }
                     )
-                    Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(note?.updatedAt ?: System.currentTimeMillis())) + " • " + body.length + " chars • " + saveStatus, color = colors.mutedInk.copy(alpha = .65f), fontSize = 11.sp)
+                    Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(note?.updatedAt ?: System.currentTimeMillis())) + " • " + body.length + " chars • " + saveStatus, color = animatedTextColor.copy(alpha = .68f), fontSize = 11.sp)
                     BasicTextField(
                         value = tags,
                         onValueChange = { tags = it },
@@ -577,11 +639,26 @@ fun NoteReaderEditorScreen(
 
         if (mode == ReaderMode.EDIT) {
             Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding()) {
+                if (voicePermissionDenied && !showAudioPanel) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Microphone access is needed to record a voice memo.", Modifier.weight(1f), color = colors.mutedInk, style = MaterialTheme.typography.bodySmall)
+                        if (voicePermissionPermanentlyDenied) {
+                            TextButton(onClick = {
+                                val settingsIntent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))
+                                try { context.startActivity(settingsIntent) } catch (_: Exception) { }
+                            }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Open Settings", color = colors.coral) }
+                        } else {
+                            TextButton(onClick = ::requestVoicePanel, modifier = Modifier.heightIn(min = 48.dp)) { Text("Try again", color = colors.coral) }
+                        }
+                    }
+                }
                 AnimatedVisibility(visible = showAudioPanel, enter = expandVertically(tween(180)) + fadeIn(tween(160)), exit = shrinkVertically(tween(140)) + fadeOut(tween(110))) {
-                    VoiceMemoPanel(autoStart = showAudioPanel, onRecordingStateChanged = { audioRecordingActive = it }, onSaved = { path -> scope.launch {
+                    VoiceMemoPanel(autoStart = showAudioPanel, onRequestPermission = ::requestVoicePanel, onRecordingStateChanged = { audioRecordingActive = it }, onSaved = { path ->
                         val draft = makeNote().copy(title = title.trim().ifBlank { "Voice Note" })
-                        onSave(draft); onAttach(draft.id, path); noteId = draft.id
-                    } })
+                        onSave(draft)
+                        onAttach(draft.id, path)
+                        noteId = draft.id
+                    })
                 }
                 AnimatedVisibility(visible = showFormatStrip, enter = expandVertically(tween(160)) + fadeIn(tween(140)), exit = shrinkVertically(tween(120)) + fadeOut(tween(100))) {
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -591,7 +668,13 @@ fun NoteReaderEditorScreen(
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).height(56.dp).softExtruded(cornerRadius = 24.dp).background(colors.surface, RoundedCornerShape(24.dp)).border(1.dp, colors.border, RoundedCornerShape(24.dp)).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
-                    IconButton(onClick = { if (!audioRecordingActive) showAudioPanel = !showAudioPanel }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.GraphicEq, contentDescription = "Voice", tint = colors.ink) }
+                    IconButton(onClick = { if (showAudioPanel) showAudioPanel = false else requestVoicePanel() }, modifier = Modifier.size(48.dp)) {
+                        Icon(
+                            Icons.Outlined.GraphicEq,
+                            contentDescription = if (audioRecordingActive) "Hide voice strip and save recording" else "Voice",
+                            tint = colors.ink
+                        )
+                    }
                     IconButton(onClick = { updateBody(EditorFormatting.apply(bodyValue, "- [ ] ")) }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.CheckBox, contentDescription = "Checklist", tint = colors.ink) }
                     IconButton(onClick = { paletteSheetOpen = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.Palette, contentDescription = "Color", tint = colors.ink) }
                     TextButton(onClick = { showFormatStrip = !showFormatStrip }, modifier = Modifier.size(48.dp)) { Text("T", color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 20.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif) }
@@ -814,17 +897,21 @@ fun NoteReaderEditorScreen(
 private fun VoiceMemoPlaybackRowV3(path: String) {
     val playback = remember(path) { AndroidVoicePlayback() }
     val colors = LocalThoughtsDraftsColors.current
-    val durationLabel = remember(path) {
-        val retriever = MediaMetadataRetriever()
-        val duration = try {
-            retriever.setDataSource(path)
-            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
-        } catch (_: Exception) {
-            0L
-        } finally {
-            retriever.release()
+    val context = LocalContext.current
+    var durationLabel by remember(path) { mutableStateOf("0:00") }
+    LaunchedEffect(path) {
+        val duration = withContext(Dispatchers.IO) {
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(path)
+                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+            } catch (_: Exception) {
+                0L
+            } finally {
+                try { retriever.release() } catch (_: Exception) { }
+            }
         }
-        "%d:%02d".format(java.util.Locale.getDefault(), duration / 60_000L, (duration / 1_000L) % 60L)
+        durationLabel = "%d:%02d".format(java.util.Locale.getDefault(), duration / 60_000L, (duration / 1_000L) % 60L)
     }
     var playing by remember(path) { mutableStateOf(false) }
     DisposableEffect(playback) { onDispose { playback.stop() } }
@@ -834,7 +921,17 @@ private fun VoiceMemoPlaybackRowV3(path: String) {
             if (playing) { playback.stop(); playing = false }
             else {
                 val file = File(path)
-                if (file.isFile && file.length() > 0L) { playback.play(file) { playing = false }; playing = true }
+                if (!file.isFile || file.length() <= 0L) {
+                    android.widget.Toast.makeText(context, "Voice memo is missing or empty", android.widget.Toast.LENGTH_SHORT).show()
+                } else {
+                    try {
+                        playback.play(file) { playing = false }
+                        playing = true
+                    } catch (_: Exception) {
+                        playing = false
+                        android.widget.Toast.makeText(context, "Could not play this voice memo", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }
             }
         }, modifier = Modifier.size(48.dp)) {
             androidx.compose.animation.Crossfade(targetState = playing, animationSpec = tween(120), label = "memo-play-pause") { active ->
@@ -852,6 +949,15 @@ private fun VoiceMemoPlaybackRowV3(path: String) {
             }
         }
     }
+}
 
-
+private fun Context.findActivityForVoicePermission(): Activity? {
+    var current: Context = this
+    while (current is ContextWrapper) {
+        if (current is Activity) return current
+        val next = current.baseContext
+        if (next === current) break
+        current = next
+    }
+    return current as? Activity
 }

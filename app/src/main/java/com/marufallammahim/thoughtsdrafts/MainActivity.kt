@@ -27,6 +27,7 @@ import com.marufallammahim.thoughtsdrafts.data.BackupService
 import com.marufallammahim.thoughtsdrafts.data.SafDocumentStorage
 import com.marufallammahim.thoughtsdrafts.data.UserPreferences
 import com.marufallammahim.thoughtsdrafts.media.ReminderScheduler
+import com.marufallammahim.thoughtsdrafts.media.StickyNoteWidgetProvider
 import com.marufallammahim.thoughtsdrafts.security.BiometricVaultAuthenticator
 import com.marufallammahim.thoughtsdrafts.security.VaultAutoLockObserver
 import com.marufallammahim.thoughtsdrafts.security.VaultSession
@@ -164,7 +165,17 @@ class MainActivity : FragmentActivity() {
                 ThoughtsDraftsAppV3(
                     viewModel = notesViewModel,
                     preferences = preferences,
-                    onPreferencesChange = { transform -> lifecycleScope.launch { userPreferences.update(transform) } },
+                    onPreferencesChange = { transform ->
+                        lifecycleScope.launch {
+                            var hidePreviewsChanged = false
+                            userPreferences.update { current ->
+                                transform(current).also { next ->
+                                    hidePreviewsChanged = next.hidePreviews != current.hidePreviews
+                                }
+                            }
+                            if (hidePreviewsChanged) StickyNoteWidgetProvider.refresh(applicationContext)
+                        }
+                    },
                     vaultUnlocked = vaultUnlocked,
                     vaultMessage = vaultMessage,
                     onVaultUnlock = {
@@ -206,7 +217,7 @@ class MainActivity : FragmentActivity() {
                         val snapshot = pendingRestoreSnapshot
                         if (snapshot != null) lifecycleScope.launch {
                             runCatching { notesViewModel.restoreSnapshot(snapshot) }
-                                .onSuccess { backupMessage = "Restored " + snapshot.notes.size + " notes, " + snapshot.tasks.size + " tasks, and " + snapshot.transactions.size + " transactions." }
+                                .onSuccess { backupMessage = "Restored " + snapshot.notes.size + " notes, " + snapshot.tasks.size + " tasks, " + snapshot.projects.size + " projects, and " + snapshot.transactions.size + " transactions." }
                                 .onFailure { backupMessage = it.message ?: "Backup restore failed." }
                             pendingRestoreSnapshot = null
                             restorePreview = null

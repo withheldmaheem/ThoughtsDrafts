@@ -11,6 +11,7 @@ on:
       - feat/v2-pixel-ui-redesign
       - feat/v3-reader-editor-transactions
       - feat/v4-editor-ux-normalize
+      - feat/ui-ux-and-audit-fixes
       - verify/batch-b-room-v3
       - fix/v1-stability-and-feature-completion
   workflow_dispatch:
@@ -45,8 +46,8 @@ jobs:
         run: ./gradlew :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin :app:lintDebug :app:assembleDebug
       - name: Assemble release (after debug KSP)
         run: ./gradlew :app:assembleRelease
-      - name: Upload debug APK (main and v4 branch)
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/v4-editor-ux-normalize')
+      - name: Upload debug APK (main, v4 and audit branch)
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/v4-editor-ux-normalize' || github.ref == 'refs/heads/feat/ui-ux-and-audit-fixes')
         uses: actions/upload-artifact@v4
         with:
           name: thoughtsdrafts-debug-apk-${{ github.run_id }}

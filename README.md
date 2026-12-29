@@ -45,10 +45,11 @@ On Windows, use gradlew.bat with the same tasks. The wrapper pins the official G
 
 ## Current branch status
 
-- Active development branch: `feat/v3-reader-editor-transactions`.
-- Baseline v3 CI run #300 (`52403198158`) passed Debug build, JVM unit tests, Android-test source compilation, lintDebug, Release assembly and Room schema artifact upload at commit `54febae6b3636c7f7cbc9c038544ca33bdfe9dbd`.
-- The 2026-12-29 follow-up patch adds pending-delete feed filtering/open guards, consistent Settings Vault v1 encoding and an explicit attached-audio loss warning. Its fresh CI verification is pending.
-- No merge to `main` is authorized or performed.
+- The v3 Reader/Editor implementation and the v4 editor UX normalization work recorded in this repository's ledgers are present in main.
+- Current audit-remediation branch: feat/ui-ux-and-audit-fixes, created directly from main commit 0d03b75775ca927c3b05aee1e29bed4e4c9594c1.
+- This branch contains follow-up privacy, data-integrity, voice-memo reliability, Home search and Paper-Zine UI work. It must not be merged until its CI and review gates pass and the repository owner approves.
+- main, feat/v3-reader-editor-transactions and feat/v4-editor-ux-normalize are not modified by this branch's commits.
+- Room schema snapshots 1.json–5.json, BackupCodec.kt and VaultCrypto.kt remain protected contracts.
 
 ## Real-device / emulator QA still required
 
@@ -58,14 +59,14 @@ On Windows, use gradlew.bat with the same tasks. The wrapper pins the official G
 - Verify SAF import/export and encrypted backup restore with real document providers.
 - Test recording, playback, interruption, attachment deletion and Vault hide behavior on physical hardware.
 - Compare Light, Paper and AMOLED screenshots; test large font scales, touch targets, TalkBack and accessibility semantics.
-- Evaluate R8 minification/resource shrinking separately before enabling it for Release.
+- Evaluate R8 minification/resource shrinking separately before enabling it for Release. Current status: isMinifyEnabled = false and isShrinkResources = false; keep-rule validation has not been completed.
 
 Release assembly is unsigned unless release-signing credentials are configured; successful assembly does not constitute a signed/store-ready release.
 
 
 ## Motion and interaction
 
-The active `feat/v3-reader-editor-transactions` branch includes a shared Compose motion system for navigation, Home/search/Undo, note cards, reader/editor transitions, paper colors, checklists, voice memos, reminders, transactions, To-Do, projects, archive and settings. Theme tokens interpolate across Light/Paper/AMOLED. Motion uses standard Compose animation APIs and shared timings/springs; Vault lock and `hidePreviews` redaction remain immediate.
+The v3 implementation merged into main includes the shared Compose motion system for navigation, Home/search/Undo, note cards, reader/editor transitions, paper colors, checklists, voice memos, reminders, transactions, To-Do, projects, archive and settings. Theme tokens interpolate across Light/Paper/AMOLED. Motion uses standard Compose animation APIs and shared timings/springs; Vault lock and hidePreviews redaction remain immediate.
 
 Persistence/security boundaries remain unchanged: Room v5 and schema snapshots `1.json`–`5.json`, BackupCodec and VaultCrypto contracts are preserved.
 
@@ -77,7 +78,7 @@ Persistence/security boundaries remain unchanged: Room v5 and schema snapshots `
   - `./gradlew :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin :app:lintDebug :app:assembleDebug`
   - `./gradlew :app:assembleRelease`
 - Instrumentation execution, Animator duration scale 0, Vault lifecycle, reminder delivery, TalkBack and theme visual regression still require emulator/physical-device QA.
-- No merge or production deployment was performed; `main` remains outside the work scope.
+- This historical v3 implementation phase did not merge or deploy. The v3 and v4 implementation work was subsequently merged into main; production deployment remains a separate owner-approved action.
 
 
 ## v4 editor and offline capture updates
@@ -86,8 +87,15 @@ The isolated \`feat/v4-editor-ux-normalize\` branch adds a more focused Paper-Zi
 
 Home now restores the torn-paper brand header, cleans Markdown from card previews, supports grid/list and sort preferences, remembers/clears recent searches, highlights matches, and lets tag chips launch a matching Home search. Offline templates, a calendar diary, a quick-capture widget, and a selectable sticky-note widget are also included. The sticky widget reads only regular notes and never queries Vault storage.
 
-See \`TASK_CHECKLIST.md\` for implementation boundaries, unfinished UX items, Gradle verification, and manual device checks. This branch is not merged into \`main\`.
+See \`TASK_CHECKLIST.md\` for implementation boundaries, unfinished UX items, Gradle verification, and manual device checks. The v4 implementation was subsequently merged into main; this paragraph documents its original feature-branch stage. 
 
 
 ### v4 follow-up
 Home supports long-press multi-select with batch pin/color/project/archive/delete actions and Undo, plus guarded swipe actions in List and Transaction views. Editor typing colors/cursors follow the selected paper palette, sticky widgets clean up deleted instances, and Projects provides a Calendar Diary shortcut. Release shrinking remains disabled pending complete R8 keep-rule validation.
+
+
+## Audit-remediation branch verification
+
+- Debug CI runs JVM tests, Android-test source compilation, lint and Debug APK assembly; Release assembly runs separately after Debug KSP.
+- Android-test source compilation is not instrumentation execution. Physical-device/emulator checks for voice recording, playback, audio focus, waveform motion, widgets, reminders, Room migrations, Vault lock timing, Animator scale 0, TalkBack and font scaling remain pending until actually performed.
+- Debug APK artifact upload is enabled for feat/ui-ux-and-audit-fixes pushes. Release signing remains optional; a successful unsigned Release assembly is not store-ready.

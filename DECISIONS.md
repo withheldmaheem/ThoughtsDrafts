@@ -37,7 +37,7 @@ Format: Date | Branch Name | Base | Purpose | Status | Key Files Touched
 | 2026-12-27 | feat/production-local-first-compose-app | c7f208cf45a8742095d76914b156f36466d79f69 | Pin Biometric 1.1.0 after CI proved 1.4.0 requires API 36.1 and 1.3.0 cannot be resolved | Committed in f3538184726f4c8b24d2765c99540d58b62265dc; verification pending | gradle/libs.versions.toml |
 
 ## Branch guardrails
-- Active branch: `feat/v3-reader-editor-transactions`; all follow-up work stays here. Do not create another branch or modify/merge `main` without explicit approval.
+- Historical note: this decision applied while v3 was under implementation. The v3 work has since merged into main; current audit remediation is isolated on feat/ui-ux-and-audit-fixes.
 - Do not switch branches unless necessary; log each event immediately.
 - Do not merge into main; no approval has been given.
 - Keep development and CI fixes on this feature branch.
@@ -246,7 +246,7 @@ Format: Date | Branch Name | Base | Purpose | Status | Key Files Touched
 
 ## v4 editor UX normalization decisions
 
-- **Branch isolation:** v4 work is isolated on \`feat/v4-editor-ux-normalize\`, branched from the v3 feature head. No main merge or v3 branch rewrite.
+- **Historical branch isolation:** v4 was initially isolated on \`feat/v4-editor-ux-normalize\`, branched from the v3 feature head. The v4 implementation was subsequently merged into main without rewriting the v3 branch.
 - **No schema migration:** encode color choices in the existing \`paperColorKey\` column as \`BG_KEY|TEXT_KEY\`. Decode all five legacy keys; do not edit schema snapshots.
 - **Color contrast:** Auto selects the higher-contrast of \`#1F1F1C\` and \`#F4F2EA\` using WCAG relative luminance. The 20 backgrounds are unit-tested against 4.5:1.
 - **Insets:** \`enableEdgeToEdge()\` and \`adjustResize\` remain. The root consumes status-bar insets; the dock owns navigation-bar and IME padding, avoiding an additional root-level IME inset.
@@ -261,3 +261,15 @@ Format: Date | Branch Name | Base | Purpose | Status | Key Files Touched
 - Swipe actions: Home List uses start-to-end Pin (or Archive when already pinned) and end-to-start Delete. Transactions use end-to-start Delete and the existing exact-entity restore callback. Both use an explicit conservative positional threshold.
 - Widget lifecycle: sticky-widget preference keys are removed in AppWidgetProvider.onDeleted; quick-capture PendingIntent request codes use stable action indexes rather than hash codes. DEFAULT widget background is warm ivory.
 - R8 status: isMinifyEnabled = false and isShrinkResources = false. No full keep-rule set for Room, DataStore, serialization, BackupCodec, and VaultCrypto has been validated; do not enable shrinking until both debug tests and release assembly pass with those rules.
+
+
+## UI/UX and audit remediation decisions — 2026-12-29
+
+1. **Biometric boundary:** BiometricPrompt is an app-level Vault session gate. The Android Keystore key is not currently created with setUserAuthenticationRequired(true); do not describe it as per-operation biometric-bound key access.
+2. **Legacy Vault migration:** Preserve the MIGRATION_1_2 fail-closed check. If legacy inVault = 1 rows exist, abort migration without copying, dropping, or reinterpreting them. The planned recovery is an explicit user-facing legacy-data export/recovery flow followed by separately reviewed encryption and migration; no automatic plaintext migration is allowed.
+3. **R8:** Keep isMinifyEnabled = false and isShrinkResources = false. No complete, tested keep-rule set for Room, DataStore, serialization, BackupCodec and VaultCrypto has been verified with assembleRelease.
+4. **Home search:** Search is Home-only and starts hidden. A user pull-down at the Home list top reveals it; upward user scroll collapses it only when the field is unfocused and the query is blank. Focus, nonblank query and View-mode tag navigation keep it open.
+5. **Preview privacy:** hidePreviews is fail-closed when the preference cannot be read by a widget or reminder receiver. Sticky widgets and reminder notifications must never render note title/body when enabled.
+6. **Reminder identity:** Each alarm carries its exact scheduled timestamp. The receiver rejects missing, stale, archived, cleared and implausibly early reminder intents.
+7. **Voice recorder lifecycle:** Recorder state transitions are serialized under one lock; blocking MediaRecorder operations run on IO. Audio-focus loss pauses recording; amplitude read failures produce a zero meter sample without terminating the recording.
+8. **Project delete:** Note detachment and project deletion execute inside one Room database transaction.
