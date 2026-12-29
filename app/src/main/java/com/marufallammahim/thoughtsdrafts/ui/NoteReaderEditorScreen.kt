@@ -522,7 +522,7 @@ fun NoteReaderEditorScreen(
                     )
                     BasicTextField(
                         value = bodyValue,
-                        onValueChange = ::updateBody,
+                        onValueChange = { value -> updateBody(ChecklistFormatting.continueChecklistOnEnter(value)) },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 300.dp).background(paperAccent.copy(alpha = .14f * bodyFlash.value), RoundedCornerShape(6.dp)).focusRequester(bodyFocus),
                         textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.ink, fontSize = 16.sp, lineHeight = 24.sp),
                         decorationBox = { inner -> Column { if (body.isEmpty()) Text("Start typing...", color = colors.mutedInk, fontSize = 16.sp); inner() } }
