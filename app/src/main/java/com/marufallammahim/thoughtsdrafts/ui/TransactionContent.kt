@@ -173,7 +173,7 @@ private fun SummaryCard(title: String, currency: String, amountMinor: Long, fill
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Text(title, color = if (colors.isAmoled) colors.mutedInk else colors.ink, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-        AnimatedContent(targetState = prefix + currency + formatMinor(amountMinor), transitionSpec = { (androidx.compose.animation.slideInVertically(tween(MotionSpecs.CounterMillis)) { it / 2 } + fadeIn(tween(140))) togetherWith (androidx.compose.animation.slideOutVertically(tween(MotionSpecs.CounterMillis)) { -it / 2 } + fadeOut(tween(120))) }, label = "summary-counter") { value -> Text(value, color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 2) }
+        AnimatedContent(targetState = prefix + currency + TransactionMath.formatMinor(amountMinor), transitionSpec = { (androidx.compose.animation.slideInVertically(tween(MotionSpecs.CounterMillis)) { it / 2 } + fadeIn(tween(140))) togetherWith (androidx.compose.animation.slideOutVertically(tween(MotionSpecs.CounterMillis)) { -it / 2 } + fadeOut(tween(120))) }, label = "summary-counter") { value -> Text(value, color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 2) }
     }
 }
 
@@ -356,5 +356,4 @@ private fun TransactionQuickAddSheet(
     }
 }
 
-private fun formatMinor(amountMinor: Long): String =
-    DecimalFormat("#,##0.##").format(BigDecimal.valueOf(amountMinor, 2))
+

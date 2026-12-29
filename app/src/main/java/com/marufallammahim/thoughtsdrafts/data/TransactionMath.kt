@@ -2,6 +2,7 @@ package com.marufallammahim.thoughtsdrafts.data
 
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.text.DecimalFormat
 
 /** Integer-minor-unit arithmetic shared by the ledger and its tests. */
 object TransactionMath {
@@ -28,4 +29,7 @@ object TransactionMath {
         .sumOf { it.amountMinor }
 
     fun balance(incomeMinor: Long, expenseMinor: Long): Long = incomeMinor - expenseMinor
+
+    fun formatMinor(amountMinor: Long): String =
+        DecimalFormat("#,##0.##").format(BigDecimal.valueOf(amountMinor, 2))
 }
