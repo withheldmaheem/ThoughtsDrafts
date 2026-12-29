@@ -240,3 +240,12 @@ Root cause: icon symbol unavailable through the declared Material icons artifact
 - CI run #355 (52411343098) caught missing imports for `MutableTransitionState`; added imports in both affected Kotlin files. Final run #356 (52411568017) passed the debug build/test/lint/Android-test compilation step and unsigned Release assembly. The Room schema artifact upload succeeded; the main-only APK upload was correctly skipped on this feature branch.
 - The successful CI command covered `:app:assembleDebug`, `:app:testDebugUnitTest`, `:app:compileDebugAndroidTestKotlin`, `:app:lintDebug`, and `:app:assembleRelease`. Instrumentation tests were compiled, not executed. Physical-device animation, TalkBack, theme and instant Vault/hidePreviews security acceptance remains pending.
 - The branch remains `feat/v3-reader-editor-transactions`; no new branch or `main` changes were made. Room schema snapshots `1.json`–`5.json`, `BackupCodec`, and `VaultCrypto` remain unchanged.
+
+
+## Main merge record — 2026-12-29
+
+- Merged `feat/v3-reader-editor-transactions` (verified head `a4788a417101ac4bcfb3687fb872b59460ac7ce5`) into `main` via PR #8.
+- Merge commit: `cc132a376561e9e8145522bb20634435bdc3414a`.
+- Pre-merge CI: run #356 (52411568017) passed on the implementation commit; latest feature head CI run 52412467435 also passed.
+- Main-branch CI was triggered by the merge push; verify its final result and Debug APK artifact in the Actions run linked from the merge handoff.
+- Feature branch remains intact. Room schema snapshots `1.json`–`5.json`, `BackupCodec`, and `VaultCrypto` are retained; no protected files were deleted.

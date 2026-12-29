@@ -361,3 +361,11 @@ Implementation and CI checks are marked [x] where verified. Device/instrumentati
 - [x] Hoist transaction chip animated colors out of Modifier expressions.
 - [x] Verify debug tasks and Release assembly in Android CI run #356 (52411568017); run passed. Android-test sources compiled, but instrumentation was not executed on an emulator/device.
 - [ ] Complete physical-device visual, accessibility and Vault lock/hidePreviews instant-redaction acceptance.
+
+
+## Main merge record — 2026-12-29
+
+- [x] Merge `feat/v3-reader-editor-transactions` into `main` via PR #8 without force-pushing or deleting the feature branch.
+- [x] Merge commit: `cc132a376561e9e8145522bb20634435bdc3414a`.
+- [x] Preserve Room schema snapshots `1.json`–`5.json`, `BackupCodec`, and `VaultCrypto`; no protected files were deleted in the merge.
+- [ ] Confirm main-branch Android CI completes and uploads the Debug APK artifact.
