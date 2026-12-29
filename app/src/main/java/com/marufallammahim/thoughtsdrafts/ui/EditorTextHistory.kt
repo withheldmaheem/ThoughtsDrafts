@@ -79,6 +79,22 @@ object EditorFormatting {
 
 /** Updates one checklist row by position; identical neighboring labels remain independent. */
 object ChecklistFormatting {
+    fun continueChecklistOnEnter(value: TextFieldValue): TextFieldValue {
+        if (!value.selection.collapsed) return value
+        val cursor = value.selection.end.coerceIn(0, value.text.length)
+        if (cursor == 0 || value.text.getOrNull(cursor - 1) != '\n') return value
+        val lineStart = value.text.lastIndexOf('\n', (cursor - 2).coerceAtLeast(0)).let { if (it < 0) 0 else it + 1 }
+        val previousLine = value.text.substring(lineStart, cursor - 1)
+        val match = Regex("^- \\[(?: |x|X)\\] (.*)$").matchEntire(previousLine) ?: return value
+        return if (match.groupValues[1].isBlank()) {
+            val updated = value.text.removeRange(lineStart, cursor - 1)
+            value.copy(text = updated, selection = TextRange((lineStart + 1).coerceAtMost(updated.length)), composition = null)
+        } else {
+            val updated = value.text.substring(0, cursor) + "- [ ] " + value.text.substring(cursor)
+            value.copy(text = updated, selection = TextRange(cursor + 6), composition = null)
+        }
+    }
+
     fun toggleLine(body: String, targetIndex: Int, checked: Boolean): String {
         val lines = body.lines()
         if (targetIndex !in lines.indices) return body
