@@ -288,15 +288,15 @@ fun NoteReaderEditorScreen(
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
-    val currentDirty by rememberUpdatedState(dirty)
-    val currentHasContent by rememberUpdatedState(title.isNotBlank() || body.isNotBlank() || tags.isNotBlank() || attachments.isNotEmpty())
-    val currentMakeNote by rememberUpdatedState(newValue = { makeNote() })
+    val currentDirty = rememberUpdatedState(dirty)
+    val currentHasContent = rememberUpdatedState(title.isNotBlank() || body.isNotBlank() || tags.isNotBlank() || attachments.isNotEmpty())
+    val currentMakeNote = rememberUpdatedState(newValue = { makeNote() })
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if ((event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) && currentDirty && currentHasContent) {
+            if ((event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) && currentDirty.value && currentHasContent.value) {
                 scope.launch {
                     saveStatus = "Saving…"
-                    onSave(currentMakeNote())
+                    onSave(currentMakeNote.value())
                     saveStatus = "Saved"
                 }
             }
