@@ -168,6 +168,7 @@ fun ThoughtsDraftsAppV3(
     val fabHeight by animateDpAsState(if (compactFab) 52.dp else 56.dp, tween(180), label = "compact-home-fab-height")
     val fabWidth by animateDpAsState(if (compactFab) 52.dp else 100.dp, tween(180), label = "compact-home-fab-width")
     var query by rememberSaveable { mutableStateOf("") }
+    var sortMenuExpanded by remember { mutableStateOf(false) }
     var filter by rememberSaveable { mutableStateOf("All") }
     var editorOpen by rememberSaveable { mutableStateOf(false) }
     var editorNoteId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -213,7 +214,17 @@ fun ThoughtsDraftsAppV3(
             onInitialNoteConsumed()
         }
     }
-    LaunchedEffect(query) { delay(150); viewModel.setSearchQuery(query) }
+    LaunchedEffect(query) {
+        delay(150)
+        viewModel.setSearchQuery(query)
+    }
+    LaunchedEffect(query, searchFocused) {
+        if (searchFocused && query.isNotBlank()) {
+            delay(900)
+            val term = query.trim()
+            if (term.isNotBlank()) onPreferencesChange { it.copy(recentSearches = (listOf(term) + it.recentSearches).distinct().take(6)) }
+        }
+    }
     LaunchedEffect(preferences.ftsEnabled) { viewModel.setFtsEnabled(preferences.ftsEnabled) }
 
     val monthStart = remember(month) {
@@ -342,6 +353,14 @@ fun ThoughtsDraftsAppV3(
                 (query.isBlank() || note.title.contains(query, true) || note.body.contains(query, true) || note.tags.contains(query, true))
         }
     }
+    val sortedFilteredNotes = remember(filteredNotes, preferences.sortMode) {
+        when (preferences.sortMode) {
+            "CREATED" -> filteredNotes.sortedByDescending { it.createdAt }
+            "TITLE" -> filteredNotes.sortedBy { NotePresentation.homeCardTitle(it.title, it.body).lowercase() }
+            "COLOR" -> filteredNotes.sortedBy { it.paperColorKey }
+            else -> filteredNotes.sortedByDescending { it.updatedAt }
+        }
+    }
     val filteredTasks = remember(tasks, filter) {
         val today = DateFormat.getDateInstance().format(Date())
         tasks.filter { task ->
@@ -453,6 +472,13 @@ fun ThoughtsDraftsAppV3(
                             }
                         }
                     }
+                    if (activeTab == V3Tab.HOME && searchFocused && query.isBlank() && preferences.recentSearches.isNotEmpty()) {
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            preferences.recentSearches.take(6).forEach { recent ->
+                                AssistChip(onClick = { query = recent }, label = { Text(recent, maxLines = 1) }, modifier = Modifier.heightIn(min = 48.dp))
+                            }
+                        }
+                    }
                     Spacer(Modifier.height(8.dp))
                 }
                 AnimatedContent(
@@ -471,10 +497,22 @@ fun ThoughtsDraftsAppV3(
                             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                 homeFilters.forEach { item -> V3FilterChip(item, filter == item) { if (item == "Transactions") { activeTab = V3Tab.TRANSACTION } else filter = item } }
                             }
-                            Spacer(Modifier.height(8.dp))
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+                                TextButton(onClick = { onPreferencesChange { it.copy(viewMode = "GRID") } }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (preferences.viewMode == "GRID") "✓ Grid" else "Grid", color = colors.ink) }
+                                TextButton(onClick = { onPreferencesChange { it.copy(viewMode = "LIST") } }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (preferences.viewMode == "LIST") "✓ List" else "List", color = colors.ink) }
+                                Box {
+                                    TextButton(onClick = { sortMenuExpanded = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Sort: " + when (preferences.sortMode) { "CREATED" -> "Created"; "TITLE" -> "Title"; "COLOR" -> "Color"; else -> "Updated" }, color = colors.ink) }
+                                    DropdownMenu(expanded = sortMenuExpanded, onDismissRequest = { sortMenuExpanded = false }) {
+                                        listOf("UPDATED" to "Updated", "CREATED" to "Created", "TITLE" to "Title", "COLOR" to "Color").forEach { (key, label) ->
+                                            DropdownMenuItem(text = { Text(label) }, onClick = { onPreferencesChange { it.copy(sortMode = key) }; sortMenuExpanded = false })
+                                        }
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(4.dp))
                             BatchBStatus(notesStatus)
                             HomeNotes(
-                                notes = filteredNotes,
+                                notes = sortedFilteredNotes,
                                 viewMode = preferences.viewMode,
                                 layoutDensity = preferences.layoutDensity,
                                 cardTilt = preferences.cardTilt,
