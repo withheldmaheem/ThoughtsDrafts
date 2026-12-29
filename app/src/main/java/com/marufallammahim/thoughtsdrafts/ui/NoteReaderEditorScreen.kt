@@ -814,7 +814,7 @@ private fun VoiceMemoPlaybackRowV3(path: String) {
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     NoteColorPalette.textColors.forEach { choice ->
                         val selected = paletteSelection.textKey == choice.key
-                        val bgHex = selectedBackgroundHex ?: "#FAF4E1"
+                        val bgHex = selectedBackgroundHex ?: if (colors.isAmoled) "#000000" else "#FAF4E1"
                         val swatchHex = if (choice.key == "AUTO") NoteColorPalette.textHex("AUTO", bgHex) else choice.hex
                         Box(Modifier.size(48.dp).paperPress(onClick = {
                             val nextKey = NoteColorPalette.encode(paletteSelection.backgroundKey, choice.key)

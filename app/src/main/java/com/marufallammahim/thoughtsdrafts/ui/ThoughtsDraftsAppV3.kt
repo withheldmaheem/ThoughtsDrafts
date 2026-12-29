@@ -809,7 +809,7 @@ private fun NoteCardV3(note: NoteEntity, list: Boolean, cardTilt: Boolean, layou
     val noteBackgroundHex = NoteColorPalette.backgroundHex(notePalette.backgroundKey)
     val card = noteBackgroundHex?.let { Color(android.graphics.Color.parseColor(it)) } ?: PaperPalette.WarmIvory
     val cardInk = if (noteBackgroundHex != null) Color(android.graphics.Color.parseColor(NoteColorPalette.textHex(notePalette.textKey, noteBackgroundHex))) else colors.ink
-    val cardBackground = if (colors.isAmoled && notePalette.backgroundKey == "DEFAULT") colors.paper else card
+    val cardBackground = if (colors.isAmoled && notePalette.backgroundKey == "DEFAULT") colors.canvas else card
     Column(
         itemModifier.fillMaxWidth().heightIn(min = if (list) 88.dp else 132.dp)
             .softExtruded(cornerRadius = 5.dp)
