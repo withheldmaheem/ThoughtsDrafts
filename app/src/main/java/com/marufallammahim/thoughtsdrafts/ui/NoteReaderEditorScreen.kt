@@ -2,6 +2,9 @@ package com.marufallammahim.thoughtsdrafts.ui
 
 import android.content.Intent
 import androidx.activity.compose.BackHandler
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.Manifest
@@ -282,6 +285,24 @@ fun NoteReaderEditorScreen(
         kotlinx.coroutines.delay(700)
         onSave(makeNote())
         saveStatus = "Saved"
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val currentDirty by rememberUpdatedState(dirty)
+    val currentHasContent by rememberUpdatedState(title.isNotBlank() || body.isNotBlank() || tags.isNotBlank() || attachments.isNotEmpty())
+    val currentMakeNote by rememberUpdatedState(newValue = { makeNote() })
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if ((event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) && currentDirty && currentHasContent) {
+                scope.launch {
+                    saveStatus = "Saving…"
+                    onSave(currentMakeNote())
+                    saveStatus = "Saved"
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     BackHandler { saveDraftAndLeave() }
