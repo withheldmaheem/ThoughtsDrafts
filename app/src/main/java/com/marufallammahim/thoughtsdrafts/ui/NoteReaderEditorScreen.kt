@@ -121,7 +121,8 @@ fun NoteReaderEditorScreen(
     onVaultUnlock: () -> Unit,
     initialBody: String = "",
     startAudioPanel: Boolean = false,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onTagClick: (String) -> Unit = {}
 ) {
     val colors = LocalThoughtsDraftsColors.current
     val context = LocalContext.current
@@ -402,7 +403,7 @@ fun NoteReaderEditorScreen(
                     if (tags.isNotBlank()) {
                         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             tags.split(',').map { it.trim() }.filter { it.isNotBlank() }.forEach { tag ->
-                                Surface(color = if (colors.isAmoled) colors.surface else PaperPalette.WarmIvory, shape = RoundedCornerShape(50)) {
+                                Surface(modifier = Modifier.clickable { onTagClick(tag) }, color = if (colors.isAmoled) colors.surface else PaperPalette.WarmIvory, shape = RoundedCornerShape(50)) {
                                     Text("#" + tag, Modifier.padding(horizontal = 8.dp, vertical = 4.dp), color = colors.ink, fontSize = 12.sp)
                                 }
                             }
