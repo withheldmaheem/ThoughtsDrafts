@@ -261,111 +261,86 @@ fun NoteReaderEditorScreen(
         Modifier.fillMaxSize().background(bg)
             .then(if (colors.isAmoled) Modifier else Modifier.dotGridBackground(colors.mutedInk.copy(alpha = .14f), 14.dp, .7.dp))
             .then(if (colors.isAmoled && paperColorKey !in listOf("DEFAULT", "IVORY")) Modifier.border(1.dp, animatedAccent.copy(alpha = .72f)) else Modifier)
-            .statusBarsPadding().navigationBarsPadding().imePadding()
+            .statusBarsPadding()
     ) {
         Row(
-            Modifier.fillMaxWidth().height(56.dp).then(if (colors.isAmoled && paperColorKey !in listOf("DEFAULT", "IVORY")) Modifier.background(animatedAccent.copy(alpha = .10f)) else Modifier).padding(horizontal = 8.dp),
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).then(if (colors.isAmoled && paperColorKey !in listOf("DEFAULT", "IVORY")) Modifier.background(animatedAccent.copy(alpha = .10f)) else Modifier).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = {
-                if (mode == ReaderMode.EDIT && dirty) leaveConfirmOpen = true
-                else if (mode == ReaderMode.EDIT && note != null) mode = ReaderMode.VIEW
-                else onBack()
+                if (dirty && (title.isNotBlank() || body.isNotBlank() || tags.isNotBlank() || attachments.isNotEmpty())) scope.launch { onSave(makeNote()) }
+                if (mode == ReaderMode.EDIT && note != null) mode = ReaderMode.VIEW else onBack()
             }, modifier = Modifier.size(48.dp)) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = colors.ink)
             }
             Spacer(Modifier.weight(1f))
-            AnimatedContent(targetState = mode, transitionSpec = { (fadeIn(tween(160)) + androidx.compose.animation.slideInHorizontally(tween(160)) { it / 5 }) togetherWith (fadeOut(tween(120)) + androidx.compose.animation.slideOutHorizontally(tween(120)) { -it / 5 }) }, label = "editor-topbar-actions") { actionMode ->
-            if (actionMode == ReaderMode.VIEW) {
-                IconButton(onClick = {
-                    val shareText = title + "\n\n" + body
-                    val intent = Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(Intent.EXTRA_TEXT, shareText)
-                    }
-                    runCatching { context.startActivity(Intent.createChooser(intent, "Share note")) }
-                }, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Outlined.Share, contentDescription = "Share note", tint = colors.ink)
-                }
-                Box {
-                    IconButton(onClick = { paletteExpanded = !paletteExpanded }, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Outlined.Palette, contentDescription = "Paper color", tint = colors.ink)
-                    }
-                    DropdownMenu(expanded = paletteExpanded, onDismissRequest = { paletteExpanded = false }) {
-                        val paletteVisibleState = remember(paletteExpanded) { MutableTransitionState(false).apply { targetState = true } }
-                        AnimatedVisibility(visibleState = paletteVisibleState, enter = expandVertically(tween(160)) + fadeIn(tween(150)), exit = shrinkVertically(tween(120)) + fadeOut(tween(110))) {
-                        Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            listOf("IVORY", "MUSTARD", "CORAL", "TEAL").forEach { key ->
-                                val swatch = when (key) {
-                                    "MUSTARD" -> PaperPalette.Mustard
-                                    "CORAL" -> PaperPalette.Coral
-                                    "TEAL" -> PaperPalette.Teal
-                                    else -> PaperPalette.WarmIvory
-                                }
-                                Box(
-                                    Modifier.size(38.dp).background(swatch, CircleShape)
-                                        .border(if (paperColorKey == key) 3.dp else 1.dp, colors.ink, CircleShape)
-                                        .paperPress(onClick = {
-                                            paperColorKey = key
-                                            paletteExpanded = false
-                                            scope.launch { onSave(makeNote(paperColorOverride = key)) }
-                                        }),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    val checkScale by animateFloatAsState(if (paperColorKey == key) 1f else 0f, MotionSpecs.TactileSpring, label = "paper-swatch-check")
-                                    if (paperColorKey == key) Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = PaperPalette.Ink, modifier = Modifier.graphicsLayer { scaleX = checkScale; scaleY = checkScale })
+            AnimatedContent(
+                targetState = mode,
+                transitionSpec = { (fadeIn(tween(160)) + androidx.compose.animation.slideInHorizontally(tween(160)) { it / 5 }) togetherWith (fadeOut(tween(120)) + androidx.compose.animation.slideOutHorizontally(tween(120)) { -it / 5 }) },
+                label = "editor-topbar-actions"
+            ) { actionMode ->
+                if (actionMode == ReaderMode.VIEW) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Box {
+                            IconButton(onClick = { paletteExpanded = !paletteExpanded }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.Palette, contentDescription = "Paper color", tint = colors.ink) }
+                            DropdownMenu(expanded = paletteExpanded, onDismissRequest = { paletteExpanded = false }) {
+                                Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    listOf("IVORY", "MUSTARD", "CORAL", "TEAL").forEach { key ->
+                                        val swatch = when (key) { "MUSTARD" -> PaperPalette.Mustard; "CORAL" -> PaperPalette.Coral; "TEAL" -> PaperPalette.Teal; else -> PaperPalette.WarmIvory }
+                                        Box(Modifier.size(40.dp).background(swatch, CircleShape).border(if (paperColorKey == key) 3.dp else 1.dp, colors.ink, CircleShape).paperPress(onClick = { paperColorKey = key; paletteExpanded = false; scope.launch { onSave(makeNote(paperColorOverride = key)) } }), contentAlignment = Alignment.Center) {
+                                            val checkScale by animateFloatAsState(if (paperColorKey == key) 1f else 0f, MotionSpecs.TactileSpring, label = "paper-swatch-check")
+                                            if (paperColorKey == key) Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = PaperPalette.Ink, modifier = Modifier.graphicsLayer { scaleX = checkScale; scaleY = checkScale })
+                                        }
+                                    }
                                 }
                             }
                         }
+                        val shareText = listOf(title.trim(), body.trim()).filter { it.isNotBlank() }.joinToString("\n\n")
+                        val shareEnabled = shareText.isNotBlank()
+                        IconButton(enabled = shareEnabled, onClick = {
+                            if (!shareEnabled) { android.widget.Toast.makeText(context, "No content to share", android.widget.Toast.LENGTH_SHORT).show(); return@IconButton }
+                            val intent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, shareText) }
+                            runCatching { context.startActivity(Intent.createChooser(intent, "Share note")) }
+                        }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.Share, contentDescription = "Share note", tint = colors.ink.copy(alpha = if (shareEnabled) 1f else .38f)) }
+                        Box {
+                            IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.Rounded.MoreVert, contentDescription = "More actions", tint = colors.ink) }
+                            DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                                DropdownMenuItem(text = { Text("Reminder") }, leadingIcon = { Icon(Icons.Outlined.Alarm, null) }, onClick = { menuExpanded = false; reminderSheetOpen = true })
+                                DropdownMenuItem(text = { Text(if (pinned) "Unpin" else "Pin") }, leadingIcon = { Icon(Icons.Outlined.PushPin, null) }, onClick = { menuExpanded = false; val nextPinned = !pinned; pinned = nextPinned; scope.launch { onSave(makeNote(pinnedOverride = nextPinned)) } })
+                                DropdownMenuItem(text = { Text("Move to Project") }, leadingIcon = { Icon(Icons.Outlined.FolderOpen, null) }, onClick = { menuExpanded = false; projectPickerOpen = true })
+                                DropdownMenuItem(text = { Text("Hide to Vault") }, leadingIcon = { Icon(Icons.Outlined.Lock, null) }, onClick = { menuExpanded = false; vaultConfirmOpen = true })
+                                DropdownMenuItem(text = { Text("Delete", color = colors.coral) }, onClick = { menuExpanded = false; deleteConfirmOpen = true })
+                            }
+                        }
+                    }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        IconButton(onClick = {
+                            scope.launch { undoNudge.animateTo(-4f, tween(60)); undoNudge.animateTo(0f, tween(60)) }
+                            val previous = history.undo(); historyEntries = previous.entries; historyIndex = previous.index
+                            val cursor = bodyValue.selection.start.coerceIn(0, previous.current.length)
+                            bodyValue = TextFieldValue(previous.current, TextRange(cursor))
+                        }, enabled = history.canUndo, modifier = Modifier.size(48.dp)) {
+                            val undoAlpha by animateFloatAsState(if (history.canUndo) 1f else .38f, tween(120), label = "undo-alpha")
+                            Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = "Undo", tint = colors.ink.copy(alpha = undoAlpha), modifier = Modifier.graphicsLayer { translationX = undoNudge.value.dp.toPx() })
+                        }
+                        IconButton(onClick = {
+                            scope.launch { redoNudge.animateTo(4f, tween(60)); redoNudge.animateTo(0f, tween(60)) }
+                            val next = history.redo(); historyEntries = next.entries; historyIndex = next.index
+                            val cursor = bodyValue.selection.start.coerceIn(0, next.current.length)
+                            bodyValue = TextFieldValue(next.current, TextRange(cursor))
+                        }, enabled = history.canRedo, modifier = Modifier.size(48.dp)) {
+                            val redoAlpha by animateFloatAsState(if (history.canRedo) 1f else .38f, tween(120), label = "redo-alpha")
+                            Icon(Icons.AutoMirrored.Rounded.Redo, contentDescription = "Redo", tint = colors.ink.copy(alpha = redoAlpha), modifier = Modifier.graphicsLayer { translationX = redoNudge.value.dp.toPx() })
+                        }
+                        Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp), contentAlignment = Alignment.Center) {
+                            Row(Modifier.heightIn(min = 40.dp).background(colors.coral, RoundedCornerShape(20.dp)).paperPress(onClick = ::saveAndView).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                Text("Save", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            }
                         }
                     }
                 }
-                Box {
-                    IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Rounded.MoreVert, contentDescription = "More actions", tint = colors.ink)
-                    }
-                    DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                        DropdownMenuItem(text = { Text("Reminder") }, leadingIcon = { Icon(Icons.Outlined.Alarm, null) }, onClick = { menuExpanded = false; reminderSheetOpen = true })
-                        DropdownMenuItem(text = { Text(if (pinned) "Unpin" else "Pin") }, leadingIcon = { Icon(Icons.Outlined.PushPin, null) }, onClick = {
-                            menuExpanded = false
-                            val nextPinned = !pinned
-                            pinned = nextPinned
-                            scope.launch { onSave(makeNote(pinnedOverride = nextPinned)) }
-                        })
-                        DropdownMenuItem(text = { Text("Move to Project") }, leadingIcon = { Icon(Icons.Outlined.FolderOpen, null) }, onClick = { menuExpanded = false; projectPickerOpen = true })
-                        DropdownMenuItem(text = { Text("Hide to Vault") }, leadingIcon = { Icon(Icons.Outlined.Lock, null) }, onClick = { menuExpanded = false; vaultConfirmOpen = true })
-                        DropdownMenuItem(text = { Text("Delete", color = colors.coral) }, onClick = { menuExpanded = false; deleteConfirmOpen = true })
-                    }
-                }
-            } else {
-                IconButton(onClick = {
-                    scope.launch { undoNudge.animateTo(-4f, tween(60)); undoNudge.animateTo(0f, tween(60)) }
-                    val previous = history.undo()
-                    historyEntries = previous.entries
-                    historyIndex = previous.index
-                    val cursor = bodyValue.selection.start.coerceIn(0, previous.current.length)
-                    bodyValue = TextFieldValue(previous.current, TextRange(cursor))
-                }, enabled = history.canUndo, modifier = Modifier.size(48.dp)) {
-                    val undoAlpha by animateFloatAsState(if (history.canUndo) 1f else .38f, tween(120), label = "undo-alpha")
-                    Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = "Undo", tint = colors.ink.copy(alpha = undoAlpha), modifier = Modifier.graphicsLayer { translationX = undoNudge.value.dp.toPx() })
-                }
-                IconButton(onClick = {
-                    scope.launch { redoNudge.animateTo(4f, tween(60)); redoNudge.animateTo(0f, tween(60)) }
-                    val next = history.redo()
-                    historyEntries = next.entries
-                    historyIndex = next.index
-                    val cursor = bodyValue.selection.start.coerceIn(0, next.current.length)
-                    bodyValue = TextFieldValue(next.current, TextRange(cursor))
-                }, enabled = history.canRedo, modifier = Modifier.size(48.dp)) {
-                    val redoAlpha by animateFloatAsState(if (history.canRedo) 1f else .38f, tween(120), label = "redo-alpha")
-                    Icon(Icons.AutoMirrored.Rounded.Redo, contentDescription = "Redo", tint = colors.ink.copy(alpha = redoAlpha), modifier = Modifier.graphicsLayer { translationX = redoNudge.value.dp.toPx() })
-                }
-                IconButton(onClick = ::saveAndView, modifier = Modifier.size(48.dp)) {
-                    val saveScale = savePulse.value
-                    val saveTint by animateColorAsState(if (saveCompleted) colors.teal else colors.coral, tween(180), label = "save-tint")
-                    Icon(Icons.Rounded.Check, contentDescription = "Save note", tint = saveTint, modifier = Modifier.size(26.dp).graphicsLayer { scaleX = saveScale; scaleY = saveScale })
-                }
-            }
             }
         }
 
@@ -375,10 +350,11 @@ fun NoteReaderEditorScreen(
                 (fadeIn(tween(MotionSpecs.EditorModeMillis)) + slideInVertically(tween(MotionSpecs.EditorModeMillis)) { it / 30 }) togetherWith
                     (fadeOut(tween(MotionSpecs.EditorModeMillis)) + slideOutVertically(tween(MotionSpecs.EditorModeMillis)) { -it / 30 })
             },
-            label = "note-reader-editor-mode"
+            label = "note-reader-editor-mode",
+            modifier = Modifier.weight(1f).fillMaxWidth()
         ) { activeMode ->
             if (activeMode == ReaderMode.VIEW) {
-                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
                     Text(title.ifBlank { "Untitled" }, color = colors.ink, fontSize = 24.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.fillMaxWidth().clickable { mode = ReaderMode.EDIT; scope.launch { titleFocus.requestFocus() } })
                     Spacer(Modifier.height(6.dp))
@@ -502,38 +478,25 @@ fun NoteReaderEditorScreen(
         }
 
         if (mode == ReaderMode.EDIT) {
-            Column(Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding()) {
+                AnimatedVisibility(visible = showAudioPanel, enter = expandVertically(tween(180)) + fadeIn(tween(160)), exit = shrinkVertically(tween(140)) + fadeOut(tween(110))) {
+                    VoiceMemoPanel(onSaved = { path -> scope.launch {
+                        val draft = makeNote().copy(title = title.trim().ifBlank { "Voice Note" })
+                        onSave(draft); onAttach(draft.id, path); noteId = draft.id
+                    } })
+                }
                 AnimatedVisibility(visible = showFormatStrip, enter = expandVertically(tween(160)) + fadeIn(tween(140)), exit = shrinkVertically(tween(120)) + fadeOut(tween(100))) {
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("Bold" to "**", "Italic" to "_", "Heading" to "### ", "Bullet" to "- ", "Code" to "CODE").forEach { pair ->
-                            TextButton(onClick = {
-                                bodyValue = EditorFormatting.apply(bodyValue, pair.second)
-                                val updated = history.push(bodyValue.text)
-                                historyEntries = updated.entries
-                                historyIndex = updated.index
-                            }) { Text(pair.first, color = colors.ink) }
+                            TextButton(onClick = { updateBody(EditorFormatting.apply(bodyValue, pair.second)) }, modifier = Modifier.sizeIn(minWidth = 44.dp, minHeight = 44.dp)) { Text(pair.first, color = colors.ink) }
                         }
                     }
                 }
-                Row(
-                    Modifier.fillMaxWidth().height(52.dp).background(colors.surface)
-                        .border(1.dp, colors.border),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    IconButton(onClick = { showAudioPanel = !showAudioPanel }, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Outlined.GraphicEq, contentDescription = "Audio", tint = colors.ink)
-                    }
-                    IconButton(onClick = {
-                        scope.launch { checklistPulse.snapTo(1f); checklistPulse.animateTo(1.15f, tween(90)); checklistPulse.animateTo(1f, tween(90)) }
-                        val next = EditorFormatting.apply(bodyValue, "- [ ] ")
-                        updateBody(next)
-                    }, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Outlined.CheckBox, contentDescription = "Checklist", tint = colors.ink, modifier = Modifier.graphicsLayer { scaleX = checklistPulse.value; scaleY = checklistPulse.value })
-                    }
-                    TextButton(onClick = { showFormatStrip = !showFormatStrip }, modifier = Modifier.size(48.dp)) {
-                        Text("T", color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 22.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif)
-                    }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).height(56.dp).softExtruded(cornerRadius = 24.dp).background(colors.surface, RoundedCornerShape(24.dp)).border(1.dp, colors.border, RoundedCornerShape(24.dp)).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
+                    IconButton(onClick = { showAudioPanel = !showAudioPanel }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.GraphicEq, contentDescription = "Voice", tint = colors.ink) }
+                    IconButton(onClick = { updateBody(EditorFormatting.apply(bodyValue, "- [ ] ")) }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.CheckBox, contentDescription = "Checklist", tint = colors.ink) }
+                    IconButton(onClick = { paletteExpanded = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.Palette, contentDescription = "Color", tint = colors.ink) }
+                    TextButton(onClick = { showFormatStrip = !showFormatStrip }, modifier = Modifier.size(48.dp)) { Text("T", color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 20.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif) }
                 }
             }
         }
