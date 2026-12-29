@@ -950,3 +950,14 @@ private fun VoiceMemoPlaybackRowV3(path: String) {
         }
     }
 }
+
+private fun Context.findActivityForVoicePermission(): Activity? {
+    var current: Context = this
+    while (current is ContextWrapper) {
+        if (current is Activity) return current
+        val next = current.baseContext
+        if (next === current) break
+        current = next
+    }
+    return current as? Activity
+}
