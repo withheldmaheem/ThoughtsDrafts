@@ -56,12 +56,13 @@ import java.io.File
 import java.util.UUID
 
 @Composable
-fun VoiceMemoPanel(autoStart: Boolean = false, onSaved: (String) -> Unit = {}) {
+fun VoiceMemoPanel(autoStart: Boolean = false, onRecordingStateChanged: (Boolean) -> Unit = {}, onSaved: (String) -> Unit = {}) {
     val context = LocalContext.current
     val colors = LocalThoughtsDraftsColors.current
     val scope = rememberCoroutineScope()
     val controller = remember(context, scope) { VoiceMemoController(AndroidVoiceRecorder(context), AndroidVoicePlayback(), scope) }
     val state by controller.state.collectAsStateWithLifecycle()
+    LaunchedEffect(state.recording) { onRecordingStateChanged(state.recording) }
     val pulse = rememberInfiniteTransition(label = "memo-recording-pulse")
     val pulseAlpha by pulse.animateFloat(.35f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "memo-pulse")
     var deliveredPath by remember { mutableStateOf<String?>(null) }

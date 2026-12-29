@@ -127,3 +127,12 @@ Format: ID | Date | Branch | File/Component | Error/Mismatch | Root Cause | Exac
 - Moved attached voice memo presentation directly below note metadata and added mm:ss duration labels.
 - Added offline templates, calendar diary, and two RemoteViews widgets with public-notes-only sticky note lookup.
 - Centralized minor-unit formatting, removed the verified-unused Navigation Compose app dependency, and removed a release-signing non-null assertion.
+
+
+## 2026-12-29 v4 audit follow-up
+- Edit Mode title/tags/body now use the selected palette text color and matching cursor brush; placeholders use a readable text-color alpha. Removed the nested weight(1f) modifier.
+- View Mode uses NotePresentation.homeCardTitle; floating Edit pill now applies navigation-bar insets.
+- Voice dock toggles closed only when the recording controller reports no active recording.
+- Sticky widget cleanup removes stale per-widget note mappings; quick-capture request codes are deterministic; DEFAULT uses #FAF4E1.
+- Replaced the ReceiptLong vector with the supported Description icon.
+- Added long-press multi-select and batch actions, five-second Undo for archive/delete, Home List swipe actions, Transaction swipe-to-delete with exact-entity Undo, and the Projects calendar shortcut.

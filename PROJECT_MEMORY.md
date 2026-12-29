@@ -253,3 +253,12 @@ Root cause: icon symbol unavailable through the declared Material icons artifact
 - Home work includes the torn-paper shell header, first-line card titles, Markdown-clean previews, DataStore-backed grid/list and sort choices, recent search chips, case-insensitive match highlighting, and clickable tag-to-search navigation.
 - Added compact offline templates, a local calendar diary, and standard RemoteViews quick-capture/sticky-note widgets. A complete 61-file Kotlin scan found no Navigation Compose references, so the app dependency was removed. The sticky widget reads only the regular \`notes\` table; Vault rows are separate and never queried.
 - Remaining v4 work is tracked in TASK_CHECKLIST.md. Build and device verification must be recorded from actual results, not inferred from source changes.
+
+
+## v4 follow-up — editor, multi-select, and swipe normalization (2026-12-29)
+- Corrected dark-paper Edit Mode text, tags, placeholders, and cursor contrast using the selected note text color; removed the redundant nested editor weight.
+- View Mode now shares Home's first-line title fallback. The floating Edit action respects navigation-bar insets, and the Voice dock toggles its strip only while no recording is active.
+- Sticky widgets clear per-instance preferences in onDeleted, use deterministic non-negative PendingIntent request codes, and render DEFAULT as warm ivory. Widget reads remain limited to the regular notes table; Vault content is never queried.
+- Added Home multi-select with haptic long-press, selected-card state, batch Pin/Color/Move/Archive/Delete actions, and 5-second Undo for batch archive/delete. Home list and Transaction rows use conservative Material 3 swipe dismissal with reversible deletion.
+- Added the Projects calendar shortcut (routes to the shared Home diary entry). Added pure JVM tests for batch transformations and widget request-code/key stability.
+- Release R8/minification and resource shrinking remain explicitly disabled; no keep-rule set has been certified.

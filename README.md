@@ -87,3 +87,7 @@ The isolated \`feat/v4-editor-ux-normalize\` branch adds a more focused Paper-Zi
 Home now restores the torn-paper brand header, cleans Markdown from card previews, supports grid/list and sort preferences, remembers/clears recent searches, highlights matches, and lets tag chips launch a matching Home search. Offline templates, a calendar diary, a quick-capture widget, and a selectable sticky-note widget are also included. The sticky widget reads only regular notes and never queries Vault storage.
 
 See \`TASK_CHECKLIST.md\` for implementation boundaries, unfinished UX items, Gradle verification, and manual device checks. This branch is not merged into \`main\`.
+
+
+### v4 follow-up
+Home supports long-press multi-select with batch pin/color/project/archive/delete actions and Undo, plus guarded swipe actions in List and Transaction views. Editor typing colors/cursors follow the selected paper palette, sticky widgets clean up deleted instances, and Projects provides a Calendar Diary shortcut. Release shrinking remains disabled pending complete R8 keep-rule validation.

@@ -254,3 +254,10 @@ Format: Date | Branch Name | Base | Purpose | Status | Key Files Touched
 - **Autosave:** debounce at 700ms, save on Back and lifecycle pause/stop, and do not create an empty new note. Existing notes may be saved empty after deliberate edits.
 - **Release shrinking:** keep minification/resource shrinking disabled until Room, DataStore, serialization, BackupCodec, and VaultCrypto keep rules are validated by a clean release build.
 - **Navigation dependency:** do not remove \`navigation-compose\` until a complete source reference scan confirms zero usage.
+
+
+## v4 follow-up decisions (2026-12-29)
+- Multi-select batch note transformations are pure helpers. Archive is reversible via a five-second snackbar; batch delete remains pending/hidden during the same undo window and is physically deleted only after expiry.
+- Swipe actions: Home List uses start-to-end Pin (or Archive when already pinned) and end-to-start Delete. Transactions use end-to-start Delete and the existing exact-entity restore callback. Both use an explicit conservative positional threshold.
+- Widget lifecycle: sticky-widget preference keys are removed in AppWidgetProvider.onDeleted; quick-capture PendingIntent request codes use stable action indexes rather than hash codes. DEFAULT widget background is warm ivory.
+- R8 status: isMinifyEnabled = false and isShrinkResources = false. No full keep-rule set for Room, DataStore, serialization, BackupCodec, and VaultCrypto has been validated; do not enable shrinking until both debug tests and release assembly pass with those rules.

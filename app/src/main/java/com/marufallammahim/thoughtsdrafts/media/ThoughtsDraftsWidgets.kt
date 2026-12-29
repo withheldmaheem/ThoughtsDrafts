@@ -19,6 +19,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
+internal object WidgetRequestCodes {
+    fun quickCapture(widgetId: Int, action: String): Int {
+        val index = when (action) { "NOTE" -> 0; "VOICE" -> 1; "EXPENSE" -> 2; else -> 0 }
+        return widgetId.coerceAtLeast(0) * 10 + index
+    }
+    fun stickyPreferenceKey(widgetId: Int): String = "note_$widgetId"
+}
+
 class QuickCaptureWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         ids.forEach { id ->
@@ -34,11 +42,18 @@ class QuickCaptureWidgetProvider : AppWidgetProvider() {
         val intent = Intent(context, MainActivity::class.java)
             .putExtra(MainActivity.EXTRA_WIDGET_ACTION, action)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        return PendingIntent.getActivity(context, widgetId * 10 + action.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        return PendingIntent.getActivity(context, WidgetRequestCodes.quickCapture(widgetId, action), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 }
 
 class StickyNoteWidgetProvider : AppWidgetProvider() {
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        super.onDeleted(context, appWidgetIds)
+        context.getSharedPreferences("thoughtsdrafts_sticky_widgets", Context.MODE_PRIVATE).edit().apply {
+            appWidgetIds.forEach { remove(WidgetRequestCodes.stickyPreferenceKey(it)) }
+        }.apply()
+    }
+
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
@@ -62,7 +77,7 @@ class StickyNoteWidgetProvider : AppWidgetProvider() {
 
         private suspend fun updateOneNow(context: Context, appWidgetId: Int) {
             val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            val noteId = preferences.getString("note_$appWidgetId", null)
+            val noteId = preferences.getString(WidgetRequestCodes.stickyPreferenceKey(appWidgetId), null)
             // NotesDao reads only the public notes table; Vault ciphertext is never queried.
             val note = noteId?.let { NotesDatabase.get(context).notesDao().getNote(it) }?.takeUnless { it.archived }
             val views = RemoteViews(context.packageName, R.layout.widget_sticky_note)
@@ -75,7 +90,7 @@ class StickyNoteWidgetProvider : AppWidgetProvider() {
                 views.setOnClickPendingIntent(R.id.widget_sticky_root, configureIntent(context, appWidgetId))
             } else {
                 val selection = NoteColorPalette.decode(note.paperColorKey)
-                val bgHex = NoteColorPalette.backgroundHex(selection.backgroundKey) ?: "#000000"
+                val bgHex = NoteColorPalette.backgroundHex(selection.backgroundKey) ?: "#FAF4E1"
                 val textHex = NoteColorPalette.textHex(selection.textKey, bgHex)
                 views.setTextViewText(R.id.widget_sticky_title, NotePresentation.homeCardTitle(note.title, note.body))
                 views.setTextViewText(R.id.widget_sticky_body, NotePresentation.homePreview(note.body).take(220))

@@ -70,6 +70,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
@@ -154,6 +155,7 @@ fun NoteReaderEditorScreen(
     var vaultConfirmOpen by remember { mutableStateOf(false) }
     var deleteConfirmOpen by remember { mutableStateOf(false) }
     var showAudioPanel by rememberSaveable(sessionId) { mutableStateOf(startAudioPanel) }
+    var audioRecordingActive by rememberSaveable(sessionId) { mutableStateOf(false) }
     var showFormatStrip by remember { mutableStateOf(false) }
     var checkedExpanded by rememberSaveable(sessionId) { mutableStateOf(false) }
     val checklistSnackbarHostState = remember { SnackbarHostState() }
@@ -399,7 +401,7 @@ fun NoteReaderEditorScreen(
         ) { activeMode ->
             if (activeMode == ReaderMode.VIEW) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
-                    Text(title.ifBlank { "Untitled" }, color = animatedTextColor, fontSize = 24.sp, fontWeight = FontWeight.Bold, textDecoration = if (NotePresentation.allChecklistItemsChecked(body)) androidx.compose.ui.text.style.TextDecoration.LineThrough else androidx.compose.ui.text.style.TextDecoration.None,
+                    Text(NotePresentation.homeCardTitle(title, body), color = animatedTextColor, fontSize = 24.sp, fontWeight = FontWeight.Bold, textDecoration = if (NotePresentation.allChecklistItemsChecked(body)) androidx.compose.ui.text.style.TextDecoration.LineThrough else androidx.compose.ui.text.style.TextDecoration.None,
                         modifier = Modifier.fillMaxWidth().clickable { mode = ReaderMode.EDIT; scope.launch { titleFocus.requestFocus() } })
                     Spacer(Modifier.height(6.dp))
                     val metadata = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(note?.updatedAt ?: System.currentTimeMillis()))
@@ -541,13 +543,14 @@ fun NoteReaderEditorScreen(
                     Spacer(Modifier.height(80.dp))
                 }
             } else {
-                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     BasicTextField(
                         value = title,
                         onValueChange = { title = it },
                         modifier = Modifier.fillMaxWidth().focusRequester(titleFocus),
-                        textStyle = MaterialTheme.typography.headlineSmall.copy(color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 24.sp),
-                        decorationBox = { inner -> Box { if (title.isEmpty()) Text("Title", color = colors.mutedInk, fontSize = 24.sp, fontWeight = FontWeight.Bold); inner() } }
+                        textStyle = MaterialTheme.typography.headlineSmall.copy(color = animatedTextColor, fontWeight = FontWeight.Bold, fontSize = 24.sp),
+                        cursorBrush = SolidColor(animatedTextColor),
+                        decorationBox = { inner -> Box { if (title.isEmpty()) Text("Title", color = animatedTextColor.copy(alpha = .50f), fontSize = 24.sp, fontWeight = FontWeight.Bold); inner() } }
                     )
                     Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(note?.updatedAt ?: System.currentTimeMillis())) + " • " + body.length + " chars • " + saveStatus, color = colors.mutedInk.copy(alpha = .65f), fontSize = 11.sp)
                     BasicTextField(
@@ -555,15 +558,17 @@ fun NoteReaderEditorScreen(
                         onValueChange = { tags = it },
                         modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
                         singleLine = true,
-                        textStyle = MaterialTheme.typography.bodySmall.copy(color = colors.mutedInk, fontSize = 13.sp),
-                        decorationBox = { inner -> Box { if (tags.isEmpty()) Text("#tags", color = colors.mutedInk, fontSize = 13.sp); inner() } }
+                        textStyle = MaterialTheme.typography.bodySmall.copy(color = animatedTextColor.copy(alpha = .78f), fontSize = 13.sp),
+                        cursorBrush = SolidColor(animatedTextColor),
+                        decorationBox = { inner -> Box { if (tags.isEmpty()) Text("#tags", color = animatedTextColor.copy(alpha = .50f), fontSize = 13.sp); inner() } }
                     )
                     BasicTextField(
                         value = bodyValue,
                         onValueChange = { value -> updateBody(ChecklistFormatting.continueChecklistOnEnter(value)) },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 300.dp).background(paperAccent.copy(alpha = .14f * bodyFlash.value), RoundedCornerShape(6.dp)).focusRequester(bodyFocus),
-                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.ink, fontSize = 16.sp, lineHeight = 24.sp),
-                        decorationBox = { inner -> Column { if (body.isEmpty()) Text("Start typing...", color = colors.mutedInk, fontSize = 16.sp); inner() } }
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = animatedTextColor, fontSize = 16.sp, lineHeight = 24.sp),
+                        cursorBrush = SolidColor(animatedTextColor),
+                        decorationBox = { inner -> Column { if (body.isEmpty()) Text("Start typing...", color = animatedTextColor.copy(alpha = .50f), fontSize = 16.sp); inner() } }
                     )
                     Spacer(Modifier.height(70.dp))
                 }
@@ -573,7 +578,7 @@ fun NoteReaderEditorScreen(
         if (mode == ReaderMode.EDIT) {
             Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding()) {
                 AnimatedVisibility(visible = showAudioPanel, enter = expandVertically(tween(180)) + fadeIn(tween(160)), exit = shrinkVertically(tween(140)) + fadeOut(tween(110))) {
-                    VoiceMemoPanel(autoStart = showAudioPanel, onSaved = { path -> scope.launch {
+                    VoiceMemoPanel(autoStart = showAudioPanel, onRecordingStateChanged = { audioRecordingActive = it }, onSaved = { path -> scope.launch {
                         val draft = makeNote().copy(title = title.trim().ifBlank { "Voice Note" })
                         onSave(draft); onAttach(draft.id, path); noteId = draft.id
                     } })
@@ -586,7 +591,7 @@ fun NoteReaderEditorScreen(
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).height(56.dp).softExtruded(cornerRadius = 24.dp).background(colors.surface, RoundedCornerShape(24.dp)).border(1.dp, colors.border, RoundedCornerShape(24.dp)).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
-                    IconButton(onClick = { showAudioPanel = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.GraphicEq, contentDescription = "Voice", tint = colors.ink) }
+                    IconButton(onClick = { if (!audioRecordingActive) showAudioPanel = !showAudioPanel }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.GraphicEq, contentDescription = "Voice", tint = colors.ink) }
                     IconButton(onClick = { updateBody(EditorFormatting.apply(bodyValue, "- [ ] ")) }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.CheckBox, contentDescription = "Checklist", tint = colors.ink) }
                     IconButton(onClick = { paletteSheetOpen = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.Palette, contentDescription = "Color", tint = colors.ink) }
                     TextButton(onClick = { showFormatStrip = !showFormatStrip }, modifier = Modifier.size(48.dp)) { Text("T", color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 20.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif) }
@@ -595,7 +600,7 @@ fun NoteReaderEditorScreen(
         }
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) { SnackbarHost(hostState = checklistSnackbarHostState, modifier = Modifier.padding(horizontal = 12.dp)) }
         AnimatedVisibility(visible = mode == ReaderMode.VIEW, enter = fadeIn(tween(160)) + slideInVertically(tween(160)) { it / 2 } + scaleIn(tween(160), initialScale = .85f), exit = fadeOut(tween(120)) + slideOutVertically(tween(120)) { it / 2 } + scaleOut(tween(120), targetScale = .85f)) {
-            Box(Modifier.fillMaxWidth().padding(end = 16.dp, bottom = 12.dp), contentAlignment = Alignment.CenterEnd) {
+            Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(end = 16.dp, bottom = 12.dp), contentAlignment = Alignment.CenterEnd) {
                 Row(
                     Modifier.heightIn(min = 48.dp).softExtruded(cornerRadius = 24.dp)
                         .background(colors.coral, RoundedCornerShape(50))

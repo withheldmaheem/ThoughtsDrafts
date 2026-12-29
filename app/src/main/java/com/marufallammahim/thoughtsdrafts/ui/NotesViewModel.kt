@@ -158,6 +158,14 @@ class NotesViewModel private constructor(
         StickyNoteWidgetProvider.refresh(getApplication())
     }
 
+    suspend fun saveNotesBatch(notes: List<NoteEntity>) {
+        notes.forEach { note ->
+            repository.saveNote(note)
+            syncReminder(note)
+        }
+        StickyNoteWidgetProvider.refresh(getApplication())
+    }
+
     fun updateNoteFlags(id: String, pinned: Boolean, archived: Boolean) =
         viewModelScope.launch {
             repository.updateNoteFlags(id, pinned, archived)

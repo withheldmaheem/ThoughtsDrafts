@@ -396,3 +396,19 @@ Implementation and CI checks are marked [x] where verified. Device/instrumentati
 - [ ] \`./gradlew :app:assembleRelease\`
 - [ ] Confirm current-head GitHub Actions run is green and inspect artifacts.
 - [ ] Device checks: keyboard/IME gap, RECORD_AUDIO dialog and permanent denial, widget add/resize/update/open, Room v4→v5 migration, animator scale 0, Vault 0ms lock.
+
+
+## v4 follow-up completion record (2026-12-29)
+- [x] Fix dark-background editor text, cursor, and placeholder colors; remove nested editor weight.
+- [x] Apply navigation-bar insets to the floating Edit pill.
+- [x] Use Home's first-line title fallback in View Mode.
+- [x] Toggle Voice strip only when recording is not active.
+- [x] Clear sticky-widget preference keys from onDeleted; use deterministic request codes and warm DEFAULT paper.
+- [x] Replace deprecated ReceiptLong icon reference.
+- [x] Add Home multi-select, batch Pin/Color/Move/Archive/Delete actions, and five-second Undo for archive/delete.
+- [x] Add conservative Home List and Transaction swipe actions with transaction restoration through the existing Undo callback.
+- [x] Add Calendar Diary shortcut to the Projects utility row.
+- [x] Add JVM tests for batch note transforms and widget request-code/key helpers.
+- [x] Record R8 status: release minification and resource shrinking are disabled; keep rules are not yet validated.
+- [ ] Run current-head CI and confirm Debug APK upload; record exact result.
+- [ ] Device checks: keyboard/IME gap, RECORD_AUDIO dialog and permanent denial, widget add/resize/delete, dark-note typing readability, multi-select and swipe feel, Room v4→v5 migration, animator scale 0, Vault 0ms lock.
