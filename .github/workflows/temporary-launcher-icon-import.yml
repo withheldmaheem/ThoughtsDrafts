@@ -6,6 +6,7 @@ on:
       - chore/temporary-launcher-icon-import
     paths:
       - ThoughtsDrafts-AppIcon-Assets.zip
+      - .github/workflows/temporary-launcher-icon-import.yml
 
 permissions:
   contents: write
