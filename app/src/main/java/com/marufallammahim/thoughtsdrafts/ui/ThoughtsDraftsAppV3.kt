@@ -535,6 +535,7 @@ fun ThoughtsDraftsAppV3(
                                 layoutDensity = preferences.layoutDensity,
                                 cardTilt = preferences.cardTilt,
                                 hidePreviews = preferences.hidePreviews,
+                                query = query,
                                 listState = homeListState,
                                 gridState = homeGridState,
                                 onCreate = { openNewNote() },
@@ -730,6 +731,7 @@ private fun HomeNotes(
     layoutDensity: String,
     cardTilt: Boolean,
     hidePreviews: Boolean,
+    query: String,
     listState: androidx.compose.foundation.lazy.LazyListState,
     gridState: androidx.compose.foundation.lazy.grid.LazyGridState,
     onCreate: () -> Unit,
@@ -745,7 +747,7 @@ private fun HomeNotes(
     ) { targetMode ->
         if (targetMode == "LIST") {
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(spacing), contentPadding = PaddingValues(bottom = 90.dp)) {
-                items(notes, key = { it.id }) { note -> NoteCardV3(note, true, cardTilt, layoutDensity, hidePreviews, onOpen, Modifier.animateItem()) }
+                items(notes, key = { it.id }) { note -> NoteCardV3(note, true, cardTilt, layoutDensity, hidePreviews, query, onOpen, Modifier.animateItem()) }
             }
         } else {
             LazyVerticalGrid(
@@ -756,7 +758,7 @@ private fun HomeNotes(
                 verticalArrangement = Arrangement.spacedBy(spacing),
                 contentPadding = PaddingValues(bottom = 90.dp)
             ) {
-                gridItems(notes, key = { it.id }) { note -> NoteCardV3(note, false, cardTilt, layoutDensity, hidePreviews, onOpen, Modifier.animateItem()) }
+                gridItems(notes, key = { it.id }) { note -> NoteCardV3(note, false, cardTilt, layoutDensity, hidePreviews, query, onOpen, Modifier.animateItem()) }
             }
         }
     }
@@ -785,7 +787,7 @@ private fun HomeNotes(
 }
 
 @Composable
-private fun NoteCardV3(note: NoteEntity, list: Boolean, cardTilt: Boolean, layoutDensity: String, hidePreviews: Boolean, onOpen: (NoteEntity) -> Unit, itemModifier: Modifier = Modifier) {
+private fun NoteCardV3(note: NoteEntity, list: Boolean, cardTilt: Boolean, layoutDensity: String, hidePreviews: Boolean, query: String, onOpen: (NoteEntity) -> Unit, itemModifier: Modifier = Modifier) {
     val colors = LocalThoughtsDraftsColors.current
     var isPressed by remember(note.id) { mutableStateOf(false) }
     val baseTilt = if (cardTilt && !list) (Math.floorMod(note.id.hashCode(), 3) - 1) * .25f else 0f
@@ -823,7 +825,7 @@ private fun NoteCardV3(note: NoteEntity, list: Boolean, cardTilt: Boolean, layou
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (hidePreviews) "Private note" else NotePresentation.homeCardTitle(note.title, note.body),
+                text = if (hidePreviews) androidx.compose.ui.text.AnnotatedString("Private note") else NotePresentation.highlightMatch(NotePresentation.homeCardTitle(note.title, note.body), query),
                 Modifier.weight(1f),
                 color = cardInk,
                 fontWeight = FontWeight.Bold,
@@ -834,7 +836,7 @@ private fun NoteCardV3(note: NoteEntity, list: Boolean, cardTilt: Boolean, layou
             if (note.pinned) Icon(Icons.Outlined.PushPin, contentDescription = "Pinned", tint = colors.ink, modifier = Modifier.size(16.dp).graphicsLayer { scaleX = pinScale.value; scaleY = pinScale.value; rotationZ = pinRotation.value })
             if (note.reminderAt != null) Icon(Icons.Outlined.Alarm, contentDescription = "Reminder set", tint = colors.ink, modifier = Modifier.size(16.dp))
         }
-        Text(if (hidePreviews) "Preview hidden" else NotePresentation.homePreview(note.body), color = cardInk, maxLines = if (list) 2 else 4, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
+        Text(text = if (hidePreviews) androidx.compose.ui.text.AnnotatedString("Preview hidden") else NotePresentation.highlightMatch(NotePresentation.homePreview(note.body), query), color = cardInk, maxLines = if (list) 2 else 4, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Surface(color = if (colors.isAmoled) colors.surface else PaperPalette.WarmIvory, shape = RoundedCornerShape(50), border = androidx.compose.foundation.BorderStroke(1.dp, colors.border)) {
                 Text(note.category, Modifier.padding(horizontal = 7.dp, vertical = 3.dp), color = cardInk, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
