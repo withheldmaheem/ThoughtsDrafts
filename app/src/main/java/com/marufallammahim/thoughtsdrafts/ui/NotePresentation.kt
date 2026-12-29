@@ -2,6 +2,7 @@ package com.marufallammahim.thoughtsdrafts.ui
 
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -74,6 +75,24 @@ object NotePresentation {
             cursor = match.range.last + 1
         }
         append(source.substring(cursor))
+    }
+
+    fun highlightMatch(value: String, query: String): AnnotatedString = buildAnnotatedString {
+        val needle = query.trim()
+        if (needle.isBlank()) {
+            append(value)
+            return@buildAnnotatedString
+        }
+        val index = value.indexOf(needle, ignoreCase = true)
+        if (index < 0) {
+            append(value)
+        } else {
+            append(value.substring(0, index))
+            withStyle(SpanStyle(background = Color(0x55E9917E), fontWeight = FontWeight.SemiBold)) {
+                append(value.substring(index, index + needle.length))
+            }
+            append(value.substring(index + needle.length))
+        }
     }
 
 }
