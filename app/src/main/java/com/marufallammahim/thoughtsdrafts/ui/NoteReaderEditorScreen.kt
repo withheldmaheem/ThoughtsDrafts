@@ -414,7 +414,17 @@ fun NoteReaderEditorScreen(
                                 }
                                 }
                             }
-                            line.isNotBlank() -> Text(line, Modifier.fillMaxWidth().clickable { mode = ReaderMode.EDIT; scope.launch { bodyFocus.requestFocus(); bodyFlash.snapTo(1f); bodyFlash.animateTo(0f, tween(240)) } }.padding(vertical = 3.dp), color = animatedTextColor, fontSize = 16.sp, lineHeight = 24.sp)
+                            line.isNotBlank() -> {
+                                val headingLevel = NotePresentation.headingLevel(line)
+                                Text(
+                                    text = NotePresentation.markdownAnnotatedLine(line),
+                                    modifier = Modifier.fillMaxWidth().clickable { mode = ReaderMode.EDIT; scope.launch { bodyFocus.requestFocus(); bodyFlash.snapTo(1f); bodyFlash.animateTo(0f, tween(240)) } }.padding(vertical = 3.dp),
+                                    color = animatedTextColor,
+                                    fontSize = when (headingLevel) { 1 -> 22.sp; 2 -> 19.sp; 3 -> 17.sp; else -> 16.sp },
+                                    fontWeight = if (headingLevel > 0) FontWeight.SemiBold else FontWeight.Normal,
+                                    lineHeight = if (headingLevel > 0) 28.sp else 24.sp
+                                )
+                            }
                             else -> Spacer(Modifier.height(8.dp))
                         }
                     }
