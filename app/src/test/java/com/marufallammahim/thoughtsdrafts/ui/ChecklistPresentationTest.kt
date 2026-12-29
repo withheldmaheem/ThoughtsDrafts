@@ -4,6 +4,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 
 class ChecklistPresentationTest {
     @Test fun parsesTogglesAndPreservesSurroundingText() {
@@ -25,4 +27,12 @@ class ChecklistPresentationTest {
     @Test fun deleteCheckedLeavesProseAndOpenItems() {
         assertEquals("Intro\n- [ ] todo\nEnd", NotePresentation.deleteCheckedItems("Intro\n- [x] done\n- [ ] todo\nEnd"))
     }
+    @Test fun enterContinuesChecklistAndEmptyItemExits() {
+        val continued = ChecklistFormatting.continueChecklistOnEnter(TextFieldValue("- [ ] one\n", TextRange(10)))
+        assertEquals("- [ ] one\n- [ ] ", continued.text)
+        assertEquals(16, continued.selection.end)
+        val exited = ChecklistFormatting.continueChecklistOnEnter(TextFieldValue("- [ ] \n", TextRange(7)))
+        assertEquals("\n", exited.text)
+    }
+
 }
