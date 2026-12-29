@@ -89,23 +89,30 @@ fun PaperZineHeader(modifier: Modifier = Modifier) {
                 ) {
                     Canvas(Modifier.size(22.dp)) {
                         val nib = Path().apply {
-                            moveTo(size.width * .50f, size.height * .08f)
-                            lineTo(size.width * .82f, size.height * .77f)
-                            lineTo(size.width * .50f, size.height * .64f)
-                            lineTo(size.width * .18f, size.height * .77f)
+                            moveTo(size.width * .34f, size.height * .12f)
+                            quadraticTo(size.width * .50f, size.height * .04f, size.width * .66f, size.height * .12f)
+                            lineTo(size.width * .58f, size.height * .61f)
+                            lineTo(size.width * .50f, size.height * .84f)
+                            lineTo(size.width * .42f, size.height * .61f)
                             close()
                         }
                         drawPath(nib, stampInk)
-                        drawCircle(stamp, size.width * .045f, androidx.compose.ui.geometry.Offset(size.width * .5f, size.height * .46f))
+                        drawLine(
+                            stamp,
+                            androidx.compose.ui.geometry.Offset(size.width * .50f, size.height * .20f),
+                            androidx.compose.ui.geometry.Offset(size.width * .50f, size.height * .72f),
+                            strokeWidth = 1.dp.toPx()
+                        )
+                        drawCircle(stamp, size.width * .035f, androidx.compose.ui.geometry.Offset(size.width * .50f, size.height * .70f))
                         val spark = Path().apply {
-                            moveTo(size.width * .86f, size.height * .05f)
-                            lineTo(size.width * .91f, size.height * .20f)
-                            lineTo(size.width, size.height * .25f)
-                            lineTo(size.width * .91f, size.height * .30f)
-                            lineTo(size.width * .86f, size.height * .45f)
-                            lineTo(size.width * .81f, size.height * .30f)
-                            lineTo(size.width * .72f, size.height * .25f)
-                            lineTo(size.width * .81f, size.height * .20f)
+                            moveTo(size.width * .83f, size.height * .03f)
+                            lineTo(size.width * .88f, size.height * .18f)
+                            lineTo(size.width * .98f, size.height * .23f)
+                            lineTo(size.width * .88f, size.height * .28f)
+                            lineTo(size.width * .83f, size.height * .43f)
+                            lineTo(size.width * .78f, size.height * .28f)
+                            lineTo(size.width * .68f, size.height * .23f)
+                            lineTo(size.width * .78f, size.height * .18f)
                             close()
                         }
                         drawPath(spark, stampInk)

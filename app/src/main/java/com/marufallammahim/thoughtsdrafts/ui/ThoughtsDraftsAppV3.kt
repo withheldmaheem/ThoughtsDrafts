@@ -562,10 +562,11 @@ fun ThoughtsDraftsAppV3(
                 Box(Modifier.fillMaxSize().background(if (colors.isAmoled) Color.Black.copy(alpha = .55f) else colors.ink.copy(alpha = .24f)).clickable { quickActionsExpanded = false })
             }
             Column(
-                Modifier.fillMaxSize().padding(padding).statusBarsPadding()
-                    .padding(top = 4.dp, start = 12.dp, end = 12.dp, bottom = 6.dp)
+                Modifier.fillMaxSize().padding(padding)
+                    .padding(top = 0.dp, start = 12.dp, end = 12.dp, bottom = 6.dp)
             ) {
                 PaperZineHeader(Modifier.fillMaxWidth())
+                Spacer(Modifier.height(7.dp))
                 AnimatedContent(targetState = selectedNoteIds.isNotEmpty() && activeTab == V3Tab.HOME, label = "home-selection-actions") { selecting ->
                     if (selecting) {
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {

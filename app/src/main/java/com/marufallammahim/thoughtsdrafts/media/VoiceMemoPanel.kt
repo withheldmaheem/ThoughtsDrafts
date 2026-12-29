@@ -1,15 +1,7 @@
 package com.marufallammahim.thoughtsdrafts.media
 
 import android.Manifest
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
-import android.content.Intent
-import android.net.Uri
-import android.provider.Settings
 import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -53,7 +45,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.core.content.ContextCompat
-import androidx.core.app.ActivityCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.marufallammahim.thoughtsdrafts.ui.theme.LocalThoughtsDraftsColors
 import kotlinx.coroutines.CoroutineScope
@@ -74,6 +65,7 @@ import kotlin.math.sin
 fun VoiceMemoPanel(
     autoStart: Boolean = false,
     onRecordingStateChanged: (Boolean) -> Unit = {},
+    onRequestPermission: () -> Unit = {},
     onSaved: suspend (String) -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -91,8 +83,6 @@ fun VoiceMemoPanel(
     var deliveredPath by remember { mutableStateOf<String?>(null) }
     var deliveryJob by remember { mutableStateOf<Job?>(null) }
     var isStarting by remember { mutableStateOf(false) }
-    var permissionDenied by remember { mutableStateOf(false) }
-    var permanentlyDenied by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.recording, state.starting, state.error) {
         if (state.recording || state.error != null) isStarting = false
@@ -125,9 +115,8 @@ fun VoiceMemoPanel(
 
     fun startRecording() {
         if (isStarting || state.recording || state.starting || state.stopping) return
-        if (context.findActivity() == null) {
-            permissionDenied = true
-            permanentlyDenied = false
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            onRequestPermission()
             return
         }
         isStarting = true
@@ -135,34 +124,10 @@ fun VoiceMemoPanel(
         controller.start(File(context.filesDir, "voice-memos/" + UUID.randomUUID().toString() + ".m4a"))
     }
 
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        permissionDenied = !granted
-        if (granted) {
-            permanentlyDenied = false
-            startRecording()
-        } else {
-            val activity = context.findActivity()
-            permanentlyDenied = activity != null &&
-                !ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.RECORD_AUDIO)
-        }
-    }
-
-    fun requestMicrophonePermission() {
-        if (context.findActivity() == null) {
-            permissionDenied = true
-            permanentlyDenied = false
-        } else {
-            permissionDenied = false
-            permission.launch(Manifest.permission.RECORD_AUDIO)
-        }
-    }
-
     LaunchedEffect(autoStart) {
         if (autoStart && !state.recording && !state.starting && state.file == null && !isStarting) {
             if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                 startRecording()
-            } else {
-                requestMicrophonePermission()
             }
         }
     }
@@ -278,7 +243,7 @@ fun VoiceMemoPanel(
                 onClick = {
                     if (state.recording || state.starting) controller.stop()
                     else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startRecording()
-                    else requestMicrophonePermission()
+                    else onRequestPermission()
                 },
                 enabled = !isStarting && !state.starting && !state.stopping,
                 modifier = Modifier.size(48.dp)
@@ -291,25 +256,7 @@ fun VoiceMemoPanel(
                 )
             }
         }
-        if (permissionDenied) {
-            Text(
-                if (context.findActivity() == null) "Microphone permission must be requested from an Activity screen."
-                else "Microphone access is needed to record a voice memo.",
-                color = colors.mutedInk
-            )
-            if (permanentlyDenied) {
-                TextButton(onClick = {
-                    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))
-                    context.startActivity(intent)
-                }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Open Settings", color = colors.coral) }
-            }
-        }
         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
 }
 
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}

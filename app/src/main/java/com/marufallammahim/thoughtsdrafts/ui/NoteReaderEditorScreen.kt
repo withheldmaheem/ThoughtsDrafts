@@ -1,6 +1,11 @@
 package com.marufallammahim.thoughtsdrafts.ui
 
 import android.content.Intent
+import android.content.Context
+import android.content.ContextWrapper
+import android.net.Uri
+import android.provider.Settings
+import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -78,6 +83,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.core.app.ActivityCompat
 import com.marufallammahim.thoughtsdrafts.data.NoteEntity
 import com.marufallammahim.thoughtsdrafts.security.VaultNotePayload
 import androidx.core.app.NotificationManagerCompat
@@ -99,6 +105,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
+import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.marufallammahim.thoughtsdrafts.media.friendlyVoiceMemoLabel
@@ -157,7 +164,9 @@ fun NoteReaderEditorScreen(
     var projectPickerOpen by remember { mutableStateOf(false) }
     var vaultConfirmOpen by remember { mutableStateOf(false) }
     var deleteConfirmOpen by remember { mutableStateOf(false) }
-    var showAudioPanel by rememberSaveable(sessionId) { mutableStateOf(startAudioPanel) }
+    var showAudioPanel by rememberSaveable(sessionId) { mutableStateOf(false) }
+    var voicePermissionDenied by rememberSaveable(sessionId) { mutableStateOf(false) }
+    var voicePermissionPermanentlyDenied by rememberSaveable(sessionId) { mutableStateOf(false) }
     var audioRecordingActive by rememberSaveable(sessionId) { mutableStateOf(false) }
     var showFormatStrip by remember { mutableStateOf(false) }
     var checkedExpanded by rememberSaveable(sessionId) { mutableStateOf(false) }
@@ -172,6 +181,31 @@ fun NoteReaderEditorScreen(
     val redoNudge = remember { Animatable(0f) }
     val checklistPulse = remember { Animatable(1f) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> reminderPermissionDenied = !granted }
+    val microphonePermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        voicePermissionDenied = !granted
+        val activity = context.findActivityForVoicePermission()
+        voicePermissionPermanentlyDenied = !granted && activity != null &&
+            !ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.RECORD_AUDIO)
+        if (granted) {
+            voicePermissionPermanentlyDenied = false
+            showAudioPanel = true
+        }
+    }
+    fun requestVoicePanel() {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            voicePermissionDenied = false
+            voicePermissionPermanentlyDenied = false
+            showAudioPanel = true
+        } else {
+            voicePermissionDenied = false
+            try {
+                microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            } catch (_: IllegalStateException) {
+                voicePermissionDenied = true
+                voicePermissionPermanentlyDenied = false
+            }
+        }
+    }
     val titleFocus = remember { FocusRequester() }
     val bodyFocus = remember { FocusRequester() }
     val body = bodyValue.text
@@ -295,6 +329,31 @@ fun NoteReaderEditorScreen(
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(startAudioPanel, lifecycleOwner, sessionId) {
+        if (startAudioPanel) {
+            suspend fun requestAfterResume() {
+                androidx.compose.runtime.withFrameNanos { }
+                requestVoicePanel()
+            }
+            if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                requestAfterResume()
+            } else {
+                kotlinx.coroutines.suspendCancellableCoroutine<Unit> { continuation ->
+                    val resumeObserver = object : LifecycleEventObserver {
+                        override fun onStateChanged(source: androidx.lifecycle.LifecycleOwner, event: Lifecycle.Event) {
+                            if (event == Lifecycle.Event.ON_RESUME && continuation.isActive) {
+                                source.lifecycle.removeObserver(this)
+                                continuation.resume(Unit)
+                            }
+                        }
+                    }
+                    lifecycleOwner.lifecycle.addObserver(resumeObserver)
+                    continuation.invokeOnCancellation { lifecycleOwner.lifecycle.removeObserver(resumeObserver) }
+                }
+                requestAfterResume()
+            }
+        }
+    }
     val currentDirty = rememberUpdatedState(dirty)
     val currentHasContent = rememberUpdatedState(note != null || title.isNotBlank() || body.isNotBlank() || tags.isNotBlank() || attachments.isNotEmpty())
     val currentMakeNote = rememberUpdatedState(newValue = { makeNote() })
@@ -580,8 +639,21 @@ fun NoteReaderEditorScreen(
 
         if (mode == ReaderMode.EDIT) {
             Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding()) {
+                if (voicePermissionDenied && !showAudioPanel) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Microphone access is needed to record a voice memo.", Modifier.weight(1f), color = colors.mutedInk, style = MaterialTheme.typography.bodySmall)
+                        if (voicePermissionPermanentlyDenied) {
+                            TextButton(onClick = {
+                                val settingsIntent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))
+                                try { context.startActivity(settingsIntent) } catch (_: Exception) { }
+                            }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Open Settings", color = colors.coral) }
+                        } else {
+                            TextButton(onClick = ::requestVoicePanel, modifier = Modifier.heightIn(min = 48.dp)) { Text("Try again", color = colors.coral) }
+                        }
+                    }
+                }
                 AnimatedVisibility(visible = showAudioPanel, enter = expandVertically(tween(180)) + fadeIn(tween(160)), exit = shrinkVertically(tween(140)) + fadeOut(tween(110))) {
-                    VoiceMemoPanel(autoStart = showAudioPanel, onRecordingStateChanged = { audioRecordingActive = it }, onSaved = { path ->
+                    VoiceMemoPanel(autoStart = showAudioPanel, onRequestPermission = ::requestVoicePanel, onRecordingStateChanged = { audioRecordingActive = it }, onSaved = { path ->
                         val draft = makeNote().copy(title = title.trim().ifBlank { "Voice Note" })
                         onSave(draft)
                         onAttach(draft.id, path)
@@ -596,7 +668,7 @@ fun NoteReaderEditorScreen(
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).height(56.dp).softExtruded(cornerRadius = 24.dp).background(colors.surface, RoundedCornerShape(24.dp)).border(1.dp, colors.border, RoundedCornerShape(24.dp)).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
-                    IconButton(onClick = { showAudioPanel = !showAudioPanel }, modifier = Modifier.size(48.dp)) {
+                    IconButton(onClick = { if (showAudioPanel) showAudioPanel = false else requestVoicePanel() }, modifier = Modifier.size(48.dp)) {
                         Icon(
                             Icons.Outlined.GraphicEq,
                             contentDescription = if (audioRecordingActive) "Hide voice strip and save recording" else "Voice",
