@@ -194,7 +194,7 @@ fun ThoughtsDraftsAppV3(
     var batchBackgroundKey by remember { mutableStateOf("WARM_IVORY") }
     var batchProjectOpen by remember { mutableStateOf(false) }
     var pendingBatchDelete by remember { mutableStateOf<List<NoteEntity>>(emptyList()) }
-    val selectedNotes = remember(notes, selectedNoteIds) { notes.filter { it.id in selectedNoteIds } }
+    val selectedNotes = remember(notes, archivedNotes, selectedNoteIds) { (notes + archivedNotes).distinctBy { it.id }.filter { it.id in selectedNoteIds } }
     var activeSnackbarJob by remember { mutableStateOf<Job?>(null) }
     var selectedProjectId by rememberSaveable { mutableStateOf<String?>(null) }
     var openVaultSection by rememberSaveable { mutableStateOf(false) }
