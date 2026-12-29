@@ -104,7 +104,6 @@ import java.time.ZoneOffset
 private enum class ReaderMode { VIEW, EDIT }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NoteReaderEditorScreen(
     note: NoteEntity?,
