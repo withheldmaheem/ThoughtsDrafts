@@ -162,9 +162,15 @@ class VoiceMemoController(
     }
 
     fun pause() {
+        var pausedSegmentDuration = 0L
         val accepted = synchronized(recorderLock) {
             if (lifecycle != RecorderLifecycle.RECORDING || !recorderActive) false
-            else { lifecycle = RecorderLifecycle.PAUSED; true }
+            else {
+                pausedSegmentDuration = (clock() - segmentStartedAt).coerceAtLeast(0L)
+                accumulatedMillis += pausedSegmentDuration
+                lifecycle = RecorderLifecycle.PAUSED
+                true
+            }
         }
         if (!accepted) return
         meter?.cancel()
@@ -173,15 +179,18 @@ class VoiceMemoController(
                 synchronized(recorderLock) {
                     if (lifecycle != RecorderLifecycle.PAUSED) null
                     else try { recorder.pause(); true }
-                    catch (error: Exception) { lifecycle = RecorderLifecycle.RECORDING; false }
+                    catch (_: Exception) {
+                        if (lifecycle == RecorderLifecycle.PAUSED) {
+                            lifecycle = RecorderLifecycle.RECORDING
+                            accumulatedMillis = (accumulatedMillis - pausedSegmentDuration).coerceAtLeast(0L)
+                            false
+                        } else null
+                    }
                 }
             }
             when (outcome) {
                 null -> Unit
-                true -> {
-                    accumulatedMillis += (clock() - segmentStartedAt).coerceAtLeast(0L)
-                    mutable.update { it.copy(paused = true, amplitude = 0, elapsedMillis = accumulatedMillis) }
-                }
+                true -> mutable.update { it.copy(paused = true, amplitude = 0, elapsedMillis = accumulatedMillis) }
                 false -> {
                     mutable.update { it.copy(paused = false, error = "Recording could not pause") }
                     startMetering()

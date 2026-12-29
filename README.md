@@ -66,7 +66,7 @@ Release assembly is unsigned unless release-signing credentials are configured; 
 
 ## Motion and interaction
 
-The active `feat/v3-reader-editor-transactions` branch includes a shared Compose motion system for navigation, Home/search/Undo, note cards, reader/editor transitions, paper colors, checklists, voice memos, reminders, transactions, To-Do, projects, archive and settings. Theme tokens interpolate across Light/Paper/AMOLED. Motion uses standard Compose animation APIs and shared timings/springs; Vault lock and `hidePreviews` redaction remain immediate.
+The v3 implementation merged into main includes the shared Compose motion system for navigation, Home/search/Undo, note cards, reader/editor transitions, paper colors, checklists, voice memos, reminders, transactions, To-Do, projects, archive and settings. Theme tokens interpolate across Light/Paper/AMOLED. Motion uses standard Compose animation APIs and shared timings/springs; Vault lock and hidePreviews redaction remain immediate.
 
 Persistence/security boundaries remain unchanged: Room v5 and schema snapshots `1.json`–`5.json`, BackupCodec and VaultCrypto contracts are preserved.
 
@@ -78,7 +78,7 @@ Persistence/security boundaries remain unchanged: Room v5 and schema snapshots `
   - `./gradlew :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin :app:lintDebug :app:assembleDebug`
   - `./gradlew :app:assembleRelease`
 - Instrumentation execution, Animator duration scale 0, Vault lifecycle, reminder delivery, TalkBack and theme visual regression still require emulator/physical-device QA.
-- No merge or production deployment was performed; `main` remains outside the work scope.
+- This historical v3 implementation phase did not merge or deploy. The v3 and v4 implementation work was subsequently merged into main; production deployment remains a separate owner-approved action.
 
 
 ## v4 editor and offline capture updates

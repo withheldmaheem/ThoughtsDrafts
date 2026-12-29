@@ -6,9 +6,9 @@ Codename: MindVaultArchive
 Application ID / namespace: com.marufallammahim.thoughtsdrafts
 Display name: ThoughtsDrafts (manifest and launcher label now match).
 
-## Current v3 branch state — 2026-12-29 (authoritative)
+## Historical v3 implementation state — pre-merge notes (superseded)
 
-- Repository: `withheldmaheem/ThoughtsDrafts`; active branch: `feat/v3-reader-editor-transactions`. Keep follow-up work on this branch; `main` is not a work target.
+- At the time of this implementation pass, the active branch was feat/v3-reader-editor-transactions. Its v3 work was subsequently merged into main. Current follow-up work is isolated on feat/ui-ux-and-audit-fixes.
 - Product surface: Home, To-Do, Transaction, Project and Settings; full-screen View/Edit note reader; quick-create FAB; offline Income/Expense ledger; local reminders; Font Size/Layout/Grid-List/Currency preferences.
 - Room database version: **5**. Checked-in schema history is complete at `app/schemas/com.marufallammahim.thoughtsdrafts.data.NotesDatabase/{1,2,3,4,5}.json`. Room v5 includes FTS4 tag indexing; historical schema snapshots must remain intact.
 - Vault payload: `security/VaultNotePayload.kt` defines the v1 title/body/tags envelope. Legacy body-only plaintext Vault records remain decodable. `VaultCrypto` remains the AES-256-GCM/Android Keystore boundary; ciphertext and key compatibility are unchanged.
@@ -44,7 +44,7 @@ This file, the companion root ledgers, and README.md are the durable project rec
 10. No fake/sample production content, fabricated counts, empty handlers, TODO stubs, silent catches, ignored tests or unsupported verification claims.
 
 ## Live status snapshot
-- Active branch: `feat/v3-reader-editor-transactions`; continue directly on this branch. Do not create another branch or modify/merge `main` without explicit approval.
+- Historical note: this pass was performed on feat/v3-reader-editor-transactions before its merge to main. Current audit remediation is on feat/ui-ux-and-audit-fixes.
 - Baseline source/dependency commit: f3538184726f4c8b24d2765c99540d58b62265dc. Schema preflight commit: 22fa23c3f9e1070bc4bb760a0a85e207934e7677. Pure-Kotlin batch commit: 880d1172d36e26bcb3e4bc6cc06120fafc9744b2 (corrected head pending CI).
 - Latest API 36.1 platform adjustment commit base: 6bae7ff9b55cdff824dba4870e530f0a46f8c3be; its earlier parent: d065efc18019663e72dfe7322f6b450f18137a0a.
 - Done & verified: Android SDK/Gradle setup, biometric 1.1.0 resolution, baseline debug assembly and baseline JVM tests passed in Actions run 52018031376.
@@ -211,7 +211,7 @@ Root cause: icon symbol unavailable through the declared Material icons artifact
 
 
 ## Current branch state — v2.0 (2026-12-27)
-- Active development branch: `withheldmaheem/ThoughtsDrafts:feat/v3-reader-editor-transactions` (v3 baseline head `54febae6b3636c7f7cbc9c038544ca33bdfe9dbd` before the current follow-up patch). Do not create another branch, touch `main`, or merge without explicit owner approval.
+- Historical development branch for this batch: feat/v3-reader-editor-transactions (v3 baseline head 54febae6b3636c7f7cbc9c038544ca33bdfe9dbd). This work was later merged into main; the current audit branch is feat/ui-ux-and-audit-fixes.
 - Batch C1 commit e9594238175c36340215fc7031eab378c7b2128a is green: Android CI run 52041272455 (run #167) completed successfully. Debug build/lint/JVM tests/androidTest source compilation, unsigned release assembly and Room schema artifact upload passed. No APK artifact was published from this feature branch, as intended by the main-only upload guard.
 - Batch C2 is implemented on the active branch: PBKDF2-HMAC-SHA256 + AES-GCM encrypted ordinary backup, bounded encrypted SAF import/export, Vault exclusion policy, restore conflict preview/transaction confirmation, project DAO/repository tests, ViewModel and five-tab Compose instrumentation tests, and pure JVM editor history/formatting tests.
 - C2 run #168 (52042708717) exposed an encrypted test fixture-scope error and a deprecated Compose rule. Both were fixed in commit 6f71d960299c933f56c88510f97cad86bf623f48. C2 run #169 (52043065638) is green: Debug build, lint, JVM tests, androidTest source compilation, Release assembly and Room schema artifact upload all passed. The feature-branch APK upload was skipped as intended. The successful run reported no compiler/lint warning lines.
@@ -221,7 +221,7 @@ Root cause: icon symbol unavailable through the declared Material icons artifact
 
 ## Motion implementation pass — 2026-12-29
 
-- Active branch remains `feat/v3-reader-editor-transactions`; all changes in this pass are committed directly to this branch. No new branch or `main` change was made.
+- Historical note: this pass was committed to feat/v3-reader-editor-transactions before its merge into main. Current remediation uses feat/ui-ux-and-audit-fixes.
 - Compose BOM remains `2026.06.00`; the pass uses standard Compose animation APIs and does not upgrade dependencies.
 - Shared motion language is in `ui/components/MotionSpecs.kt`: color/paper/menu timings, 35ms stagger, 140ms shake, 200ms checklist delay, 180ms counters, 200ms pin stamp, shared tactile/slide springs, preference-aware haptic tick and bounded GPU-layer shake.
 - Shell/Home: sliding single bottom-nav indicator, filled/outlined icon morph, custom five-second Undo countdown, focused search treatment and clear affordance, stable keyed/animated note items, ledger counter/ratio, animated filters, staggered quick actions, compact scroll-aware FAB, note tilt/pin stamp, grid/list transition, breathing empty state and instant preview redaction.
@@ -239,7 +239,7 @@ Root cause: icon symbol unavailable through the declared Material icons artifact
 - Applied the seven requested follow-up corrections on `feat/v3-reader-editor-transactions`: centered Home empty state; removed the snackbar action-label non-null assertion; restored snackbar and palette enter transitions with `MutableTransitionState`; changed backup status transitions to `AnimatedContent`; mounted Vault reveal visibility outside the unlocked-only branch while retaining `ExitTransition.None`; grouped the project grid into one LazyColumn item; guarded empty settings selector options and increased the segment height to 48dp; and hoisted transaction chip color animations above the Box modifier chain.
 - CI run #355 (52411343098) caught missing imports for `MutableTransitionState`; added imports in both affected Kotlin files. Final run #356 (52411568017) passed the debug build/test/lint/Android-test compilation step and unsigned Release assembly. The Room schema artifact upload succeeded; the main-only APK upload was correctly skipped on this feature branch.
 - The successful CI command covered `:app:assembleDebug`, `:app:testDebugUnitTest`, `:app:compileDebugAndroidTestKotlin`, `:app:lintDebug`, and `:app:assembleRelease`. Instrumentation tests were compiled, not executed. Physical-device animation, TalkBack, theme and instant Vault/hidePreviews security acceptance remains pending.
-- The branch remains `feat/v3-reader-editor-transactions`; no new branch or `main` changes were made. Room schema snapshots `1.json`–`5.json`, `BackupCodec`, and `VaultCrypto` remain unchanged.
+- Historical note: this v3 pass did not change main at the time. The implementation has since merged; Room schema snapshots 1.json–5.json, BackupCodec, and VaultCrypto remain protected and unchanged.
 
 
 ## Main merge record — 2026-12-29

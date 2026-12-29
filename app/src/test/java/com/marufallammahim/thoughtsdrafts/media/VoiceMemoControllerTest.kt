@@ -116,6 +116,22 @@ class VoiceMemoControllerTest {
         assertTrue(controller.state.value.error?.contains("too short", true) == true)
     }
 
+    @Test fun stopDuringPendingPauseKeepsElapsedAudioAndFinalizesSafely() = runTest {
+        val recorder = FakeRecorder()
+        var now = 0L
+        val controller = VoiceMemoController(recorder, FakePlayback(), backgroundScope, StandardTestDispatcher(testScheduler)) { now }
+        controller.start(File("stop-during-pause.m4a"))
+        runCurrent()
+        now = 1_000L
+        controller.pause()
+        controller.stop()
+        runCurrent()
+        assertEquals(1_000L, controller.state.value.elapsedMillis)
+        assertEquals(1, recorder.stopCount)
+        assertEquals(1, recorder.releaseCount)
+        assertTrue(controller.state.value.file?.isFile == true)
+    }
+
     @Test fun amplitudeFailureDoesNotTerminateMeteringOrRecording() = runTest {
         val recorder = FakeRecorder().apply { amplitudeFailure = true }
         val controller = VoiceMemoController(recorder, FakePlayback(), backgroundScope, StandardTestDispatcher(testScheduler))

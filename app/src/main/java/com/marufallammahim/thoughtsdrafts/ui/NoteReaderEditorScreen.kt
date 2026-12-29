@@ -596,7 +596,13 @@ fun NoteReaderEditorScreen(
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).height(56.dp).softExtruded(cornerRadius = 24.dp).background(colors.surface, RoundedCornerShape(24.dp)).border(1.dp, colors.border, RoundedCornerShape(24.dp)).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
-                    IconButton(onClick = { if (!audioRecordingActive) showAudioPanel = !showAudioPanel }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.GraphicEq, contentDescription = "Voice", tint = colors.ink) }
+                    IconButton(onClick = { showAudioPanel = !showAudioPanel }, modifier = Modifier.size(48.dp)) {
+                        Icon(
+                            Icons.Outlined.GraphicEq,
+                            contentDescription = if (audioRecordingActive) "Hide voice strip and save recording" else "Voice",
+                            tint = colors.ink
+                        )
+                    }
                     IconButton(onClick = { updateBody(EditorFormatting.apply(bodyValue, "- [ ] ")) }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.CheckBox, contentDescription = "Checklist", tint = colors.ink) }
                     IconButton(onClick = { paletteSheetOpen = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.Palette, contentDescription = "Color", tint = colors.ink) }
                     TextButton(onClick = { showFormatStrip = !showFormatStrip }, modifier = Modifier.size(48.dp)) { Text("T", color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 20.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif) }

@@ -37,7 +37,7 @@ Format: Date | Branch Name | Base | Purpose | Status | Key Files Touched
 | 2026-12-27 | feat/production-local-first-compose-app | c7f208cf45a8742095d76914b156f36466d79f69 | Pin Biometric 1.1.0 after CI proved 1.4.0 requires API 36.1 and 1.3.0 cannot be resolved | Committed in f3538184726f4c8b24d2765c99540d58b62265dc; verification pending | gradle/libs.versions.toml |
 
 ## Branch guardrails
-- Active branch: `feat/v3-reader-editor-transactions`; all follow-up work stays here. Do not create another branch or modify/merge `main` without explicit approval.
+- Historical note: this decision applied while v3 was under implementation. The v3 work has since merged into main; current audit remediation is isolated on feat/ui-ux-and-audit-fixes.
 - Do not switch branches unless necessary; log each event immediately.
 - Do not merge into main; no approval has been given.
 - Keep development and CI fixes on this feature branch.

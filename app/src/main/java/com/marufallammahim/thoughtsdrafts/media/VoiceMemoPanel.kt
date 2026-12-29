@@ -58,6 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.marufallammahim.thoughtsdrafts.ui.theme.LocalThoughtsDraftsColors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -88,6 +89,7 @@ fun VoiceMemoPanel(
     val pulse = rememberInfiniteTransition(label = "memo-recording-pulse")
     val pulseAlpha by pulse.animateFloat(.35f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "memo-pulse")
     var deliveredPath by remember { mutableStateOf<String?>(null) }
+    var deliveryJob by remember { mutableStateOf<Job?>(null) }
     var isStarting by remember { mutableStateOf(false) }
     var permissionDenied by remember { mutableStateOf(false) }
     var permanentlyDenied by remember { mutableStateOf(false) }
@@ -95,12 +97,30 @@ fun VoiceMemoPanel(
     LaunchedEffect(state.recording, state.starting, state.error) {
         if (state.recording || state.error != null) isStarting = false
     }
+    suspend fun deliverSaved(path: String) {
+        if (deliveredPath == path) return
+        val inFlight = deliveryJob
+        if (inFlight?.isActive == true) inFlight.join()
+        if (deliveredPath == path) return
+        val job = durableScope.launch {
+            try {
+                latestOnSaved.value(path)
+                deliveredPath = path
+            } catch (_: Exception) {
+                android.widget.Toast.makeText(
+                    context,
+                    "Voice memo recorded but could not be attached. Audio remains saved in app storage.",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+        deliveryJob = job
+        job.join()
+    }
+
     LaunchedEffect(state.file, state.recording, state.stopping) {
         val completed = state.file?.takeIf { it.isFile && it.length() > 0L }
-        if (!state.recording && !state.stopping && completed != null && deliveredPath != completed.absolutePath) {
-            deliveredPath = completed.absolutePath
-            latestOnSaved.value(completed.absolutePath)
-        }
+        if (!state.recording && !state.stopping && completed != null) deliverSaved(completed.absolutePath)
     }
 
     fun startRecording() {
@@ -151,9 +171,8 @@ fun VoiceMemoPanel(
         onDispose {
             durableScope.launch {
                 val saved = withContext(NonCancellable) { controller.finishAndRelease() }
-                if (saved != null && saved.isFile && saved.length() > 0L && deliveredPath != saved.absolutePath) {
-                    deliveredPath = saved.absolutePath
-                    latestOnSaved.value(saved.absolutePath)
+                if (saved != null && saved.isFile && saved.length() > 0L) {
+                    deliverSaved(saved.absolutePath)
                 }
                 durableScope.cancel()
             }

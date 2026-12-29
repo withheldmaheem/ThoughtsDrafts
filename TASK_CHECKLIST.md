@@ -242,11 +242,11 @@ Never remove items. Add new items and use [~] only with an explanation.
 - [ ] Complete remaining detailed motion polish: press shadow-depth collapse, card straighten/lift, animated tape entry/exit, focus-sensitive search recess + clear affordance, drawn checkmark/strike progression, priority-pill entry, waveform interpolation/recording pulse, save-state morph and animated Vault lock test.
 - [x] Run the corrected Batch A CI on `feat/v2-motion-and-checklist-complete`; the first run 52032587737 failed at Kotlin compilation because `animateItem` was incorrectly imported as a top-level extension. The scope receiver supplies it; imports have been removed. Verify build, JVM tests, androidTest source compilation, lint, release assembly and schema artifact.
 - [ ] Device QA: animator scale 0/1/10, haptics preference, AMOLED no-shadow behavior, navigation/press feel, Vault lock instant hide and visual regressions.
-- [x] Keep the Debug APK upload guarded by exact `push` + `refs/heads/main`; feature/PR runs must not upload APKs.
+- [x] Historical: Debug APK upload was main-only at that stage. Superseded by the current workflow allowlist for main, v4 and feat/ui-ux-and-audit-fixes.
 
 
 ## Phase 0 source audit (2026-12-27)
-Sections 2–13 (items 8–108) were audited against the source. The Phase 0 backup import fix and exact main-only APK guard are merged in commit 8c414764c97ff9a82bfbf6bf52e60337435cedd3 after green CI run 52034245943. This does not change the v2 Batch A status or imply device verification.
+Sections 2–13 (items 8–108) were audited against the source. The Phase 0 backup import fix and the then-current main-only APK guard were merged in commit 8c414764c97ff9a82bfbf6bf52e60337435cedd3 after green CI run 52034245943. The guard was later expanded to selected feature branches; this does not change the v2 Batch A status or imply device verification.
 - Shared shell, three themes, five destinations, notes/tasks flows, FTS4, repository dispatcher, ciphertext-only Vault storage, SAF backup formats and MediaRecorder/MediaPlayer adapters exist in source.
 - Partial gaps remain in compact 3×3 layout, note metadata, task edit/delete/due-date UX, editor autosave/history/formatting, dedicated Project persistence, settings statistics/About, encrypted backups, voice memo metadata/pause-resume, and broader ViewModel/Compose/accessibility tests.
 - Android instrumentation source compilation is not execution. Migration, crypto, biometric, FLAG_SECURE, SAF provider, audio and screenshot acceptance remain device-only.
