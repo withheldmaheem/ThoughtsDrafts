@@ -5,7 +5,7 @@ on:
     branches:
       - chore/temporary-launcher-icon-import
     paths:
-      - tmp/ThoughtsDrafts-AppIcon-Assets.zip
+      - ThoughtsDrafts-AppIcon-Assets.zip
 
 permissions:
   contents: write
@@ -52,7 +52,6 @@ jobs:
       - name: Remove temporary inputs and workflow
         run: |
           rm -f tmp/ThoughtsDrafts-AppIcon-Assets.zip
-          rmdir tmp 2>/dev/null || true
           rm -f .github/workflows/temporary-launcher-icon-import.yml
 
       - name: Commit launcher assets only
