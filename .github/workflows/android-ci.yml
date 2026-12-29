@@ -46,7 +46,7 @@ jobs:
       - name: Assemble release (after debug KSP)
         run: ./gradlew :app:assembleRelease
       - name: Upload debug APK (main and v4 branch)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/v4-editor-ux-normalize')
         uses: actions/upload-artifact@v4
         with:
           name: thoughtsdrafts-debug-apk-${{ github.run_id }}
