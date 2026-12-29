@@ -387,6 +387,34 @@ fun NoteReaderEditorScreen(
                             }
                         }
                     }
+                    if (attachments.isNotEmpty()) {
+                        Spacer(Modifier.height(18.dp))
+                        Text("Voice memos", color = colors.ink, fontWeight = FontWeight.Bold)
+                        attachments.forEach { memo ->
+                            Row(
+                                Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                    .background(colors.surface, RoundedCornerShape(14.dp))
+                                    .border(1.dp, colors.border, RoundedCornerShape(8.dp))
+                                    .padding(horizontal = 9.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Outlined.GraphicEq, contentDescription = "Voice memo", tint = colors.ink)
+                                Text(memo.filePath.substringAfterLast('/'), Modifier.weight(1f).padding(start = 8.dp), color = colors.ink, maxLines = 1)
+                                VoiceMemoPlaybackRowV3(memo.filePath)
+                                Box {
+                                    IconButton(onClick = { memoMenuId = memo.id }, modifier = Modifier.size(48.dp)) {
+                                        Icon(Icons.Rounded.MoreVert, contentDescription = "Voice memo actions", tint = colors.ink)
+                                    }
+                                    DropdownMenu(expanded = memoMenuId == memo.id, onDismissRequest = { memoMenuId = null }) {
+                                        DropdownMenuItem(text = { Text("Remove") }, onClick = {
+                                            memoMenuId = null
+                                            pendingMemoDeleteId = memo.id
+                                        })
+                                    }
+                                }
+                            }
+                        }
+                    }
                     Spacer(Modifier.height(16.dp))
                     val checkedChecklistItems = NotePresentation.checkedItems(body)
                     body.lines().forEachIndexed { lineIndex, line ->
@@ -467,34 +495,6 @@ fun NoteReaderEditorScreen(
                                             scope.launch { onSave(makeNote(bodyOverride = updated)) }
                                         })
                                         Text(item.text, Modifier.weight(1f), color = colors.mutedInk.copy(alpha = .55f), textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough, fontSize = 15.sp)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    if (attachments.isNotEmpty()) {
-                        Spacer(Modifier.height(18.dp))
-                        Text("Voice memos", color = colors.ink, fontWeight = FontWeight.Bold)
-                        attachments.forEach { memo ->
-                            Row(
-                                Modifier.fillMaxWidth().heightIn(min = 52.dp)
-                                    .background(colors.surface, RoundedCornerShape(8.dp))
-                                    .border(1.dp, colors.border, RoundedCornerShape(8.dp))
-                                    .padding(horizontal = 9.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(Icons.Outlined.GraphicEq, contentDescription = "Voice memo", tint = colors.ink)
-                                Text(memo.filePath.substringAfterLast('/'), Modifier.weight(1f).padding(start = 8.dp), color = colors.ink, maxLines = 1)
-                                VoiceMemoPlaybackRowV3(memo.filePath)
-                                Box {
-                                    IconButton(onClick = { memoMenuId = memo.id }, modifier = Modifier.size(48.dp)) {
-                                        Icon(Icons.Rounded.MoreVert, contentDescription = "Voice memo actions", tint = colors.ink)
-                                    }
-                                    DropdownMenu(expanded = memoMenuId == memo.id, onDismissRequest = { memoMenuId = null }) {
-                                        DropdownMenuItem(text = { Text("Remove") }, onClick = {
-                                            memoMenuId = null
-                                            pendingMemoDeleteId = memo.id
-                                        })
                                     }
                                 }
                             }
