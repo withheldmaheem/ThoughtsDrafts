@@ -64,6 +64,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material3.*
@@ -171,6 +172,8 @@ fun ThoughtsDraftsAppV3(
     val fabWidth by animateDpAsState(if (compactFab) 52.dp else 100.dp, tween(180), label = "compact-home-fab-width")
     var query by rememberSaveable { mutableStateOf("") }
     var sortMenuExpanded by remember { mutableStateOf(false) }
+    var calendarOpen by rememberSaveable { mutableStateOf(false) }
+    var templatesOpen by rememberSaveable { mutableStateOf(false) }
     var filter by rememberSaveable { mutableStateOf("All") }
     var editorOpen by rememberSaveable { mutableStateOf(false) }
     var editorNoteId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -423,9 +426,10 @@ fun ThoughtsDraftsAppV3(
                         Box(
                             Modifier.size(fabWidth, fabHeight).softExtruded(cornerRadius = 28.dp)
                                 .background(colors.coral, RoundedCornerShape(50))
-                                .paperPress(hapticsEnabled = preferences.haptics, onClick = {
-                                    if (activeTab == V3Tab.TRANSACTION) quickAddSignal++ else openNewNote()
-                                }),
+                                .combinedClickable(
+                                    onClick = { if (activeTab == V3Tab.TRANSACTION) quickAddSignal++ else openNewNote() },
+                                    onLongClick = { if (activeTab == V3Tab.HOME) templatesOpen = true }
+                                ),
                             contentAlignment = Alignment.Center
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -509,6 +513,7 @@ fun ThoughtsDraftsAppV3(
                                 homeFilters.forEach { item -> V3FilterChip(item, filter == item) { if (item == "Transactions") { activeTab = V3Tab.TRANSACTION } else filter = item } }
                             }
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+                                IconButton(onClick = { calendarOpen = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.CalendarMonth, contentDescription = "Calendar diary", tint = colors.ink) }
                                 TextButton(onClick = { onPreferencesChange { it.copy(viewMode = "GRID") } }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (preferences.viewMode == "GRID") "✓ Grid" else "Grid", color = colors.ink) }
                                 TextButton(onClick = { onPreferencesChange { it.copy(viewMode = "LIST") } }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (preferences.viewMode == "LIST") "✓ List" else "List", color = colors.ink) }
                                 Box {
@@ -540,6 +545,19 @@ fun ThoughtsDraftsAppV3(
                                     }
                                 }
                             )
+                            if (calendarOpen) {
+                                CalendarDiaryView(
+                                    notes = notes,
+                                    transactions = currentTransactions,
+                                    onOpenNote = { note ->
+                                        editorNoteId = note.id
+                                        editorSessionId = UUID.randomUUID().toString()
+                                        editorCategory = note.category
+                                        editorOpen = true
+                                    },
+                                    onDismiss = { calendarOpen = false }
+                                )
+                            }
                         }
                         V3Tab.TODO -> Column(Modifier.fillMaxSize()) {
                             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -609,6 +627,26 @@ fun ThoughtsDraftsAppV3(
                             onBackupExport = onBackupExport,
                             onBackupImport = onBackupImport
                         )
+                    }
+                }
+            }
+            if (templatesOpen) {
+                ModalBottomSheet(onDismissRequest = { templatesOpen = false }, containerColor = colors.surface) {
+                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("New note template", color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        TextButton(onClick = { templatesOpen = false; openNewNote() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Blank Note", color = colors.ink) }
+                        TextButton(onClick = { templatesOpen = false; openNewNote(initialBody = "- [ ] ") }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Shopping List", color = colors.ink) }
+                        TextButton(onClick = {
+                            val today = DateFormat.getDateInstance(DateFormat.FULL).format(Date())
+                            templatesOpen = false
+                            openNewNote(initialBody = "# " + today + "\n\n## Today\n\n## Notes\n")
+                        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Daily Diary", color = colors.ink) }
+                        TextButton(onClick = {
+                            val today = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date())
+                            templatesOpen = false
+                            openNewNote(initialBody = "Date: " + today + "\n\n## Topics\n\n## Action Items\n- [ ] ")
+                        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Meeting Notes", color = colors.ink) }
+                        Spacer(Modifier.height(12.dp))
                     }
                 }
             }
