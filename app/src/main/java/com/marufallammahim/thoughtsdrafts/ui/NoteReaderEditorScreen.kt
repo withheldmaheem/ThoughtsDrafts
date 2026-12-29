@@ -58,6 +58,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -149,6 +150,8 @@ fun NoteReaderEditorScreen(
     var deleteConfirmOpen by remember { mutableStateOf(false) }
     var showAudioPanel by rememberSaveable(sessionId) { mutableStateOf(startAudioPanel) }
     var showFormatStrip by remember { mutableStateOf(false) }
+    var checkedExpanded by rememberSaveable(sessionId) { mutableStateOf(false) }
+    val checklistSnackbarHostState = remember { SnackbarHostState() }
     var reminderShakeTrigger by remember { mutableIntStateOf(0) }
     var saveCompleted by remember { mutableStateOf(false) }
     var saveStatus by rememberSaveable(sessionId) { mutableStateOf("Saved") }
@@ -385,17 +388,21 @@ fun NoteReaderEditorScreen(
                         }
                     }
                     Spacer(Modifier.height(16.dp))
+                    val checkedChecklistItems = NotePresentation.checkedItems(body)
                     body.lines().forEachIndexed { lineIndex, line ->
                         when {
                             line.startsWith("- [ ] ") || line.startsWith("- [x] ") || line.startsWith("- [X] ") -> {
                                 val checked = line.startsWith("- [x] ", true)
                                 val label = line.removeRange(0, 6)
-                                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                                if (!checked) {
+                                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable {
+                                    val updated = NotePresentation.toggleChecklistLine(body, lineIndex, !checked)
+                                    updateBody(TextFieldValue(updated, TextRange(updated.length)))
+                                    scope.launch { onSave(makeNote(bodyOverride = updated)) }
+                                }, verticalAlignment = Alignment.CenterVertically) {
                                     PaperCheckbox(checked = checked, onChecked = { value ->
-                                        val updated = ChecklistFormatting.toggleLine(body, lineIndex, value)
-                                        bodyValue = TextFieldValue(updated, TextRange(updated.length))
-                                        historyEntries = history.push(updated).entries
-                                        historyIndex = historyEntries.lastIndex
+                                        val updated = NotePresentation.toggleChecklistLine(body, lineIndex, value)
+                                        updateBody(TextFieldValue(updated, TextRange(updated.length)))
                                         scope.launch { onSave(makeNote(bodyOverride = updated)) }
                                     })
                                     val strikeProgress by animateFloatAsState(if (checked) 1f else 0f, tween(MotionSpecs.CheckboxMillis), label = "check-strike")
@@ -405,9 +412,54 @@ fun NoteReaderEditorScreen(
                                         if (strikeProgress > 0f) drawLine(colors.ink.copy(alpha = .65f), androidx.compose.ui.geometry.Offset(0f, size.height / 2f), androidx.compose.ui.geometry.Offset(size.width * strikeProgress, size.height / 2f), 1.5.dp.toPx())
                                     }.graphicsLayer { alpha = textAlpha }.clickable { mode = ReaderMode.EDIT; scope.launch { bodyFocus.requestFocus(); bodyFlash.snapTo(1f); bodyFlash.animateTo(0f, tween(240)) } }, color = colors.ink, fontSize = 16.sp)
                                 }
+                                }
                             }
                             line.isNotBlank() -> Text(line, Modifier.fillMaxWidth().clickable { mode = ReaderMode.EDIT; scope.launch { bodyFocus.requestFocus(); bodyFlash.snapTo(1f); bodyFlash.animateTo(0f, tween(240)) } }.padding(vertical = 3.dp), color = animatedTextColor, fontSize = 16.sp, lineHeight = 24.sp)
                             else -> Spacer(Modifier.height(8.dp))
+                        }
+                    }
+                    if (checkedChecklistItems.isNotEmpty()) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Checked items (" + checkedChecklistItems.size + ")", Modifier.weight(1f), color = colors.mutedInk, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            TextButton(onClick = {
+                                val previousBody = body
+                                val updated = NotePresentation.deleteCheckedItems(body)
+                                updateBody(TextFieldValue(updated, TextRange(updated.length)))
+                                scope.launch {
+                                    onSave(makeNote(bodyOverride = updated))
+                                    val result = checklistSnackbarHostState.showSnackbar(
+                                        message = "Deleted checked items",
+                                        actionLabel = "Undo",
+                                        withDismissAction = true,
+                                        duration = SnackbarDuration.Short
+                                    )
+                                    if (result == SnackbarResult.ActionPerformed) {
+                                        updateBody(TextFieldValue(previousBody, TextRange(previousBody.length)))
+                                        onSave(makeNote(bodyOverride = previousBody))
+                                    }
+                                }
+                            }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Delete checked items", color = colors.coral, fontSize = 11.sp) }
+                            IconButton(onClick = { checkedExpanded = !checkedExpanded }, modifier = Modifier.size(48.dp)) {
+                                Icon(Icons.Rounded.ExpandMore, contentDescription = if (checkedExpanded) "Collapse checked items" else "Expand checked items", tint = colors.mutedInk, modifier = Modifier.graphicsLayer { rotationZ = if (checkedExpanded) 180f else 0f })
+                            }
+                        }
+                        AnimatedVisibility(visible = checkedExpanded, enter = expandVertically(tween(160)) + fadeIn(tween(140)), exit = shrinkVertically(tween(120)) + fadeOut(tween(100))) {
+                            Column {
+                                checkedChecklistItems.forEach { item ->
+                                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable {
+                                        val updated = NotePresentation.toggleChecklistLine(body, item.lineIndex, false)
+                                        updateBody(TextFieldValue(updated, TextRange(updated.length)))
+                                        scope.launch { onSave(makeNote(bodyOverride = updated)) }
+                                    }, verticalAlignment = Alignment.CenterVertically) {
+                                        PaperCheckbox(checked = true, onChecked = {
+                                            val updated = NotePresentation.toggleChecklistLine(body, item.lineIndex, false)
+                                            updateBody(TextFieldValue(updated, TextRange(updated.length)))
+                                            scope.launch { onSave(makeNote(bodyOverride = updated)) }
+                                        })
+                                        Text(item.text, Modifier.weight(1f), color = colors.mutedInk.copy(alpha = .55f), textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough, fontSize = 15.sp)
+                                    }
+                                }
+                            }
                         }
                     }
                     if (attachments.isNotEmpty()) {
@@ -493,6 +545,7 @@ fun NoteReaderEditorScreen(
                 }
             }
         }
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) { SnackbarHost(hostState = checklistSnackbarHostState, modifier = Modifier.padding(horizontal = 12.dp)) }
         AnimatedVisibility(visible = mode == ReaderMode.VIEW, enter = fadeIn(tween(160)) + slideInVertically(tween(160)) { it / 2 } + scaleIn(tween(160), initialScale = .85f), exit = fadeOut(tween(120)) + slideOutVertically(tween(120)) { it / 2 } + scaleOut(tween(120), targetScale = .85f)) {
             Box(Modifier.fillMaxWidth().padding(end = 16.dp, bottom = 12.dp), contentAlignment = Alignment.CenterEnd) {
                 Row(
