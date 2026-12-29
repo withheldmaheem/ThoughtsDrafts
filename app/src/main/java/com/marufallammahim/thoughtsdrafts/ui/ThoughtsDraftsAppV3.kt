@@ -141,7 +141,9 @@ fun ThoughtsDraftsAppV3(
     onConfirmRestore: () -> Unit,
     onDismissRestore: () -> Unit,
     initialNoteId: String? = null,
-    onInitialNoteConsumed: () -> Unit = {}
+    onInitialNoteConsumed: () -> Unit = {},
+    initialWidgetAction: String? = null,
+    onWidgetActionConsumed: () -> Unit = {}
 ) {
     val colors = LocalThoughtsDraftsColors.current
     val hapticTick = rememberHapticTick()
@@ -262,6 +264,15 @@ fun ThoughtsDraftsAppV3(
         editorStartAudio = startAudioPanel
         editorOpen = true
         quickActionsExpanded = false
+    }
+
+    LaunchedEffect(initialWidgetAction) {
+        when (initialWidgetAction) {
+            "NOTE" -> openNewNote()
+            "VOICE" -> openNewNote(startAudioPanel = true)
+            "EXPENSE" -> { activeTab = V3Tab.TRANSACTION; quickAddSignal++ }
+        }
+        if (initialWidgetAction != null) onWidgetActionConsumed()
     }
 
     fun cancelPreviousUndo() {
