@@ -9,6 +9,7 @@ on:
       - feat/production-local-first-compose-app
       - feat/v2-motion-and-checklist-complete
       - feat/v2-pixel-ui-redesign
+      - feat/v3-reader-editor-transactions
       - verify/batch-b-room-v3
       - fix/v1-stability-and-feature-completion
   workflow_dispatch:

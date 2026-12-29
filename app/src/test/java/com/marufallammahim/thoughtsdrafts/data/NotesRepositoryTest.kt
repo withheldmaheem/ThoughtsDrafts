@@ -124,6 +124,7 @@ class NotesRepositoryTest {
             emit(notes.toList())
         }
         override suspend fun getNote(id: String): NoteEntity? = notes.firstOrNull { it.id == id }
+        override suspend fun getFutureReminders(now: Long): List<NoteEntity> = notes.filter { !it.archived && it.reminderAt != null && it.reminderAt > now }
         override fun observeNoteById(id: String): Flow<NoteEntity?> = flowOf(notes.firstOrNull { it.id == id })
         override fun searchNotesLike(query: String, includeArchived: Boolean): Flow<List<NoteEntity>> = flowOf(
             notes.filter { (includeArchived || !it.archived) && (it.title.contains(query, ignoreCase = true) || it.body.contains(query, ignoreCase = true) || it.tags.contains(query, ignoreCase = true)) }

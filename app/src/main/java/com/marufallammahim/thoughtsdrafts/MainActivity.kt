@@ -1,6 +1,7 @@
 package com.marufallammahim.thoughtsdrafts
 
 import android.os.Bundle
+import android.content.Intent
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -25,11 +26,12 @@ import com.marufallammahim.thoughtsdrafts.data.BackupRestorePreview
 import com.marufallammahim.thoughtsdrafts.data.BackupService
 import com.marufallammahim.thoughtsdrafts.data.SafDocumentStorage
 import com.marufallammahim.thoughtsdrafts.data.UserPreferences
+import com.marufallammahim.thoughtsdrafts.media.ReminderScheduler
 import com.marufallammahim.thoughtsdrafts.security.BiometricVaultAuthenticator
 import com.marufallammahim.thoughtsdrafts.security.VaultAutoLockObserver
 import com.marufallammahim.thoughtsdrafts.security.VaultSession
 import com.marufallammahim.thoughtsdrafts.ui.NotesViewModel
-import com.marufallammahim.thoughtsdrafts.ui.ThoughtsDraftsApp
+import com.marufallammahim.thoughtsdrafts.ui.ThoughtsDraftsAppV3
 import com.marufallammahim.thoughtsdrafts.ui.theme.PaperTheme
 import com.marufallammahim.thoughtsdrafts.ui.theme.ThoughtsDraftsTheme
 import kotlinx.coroutines.Dispatchers
@@ -39,11 +41,14 @@ import kotlinx.coroutines.withContext
 class MainActivity : FragmentActivity() {
     private val notesViewModel: NotesViewModel by viewModels()
     private lateinit var userPreferences: UserPreferences
+    private var reminderNoteId by mutableStateOf<String?>(null)
     private val vaultSession = VaultSession.appSession
     private val vaultAutoLock = VaultAutoLockObserver(vaultSession)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        reminderNoteId = intent.getStringExtra(ReminderScheduler.EXTRA_NOTE_ID)
+        ReminderScheduler.ensureNotificationChannel(this)
         enableEdgeToEdge()
         userPreferences = UserPreferences(applicationContext)
         ProcessLifecycleOwner.get().lifecycle.addObserver(vaultAutoLock)
@@ -153,8 +158,8 @@ class MainActivity : FragmentActivity() {
                     isAppearanceLightNavigationBars = useDarkSystemBarIcons
                 }
             }
-            ThoughtsDraftsTheme(theme = theme) {
-                ThoughtsDraftsApp(
+            ThoughtsDraftsTheme(theme = theme, fontScale = preferences.fontScale, hapticsEnabled = preferences.haptics) {
+                ThoughtsDraftsAppV3(
                     viewModel = notesViewModel,
                     preferences = preferences,
                     onPreferencesChange = { transform -> lifecycleScope.launch { userPreferences.update(transform) } },
@@ -199,16 +204,24 @@ class MainActivity : FragmentActivity() {
                         val snapshot = pendingRestoreSnapshot
                         if (snapshot != null) lifecycleScope.launch {
                             runCatching { notesViewModel.restoreSnapshot(snapshot) }
-                                .onSuccess { backupMessage = "Restored ${snapshot.notes.size} notes and ${snapshot.tasks.size} tasks." }
+                                .onSuccess { backupMessage = "Restored " + snapshot.notes.size + " notes, " + snapshot.tasks.size + " tasks, and " + snapshot.transactions.size + " transactions." }
                                 .onFailure { backupMessage = it.message ?: "Backup restore failed." }
                             pendingRestoreSnapshot = null
                             restorePreview = null
                         }
                     },
-                    onDismissRestore = { pendingRestoreSnapshot = null; restorePreview = null }
+                    onDismissRestore = { pendingRestoreSnapshot = null; restorePreview = null },
+                    initialNoteId = reminderNoteId,
+                    onInitialNoteConsumed = { reminderNoteId = null }
                 )
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        reminderNoteId = intent.getStringExtra(ReminderScheduler.EXTRA_NOTE_ID)
     }
 
     override fun onDestroy() {

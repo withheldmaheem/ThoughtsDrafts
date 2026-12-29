@@ -1,0 +1,1056 @@
+package com.marufallammahim.thoughtsdrafts.ui
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.CheckBox
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.CheckBox
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.marufallammahim.thoughtsdrafts.data.AppPreferences
+import com.marufallammahim.thoughtsdrafts.data.BackupFormat
+import com.marufallammahim.thoughtsdrafts.data.BackupRestorePreview
+import com.marufallammahim.thoughtsdrafts.data.NoteEntity
+import com.marufallammahim.thoughtsdrafts.data.ProjectEntity
+import com.marufallammahim.thoughtsdrafts.data.TransactionEntity
+import com.marufallammahim.thoughtsdrafts.data.VoiceMemoEntity
+import com.marufallammahim.thoughtsdrafts.security.VaultNoteContent
+import com.marufallammahim.thoughtsdrafts.security.VaultNotePayload
+import com.marufallammahim.thoughtsdrafts.BuildConfig
+import androidx.compose.ui.platform.LocalContext
+import com.marufallammahim.thoughtsdrafts.ui.components.MotionSpecs
+import com.marufallammahim.thoughtsdrafts.ui.components.rememberHapticTick
+import com.marufallammahim.thoughtsdrafts.ui.components.calmSelectionPop
+import com.marufallammahim.thoughtsdrafts.ui.components.navSelectionScale
+import com.marufallammahim.thoughtsdrafts.ui.components.halftoneOverlay
+import com.marufallammahim.thoughtsdrafts.ui.components.paperPress
+import com.marufallammahim.thoughtsdrafts.ui.components.PaperPillToggle
+import com.marufallammahim.thoughtsdrafts.ui.components.softExtruded
+import com.marufallammahim.thoughtsdrafts.ui.theme.LocalThoughtsDraftsColors
+import com.marufallammahim.thoughtsdrafts.ui.theme.PaperPalette
+import java.time.YearMonth
+import java.time.ZoneId
+import java.text.DateFormat
+import java.util.Date
+import java.util.UUID
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+
+private enum class V3Tab(val label: String) {
+    HOME("Home"), TODO("To-Do"), TRANSACTION("Transaction"), PROJECT("Project"), SETTINGS("Settings")
+}
+
+@Composable
+fun ThoughtsDraftsAppV3(
+    viewModel: NotesViewModel,
+    preferences: AppPreferences,
+    onPreferencesChange: ((AppPreferences) -> AppPreferences) -> Unit,
+    vaultUnlocked: Boolean,
+    vaultMessage: String?,
+    onVaultUnlock: () -> Unit,
+    backupMessage: String?,
+    onBackupExport: (BackupFormat, String?) -> Unit,
+    onBackupImport: (BackupFormat, String?) -> Unit,
+    restorePreview: BackupRestorePreview?,
+    onConfirmRestore: () -> Unit,
+    onDismissRestore: () -> Unit,
+    initialNoteId: String? = null,
+    onInitialNoteConsumed: () -> Unit = {}
+) {
+    val colors = LocalThoughtsDraftsColors.current
+    val hapticTick = rememberHapticTick()
+    val focusInteraction = remember { MutableInteractionSource() }
+    val searchFocused by focusInteraction.collectIsFocusedAsState()
+    val searchBorderColor by animateColorAsState(if (searchFocused) colors.mustard else colors.border, tween(MotionSpecs.SearchMillis), label = "search-border-color")
+    val searchBorderWidth by animateDpAsState(if (searchFocused) 1.5.dp else 1.dp, tween(MotionSpecs.SearchMillis), label = "search-border-width")
+    val notes by viewModel.notes.collectAsStateWithLifecycle()
+    val archivedNotes by viewModel.archivedNotes.collectAsStateWithLifecycle()
+    val tasks by viewModel.tasks.collectAsStateWithLifecycle()
+    val projects by viewModel.projects.collectAsStateWithLifecycle()
+    val archivedProjects by viewModel.archivedProjects.collectAsStateWithLifecycle()
+    val notesStatus by viewModel.notesStatus.collectAsStateWithLifecycle()
+    val tasksStatus by viewModel.tasksStatus.collectAsStateWithLifecycle()
+    val projectsStatus by viewModel.projectsStatus.collectAsStateWithLifecycle()
+    val vaultNotes by viewModel.vaultNotes.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val homeListState = rememberLazyListState()
+    val homeGridState = rememberLazyGridState()
+    var isScrollingDown by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    var activeTab by rememberSaveable { mutableStateOf(V3Tab.HOME) }
+    val compactFab = activeTab == V3Tab.HOME && isScrollingDown
+    val fabHeight by animateDpAsState(if (compactFab) 52.dp else 56.dp, tween(180), label = "compact-home-fab-height")
+    val fabWidth by animateDpAsState(if (compactFab) 52.dp else 100.dp, tween(180), label = "compact-home-fab-width")
+    var query by rememberSaveable { mutableStateOf("") }
+    var filter by rememberSaveable { mutableStateOf("All") }
+    var editorOpen by rememberSaveable { mutableStateOf(false) }
+    var editorNoteId by rememberSaveable { mutableStateOf<String?>(null) }
+    var editorSessionId by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
+    var editorCategory by rememberSaveable { mutableStateOf("Note") }
+    var editorInitialBody by rememberSaveable { mutableStateOf("") }
+    var editorStartAudio by rememberSaveable { mutableStateOf(false) }
+    var quickActionsExpanded by rememberSaveable { mutableStateOf(false) }
+    var quickAddSignal by rememberSaveable { mutableIntStateOf(0) }
+    var pendingNoteDelete by remember { mutableStateOf<NoteEntity?>(null) }
+    var activeSnackbarJob by remember { mutableStateOf<Job?>(null) }
+    var selectedProjectId by rememberSaveable { mutableStateOf<String?>(null) }
+    var openVaultSection by rememberSaveable { mutableStateOf(false) }
+    var restoreInProgress by remember { mutableStateOf(false) }
+    var previousBackupMessage by remember { mutableStateOf(backupMessage) }
+    LaunchedEffect(backupMessage) {
+        if (backupMessage != null && backupMessage != previousBackupMessage) restoreInProgress = false
+        previousBackupMessage = backupMessage
+    }
+    var month by rememberSaveable { mutableStateOf(YearMonth.now()) }
+    val homeScrollPosition by remember(preferences.viewMode) {
+        derivedStateOf {
+            if (preferences.viewMode == "LIST") homeListState.firstVisibleItemIndex to homeListState.firstVisibleItemScrollOffset
+            else homeGridState.firstVisibleItemIndex to homeGridState.firstVisibleItemScrollOffset
+        }
+    }
+    LaunchedEffect(preferences.viewMode) {
+        var previousIndex = 0
+        var previousOffset = 0
+        snapshotFlow { homeScrollPosition }.collect { (index, offset) ->
+            isScrollingDown = index > previousIndex || (index == previousIndex && offset > previousOffset)
+            if (index == 0 && offset == 0) isScrollingDown = false
+            previousIndex = index
+            previousOffset = offset
+        }
+    }
+    LaunchedEffect(initialNoteId) {
+        if (!initialNoteId.isNullOrBlank()) {
+            editorNoteId = initialNoteId
+            editorSessionId = UUID.randomUUID().toString()
+            editorCategory = "Note"
+            editorOpen = true
+            onInitialNoteConsumed()
+        }
+    }
+    LaunchedEffect(query) { delay(150); viewModel.setSearchQuery(query) }
+    LaunchedEffect(preferences.ftsEnabled) { viewModel.setFtsEnabled(preferences.ftsEnabled) }
+
+    val monthStart = remember(month) {
+        month.atDay(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    }
+    val monthEnd = remember(month) {
+        month.plusMonths(1).atDay(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    }
+    val currentMonth = remember { YearMonth.now() }
+    val currentMonthStart = remember(currentMonth) { currentMonth.atDay(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() }
+    val currentMonthEnd = remember(currentMonth) { currentMonth.plusMonths(1).atDay(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() }
+    val currentTransactionsFlow = remember(currentMonthStart, currentMonthEnd) { viewModel.observeTransactions(currentMonthStart, currentMonthEnd) }
+    val currentIncomeFlow = remember(currentMonthStart, currentMonthEnd) { viewModel.observeTransactionSum(currentMonthStart, currentMonthEnd, TransactionEntity.TYPE_INCOME) }
+    val currentExpenseFlow = remember(currentMonthStart, currentMonthEnd) { viewModel.observeTransactionSum(currentMonthStart, currentMonthEnd, TransactionEntity.TYPE_EXPENSE) }
+    val currentTransactions by currentTransactionsFlow.collectAsStateWithLifecycle(initialValue = emptyList())
+    val currentIncome by currentIncomeFlow.collectAsStateWithLifecycle(initialValue = 0L)
+    val currentExpense by currentExpenseFlow.collectAsStateWithLifecycle(initialValue = 0L)
+    val transactionFlow = remember(monthStart, monthEnd) { viewModel.observeTransactions(monthStart, monthEnd) }
+    val incomeFlow = remember(monthStart, monthEnd) { viewModel.observeTransactionSum(monthStart, monthEnd, TransactionEntity.TYPE_INCOME) }
+    val expenseFlow = remember(monthStart, monthEnd) { viewModel.observeTransactionSum(monthStart, monthEnd, TransactionEntity.TYPE_EXPENSE) }
+    val transactions by transactionFlow.collectAsStateWithLifecycle(initialValue = emptyList())
+    val incomeMinor by incomeFlow.collectAsStateWithLifecycle(initialValue = 0L)
+    val expenseMinor by expenseFlow.collectAsStateWithLifecycle(initialValue = 0L)
+
+    val editingNoteFlow = remember(editorNoteId) { editorNoteId?.let(viewModel::observeNoteById) }
+    val editingNote = editingNoteFlow?.collectAsStateWithLifecycle(initialValue = null)?.value
+    val voiceMemosFlow = remember(editorNoteId) { editorNoteId?.let(viewModel::observeVoiceMemos) }
+    val voiceMemos = voiceMemosFlow?.collectAsStateWithLifecycle(initialValue = emptyList())?.value ?: emptyList()
+
+    fun openNewNote(category: String = "Note", initialBody: String = "", startAudioPanel: Boolean = false) {
+        editorNoteId = null
+        editorSessionId = UUID.randomUUID().toString()
+        editorCategory = category
+        editorInitialBody = initialBody
+        editorStartAudio = startAudioPanel
+        editorOpen = true
+        quickActionsExpanded = false
+    }
+
+    fun cancelPreviousUndo() {
+        activeSnackbarJob?.cancel()
+        snackbarHostState.currentSnackbarData?.dismiss()
+        pendingNoteDelete?.let { viewModel.deleteNote(it.id) }
+        pendingNoteDelete = null
+    }
+
+    fun showUndoSnackbar(onUndo: () -> Unit, onExpire: () -> Unit) {
+        activeSnackbarJob = scope.launch {
+            val result = coroutineScope {
+                val pending = async {
+                    snackbarHostState.showSnackbar(
+                        message = "Deleted • Undo",
+                        actionLabel = "Undo",
+                        withDismissAction = true,
+                        duration = SnackbarDuration.Indefinite
+                    )
+                }
+                delay(MotionSpecs.UndoSnackbarMillis)
+                snackbarHostState.currentSnackbarData?.dismiss()
+                pending.await()
+            }
+            if (result == SnackbarResult.ActionPerformed) onUndo() else onExpire()
+            pendingNoteDelete = null
+            activeSnackbarJob = null
+        }
+    }
+
+    fun beginNoteDelete(note: NoteEntity) {
+        activeTab = V3Tab.HOME
+        filter = "All"
+        cancelPreviousUndo()
+        hapticTick()
+        pendingNoteDelete = note
+        showUndoSnackbar(onUndo = { }, onExpire = { viewModel.deleteNote(note.id) })
+    }
+
+    fun beginTransactionDelete(id: String) {
+        hapticTick()
+        scope.launch {
+            val transaction = viewModel.getTransaction(id) ?: return@launch
+            cancelPreviousUndo()
+            viewModel.deleteTransactionAndWait(id)
+            showUndoSnackbar(onUndo = { viewModel.saveTransaction(transaction) }, onExpire = { })
+        }
+    }
+
+    if (editorOpen) {
+        if (editorNoteId != null && editingNote == null) {
+            Box(Modifier.fillMaxSize().background(colors.canvas), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = colors.coral)
+            }
+        } else {
+            NoteReaderEditorScreen(
+                note = editingNote,
+                sessionId = editorSessionId,
+                category = editorCategory,
+                projects = projects,
+                attachments = voiceMemos,
+                vaultUnlocked = vaultUnlocked,
+                onSave = { note ->
+                    viewModel.saveNoteAndWait(note)
+                    editorNoteId = note.id
+                },
+                onDelete = ::beginNoteDelete,
+                onAttach = { id, path -> viewModel.saveVoiceMemoAndWait(id, path) },
+                onDeleteAttachment = { viewModel.deleteVoiceMemo(it) },
+                onVaultSave = viewModel::saveVaultNote,
+                onDeletePermanently = viewModel::deleteNoteAndWait,
+                onVaultUnlock = onVaultUnlock,
+                initialBody = editorInitialBody,
+                startAudioPanel = editorStartAudio,
+                onBack = { editorOpen = false; editorNoteId = null; editorSessionId = UUID.randomUUID().toString() }
+            )
+        }
+        return
+    }
+
+    val categories = remember(notes) { notes.map { it.category }.distinct().sorted() }
+    val homeFilters = remember(categories) { listOf("All", "Pinned", "Archived") + categories + "Transactions" }
+    val pendingDeleteId = pendingNoteDelete?.id
+    val filteredNotes = remember(notes, archivedNotes, filter, query, pendingDeleteId) {
+        val base = if (filter == "Archived") archivedNotes else notes
+        base.filter { note ->
+            note.id != pendingDeleteId &&
+                (filter == "All" || filter == "Archived" || (filter == "Pinned" && note.pinned) || note.category == filter) &&
+                (query.isBlank() || note.title.contains(query, true) || note.body.contains(query, true) || note.tags.contains(query, true))
+        }
+    }
+    val filteredTasks = remember(tasks, filter) {
+        val today = DateFormat.getDateInstance().format(Date())
+        tasks.filter { task ->
+            filter == "All" ||
+                (filter == "Today" && task.dueAt?.let { DateFormat.getDateInstance().format(Date(it)) == today } == true) ||
+                (filter == "Urgent" && !task.completed && task.priority <= 0) ||
+                (filter == "Work" && task.category.equals("Work", true)) ||
+                (filter == "Done" && task.completed)
+        }
+    }
+    val projectNotes = remember(notes, selectedProjectId, pendingDeleteId) {
+        notes.filter { it.id != pendingDeleteId && (selectedProjectId == null || it.projectId == selectedProjectId) }
+    }
+    val recentNotes = remember(notes, pendingDeleteId) {
+        notes.filterNot { it.id == pendingDeleteId }.sortedByDescending { it.updatedAt }.take(8)
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        Scaffold(
+            containerColor = colors.canvas,
+            snackbarHost = { SnackbarHost(snackbarHostState) { data -> V3UndoSnackbar(data, hapticTick) } },
+            bottomBar = { V3BottomNavigation(activeTab, preferences.haptics) { activeTab = it; filter = "All"; quickActionsExpanded = false } },
+            floatingActionButton = {
+                if (activeTab == V3Tab.HOME || activeTab == V3Tab.TRANSACTION) {
+                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        if (activeTab == V3Tab.HOME) {
+                            AnimatedVisibility(
+                                visible = quickActionsExpanded,
+                                enter = fadeIn(tween(160)) + androidx.compose.animation.slideInVertically(tween(160)) { it / 3 } + scaleIn(tween(160), initialScale = .85f),
+                                exit = fadeOut(tween(120)) + androidx.compose.animation.slideOutVertically(tween(120)) { it / 3 } + scaleOut(tween(120), targetScale = .85f)
+                            ) { QuickActionPill("Audio", Icons.Outlined.Mic) { openNewNote("Note", startAudioPanel = true) } }
+                            AnimatedVisibility(
+                                visible = quickActionsExpanded,
+                                enter = fadeIn(tween(160, delayMillis = MotionSpecs.StaggerStepMillis.toInt())) + androidx.compose.animation.slideInVertically(tween(160, delayMillis = MotionSpecs.StaggerStepMillis.toInt())) { it / 3 } + scaleIn(tween(160, delayMillis = MotionSpecs.StaggerStepMillis.toInt()), initialScale = .85f),
+                                exit = fadeOut(tween(120)) + androidx.compose.animation.slideOutVertically(tween(120)) { it / 3 } + scaleOut(tween(120), targetScale = .85f)
+                            ) { QuickActionPill("List", Icons.Outlined.CheckBox) { openNewNote("Note", initialBody = "- [ ] ") } }
+                            val moreRotation by animateFloatAsState(if (quickActionsExpanded) 90f else 0f, MotionSpecs.TactileSpring, label = "fab-more-rotate")
+                            Box(
+                                Modifier.size(48.dp).background(colors.surface, CircleShape)
+                                    .border(1.dp, colors.border, CircleShape)
+                                    .paperPress(hapticsEnabled = preferences.haptics, onClick = { quickActionsExpanded = !quickActionsExpanded }),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Crossfade(targetState = quickActionsExpanded, animationSpec = tween(MotionSpecs.MenuMillis), label = "fab-more-icon") { expanded ->
+                                    Icon(if (expanded) Icons.Rounded.Close else Icons.Rounded.MoreHoriz, contentDescription = if (expanded) "Close quick actions" else "More quick actions", tint = colors.ink, modifier = Modifier.graphicsLayer { rotationZ = moreRotation })
+                                }
+                            }
+                        }
+                        Box(
+                            Modifier.size(fabWidth, fabHeight).softExtruded(cornerRadius = 28.dp)
+                                .background(colors.coral, RoundedCornerShape(50))
+                                .paperPress(hapticsEnabled = preferences.haptics, onClick = {
+                                    if (activeTab == V3Tab.TRANSACTION) quickAddSignal++ else openNewNote()
+                                }),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Icon(Icons.Rounded.Add, contentDescription = if (activeTab == V3Tab.TRANSACTION) "Add transaction" else "Create note", tint = Color(0xFF5E281E), modifier = Modifier.size(28.dp))
+                                AnimatedVisibility(visible = !compactFab, enter = fadeIn(tween(120)) + scaleIn(tween(120), initialScale = .8f), exit = fadeOut(tween(100)) + scaleOut(tween(100), targetScale = .8f)) {
+                                    Text(if (activeTab == V3Tab.TRANSACTION) "Add" else "New", color = Color(0xFF5E281E), fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        ) { padding ->
+            Box(Modifier.fillMaxSize()) {
+            AnimatedVisibility(
+                visible = quickActionsExpanded && activeTab == V3Tab.HOME,
+                modifier = Modifier.fillMaxSize().zIndex(2f),
+                enter = fadeIn(tween(150)),
+                exit = fadeOut(tween(130))
+            ) {
+                Box(Modifier.fillMaxSize().background(if (colors.isAmoled) Color.Black.copy(alpha = .55f) else colors.ink.copy(alpha = .24f)).clickable { quickActionsExpanded = false })
+            }
+            Column(
+                Modifier.fillMaxSize().padding(padding).statusBarsPadding()
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
+            ) {
+                if (activeTab != V3Tab.SETTINGS) {
+                    Text("ThoughtsDrafts", color = colors.ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(9.dp))
+                    Row(
+                        Modifier.fillMaxWidth().height(46.dp)
+                            .background(colors.surface, RoundedCornerShape(10.dp))
+                            .border(searchBorderWidth, searchBorderColor, RoundedCornerShape(10.dp))
+                            .padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        BasicTextField(
+                            value = query,
+                            onValueChange = { query = it; if (activeTab != V3Tab.HOME) activeTab = V3Tab.HOME },
+                            modifier = Modifier.weight(1f),
+                            interactionSource = focusInteraction,
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.ink),
+                            decorationBox = { inner -> Box { if (query.isEmpty()) Text("Search notes...", color = colors.mutedInk); inner() } }
+                        )
+                        AnimatedVisibility(visible = query.isNotEmpty(), enter = fadeIn(tween(120)) + scaleIn(tween(120), initialScale = .7f), exit = fadeOut(tween(100)) + scaleOut(tween(100), targetScale = .7f)) {
+                            IconButton(onClick = { query = "" }, modifier = Modifier.size(48.dp)) {
+                                Icon(Icons.Rounded.Close, contentDescription = "Clear search", tint = colors.ink)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+                AnimatedContent(
+                    targetState = activeTab,
+                    transitionSpec = {
+                        (fadeIn(tween(MotionSpecs.PageMillis)) + slideInHorizontally(tween(MotionSpecs.PageMillis)) { it / MotionSpecs.PageOffsetDivisor }) togetherWith
+                            (fadeOut(tween(MotionSpecs.PageMillis)) + slideOutHorizontally(tween(MotionSpecs.PageMillis)) { -it / MotionSpecs.PageOffsetDivisor })
+                    },
+                    label = "v3-tab-content"
+                ) { tab ->
+                    when (tab) {
+                        V3Tab.HOME -> Column(Modifier.fillMaxSize()) {
+                            if (currentTransactions.isNotEmpty()) {
+                                LedgerStrip(currentMonth, currentIncome ?: 0L, currentExpense ?: 0L, preferences.currencySymbol) { activeTab = V3Tab.TRANSACTION }
+                            }
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                homeFilters.forEach { item -> V3FilterChip(item, filter == item) { if (item == "Transactions") { activeTab = V3Tab.TRANSACTION } else filter = item } }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            BatchBStatus(notesStatus)
+                            HomeNotes(
+                                notes = filteredNotes,
+                                viewMode = preferences.viewMode,
+                                layoutDensity = preferences.layoutDensity,
+                                cardTilt = preferences.cardTilt,
+                                hidePreviews = preferences.hidePreviews,
+                                listState = homeListState,
+                                gridState = homeGridState,
+                                onCreate = { openNewNote() },
+                                onOpen = { note ->
+                                    if (note.id != pendingDeleteId) {
+                                        editorNoteId = note.id
+                                        editorSessionId = UUID.randomUUID().toString()
+                                        editorCategory = note.category
+                                        editorOpen = true
+                                    }
+                                }
+                            )
+                        }
+                        V3Tab.TODO -> Column(Modifier.fillMaxSize()) {
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                listOf("All", "Today", "Urgent", "Work", "Done").forEach { item -> V3FilterChip(item, filter == item) { filter = item } }
+                            }
+                            Spacer(Modifier.height(7.dp))
+                            BatchBTodoContent(
+                                tasks = filteredTasks,
+                                status = tasksStatus,
+                                onToggle = { task, checked -> viewModel.setTaskCompleted(task.id, checked) },
+                                onSave = { viewModel.saveTask(it) },
+                                onDelete = { viewModel.deleteTask(it) }
+                            )
+                        }
+                        V3Tab.TRANSACTION -> TransactionContent(
+                            transactions = transactions,
+                            month = month,
+                            incomeMinor = incomeMinor ?: 0L,
+                            expenseMinor = expenseMinor ?: 0L,
+                            currencySymbol = preferences.currencySymbol,
+                            onMonthChange = { month = it },
+                            onSave = { viewModel.saveTransaction(it) },
+                            onDelete = ::beginTransactionDelete,
+                            quickAddSignal = quickAddSignal
+                        )
+                        V3Tab.PROJECT -> BatchBProjectContent(
+                            projects = projects,
+                            archivedProjects = archivedProjects,
+                            recent = recentNotes,
+                            projectNotes = projectNotes,
+                            selectedProjectId = selectedProjectId,
+                            observeActiveNoteCount = viewModel::observeActiveNoteCount,
+                            status = projectsStatus,
+                            onCreate = { viewModel.createProject(it) },
+                            onRename = { id, name -> viewModel.renameProject(id, name) },
+                            onArchive = { viewModel.archiveProject(it) },
+                            onUnarchive = { viewModel.unarchiveProject(it) },
+                            onDelete = { viewModel.deleteProject(it) },
+                            onSelectProject = { selectedProjectId = it },
+                            onClearProject = { selectedProjectId = null },
+                            onOpen = { note ->
+                                if (note.id != pendingDeleteId) {
+                                    editorNoteId = note.id
+                                    editorSessionId = UUID.randomUUID().toString()
+                                    editorCategory = note.category
+                                    editorOpen = true
+                                }
+                            },
+                            onOpenVault = { activeTab = V3Tab.SETTINGS; openVaultSection = true },
+                            vaultNoteCount = vaultNotes.size,
+                            vaultUnlocked = vaultUnlocked,
+                            hidePreviews = preferences.hidePreviews
+                        )
+                        V3Tab.SETTINGS -> V3SettingsContent(
+                            preferences = preferences,
+                            onChange = onPreferencesChange,
+                            vaultUnlocked = vaultUnlocked,
+                            vaultMessage = vaultMessage,
+                            onVaultUnlock = onVaultUnlock,
+                            onVaultLock = viewModel::lockVault,
+                            vaultNotes = vaultNotes,
+                            onVaultSave = viewModel::saveVaultNote,
+                            onVaultDelete = viewModel::deleteVaultNote,
+                            openVaultSection = openVaultSection,
+                            backupMessage = backupMessage,
+                            restoreInProgress = restoreInProgress,
+                            onBackupExport = onBackupExport,
+                            onBackupImport = onBackupImport
+                        )
+                    }
+                }
+            }
+            restorePreview?.let { preview ->
+                AlertDialog(
+                    onDismissRequest = onDismissRestore,
+                    title = { Text("Review backup restore") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text("Incoming: " + preview.incomingNotes + " notes and " + preview.incomingTasks + " tasks.")
+                            Text("New: " + preview.newNotes + " notes and " + preview.newTasks + " tasks.")
+                            Text("Conflicts: " + preview.noteConflicts + " notes and " + preview.taskConflicts + " tasks.")
+                            Text("Vault notes and ciphertext are excluded.")
+                            if (restoreInProgress) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                                Text("Restoring backup…")
+                            }
+                        }
+                    },
+                    confirmButton = { TextButton(enabled = !restoreInProgress, onClick = { restoreInProgress = true; onConfirmRestore() }) { Text(if (restoreInProgress) "Restoring…" else "Apply restore") } },
+                    dismissButton = { TextButton(onClick = onDismissRestore) { Text("Cancel") } }
+                )
+            }
+            }
+        }
+
+    }
+}
+
+@Composable
+private fun V3BottomNavigation(selected: V3Tab, haptics: Boolean, onSelect: (V3Tab) -> Unit) {
+    val colors = LocalThoughtsDraftsColors.current
+    Column(Modifier.fillMaxWidth().background(if (colors.isAmoled) colors.canvas else PaperPalette.RaisedSurface).navigationBarsPadding()) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(colors.border))
+        BoxWithConstraints(Modifier.fillMaxWidth().height(64.dp)) {
+            val slotWidth = maxWidth / 5f
+            val indicatorOffset by animateDpAsState(
+                targetValue = slotWidth * selected.ordinal.toFloat(),
+                animationSpec = MotionSpecs.SlideSpring,
+                label = "nav-pill-slide"
+            )
+            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                V3Tab.entries.forEach { tab ->
+                    val active = tab == selected
+                    Column(
+                        Modifier.weight(1f).fillMaxHeight()
+                            .paperPress(hapticsEnabled = haptics, onClick = { onSelect(tab) })
+                            .padding(top = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Crossfade(targetState = active, animationSpec = tween(MotionSpecs.ChipMillis), label = "nav-icon-morph") { selectedIcon ->
+                            val icon = when (tab) {
+                                V3Tab.HOME -> if (selectedIcon) Icons.Filled.Home else Icons.Outlined.Home
+                                V3Tab.TODO -> if (selectedIcon) Icons.Filled.CheckBox else Icons.Outlined.CheckBox
+                                V3Tab.TRANSACTION -> if (selectedIcon) Icons.Filled.AccountBalanceWallet else Icons.Outlined.AccountBalanceWallet
+                                V3Tab.PROJECT -> if (selectedIcon) Icons.Filled.Folder else Icons.Outlined.Folder
+                                V3Tab.SETTINGS -> if (selectedIcon) Icons.Filled.Settings else Icons.Outlined.Settings
+                            }
+                            Icon(icon, contentDescription = tab.label, tint = if (selectedIcon) colors.ink else colors.mutedInk, modifier = Modifier.size(24.dp).navSelectionScale(active))
+                        }
+                        Text(tab.label, color = if (active) colors.ink else colors.mutedInk, fontSize = 11.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+                    }
+                }
+            }
+            Box(
+                Modifier.offset(x = indicatorOffset + (slotWidth - 32.dp) / 2f)
+                    .padding(top = 5.dp).width(32.dp).height(3.dp)
+                    .background(colors.ink, CircleShape)
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeNotes(
+    notes: List<NoteEntity>,
+    viewMode: String,
+    layoutDensity: String,
+    cardTilt: Boolean,
+    hidePreviews: Boolean,
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    gridState: androidx.compose.foundation.lazy.grid.LazyGridState,
+    onCreate: () -> Unit,
+    onOpen: (NoteEntity) -> Unit
+) {
+    val colors = LocalThoughtsDraftsColors.current
+    val spacing = if (layoutDensity == "COMPACT") 6.dp else 10.dp
+    Box(Modifier.fillMaxSize()) {
+    AnimatedContent(
+        targetState = viewMode,
+        transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(140)) },
+        label = "home-view-mode"
+    ) { targetMode ->
+        if (targetMode == "LIST") {
+            LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(spacing), contentPadding = PaddingValues(bottom = 90.dp)) {
+                items(notes, key = { it.id }) { note -> NoteCardV3(note, true, cardTilt, layoutDensity, hidePreviews, onOpen, Modifier.animateItem()) }
+            }
+        } else {
+            LazyVerticalGrid(
+                state = gridState,
+                columns = GridCells.Fixed(if (layoutDensity == "COMPACT") 3 else 2),
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(spacing),
+                verticalArrangement = Arrangement.spacedBy(spacing),
+                contentPadding = PaddingValues(bottom = 90.dp)
+            ) {
+                gridItems(notes, key = { it.id }) { note -> NoteCardV3(note, false, cardTilt, layoutDensity, hidePreviews, onOpen, Modifier.animateItem()) }
+            }
+        }
+    }
+    if (notes.isEmpty()) {
+        val infinite = rememberInfiniteTransition(label = "empty-state-breathe")
+        val floatY by infinite.animateFloat(
+            initialValue = -4f, targetValue = 4f,
+            animationSpec = infiniteRepeatable(tween(1600, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
+            label = "empty-icon-float"
+        )
+        val ctaScale by infinite.animateFloat(
+            initialValue = 1f, targetValue = 1.04f,
+            animationSpec = infiniteRepeatable(tween(1600, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
+            label = "empty-cta-breathe"
+        )
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Outlined.Description, contentDescription = null, tint = colors.mutedInk, modifier = Modifier.size(36.dp).graphicsLayer { translationY = floatY.dp.toPx() })
+                Text("Nothing here yet.", color = colors.mutedInk)
+                Text("Tap + to capture a thought.", color = colors.mutedInk)
+                Button(onClick = onCreate, modifier = Modifier.graphicsLayer { scaleX = ctaScale; scaleY = ctaScale }) { Text("Create a note") }
+            }
+        }
+    }
+    }
+}
+
+@Composable
+private fun NoteCardV3(note: NoteEntity, list: Boolean, cardTilt: Boolean, layoutDensity: String, hidePreviews: Boolean, onOpen: (NoteEntity) -> Unit, itemModifier: Modifier = Modifier) {
+    val colors = LocalThoughtsDraftsColors.current
+    var isPressed by remember(note.id) { mutableStateOf(false) }
+    val baseTilt = if (cardTilt && !list) (Math.floorMod(note.id.hashCode(), 3) - 1) * .25f else 0f
+    val tilt by animateFloatAsState(if (isPressed) 0f else baseTilt, if (isPressed) tween(100) else MotionSpecs.TactileSpring, label = "card-tilt")
+    val pinScale = remember(note.id) { Animatable(1f) }
+    val pinRotation = remember(note.id) { Animatable(0f) }
+    var wasPinned by remember(note.id) { mutableStateOf(note.pinned) }
+    LaunchedEffect(note.pinned) {
+        if (note.pinned && !wasPinned) {
+            pinScale.snapTo(1f)
+            pinRotation.snapTo(-18f)
+            kotlinx.coroutines.coroutineScope {
+                launch { pinScale.animateTo(1.25f, tween(100)); pinScale.animateTo(1f, tween(100)) }
+                launch { pinRotation.animateTo(0f, tween(MotionSpecs.PinStampMillis)) }
+            }
+        }
+        wasPinned = note.pinned
+    }
+    val dateLabel = remember(note.updatedAt) { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(note.updatedAt)) }
+    val card = when {
+        colors.isAmoled -> colors.paper
+        note.paperColorKey == "MUSTARD" -> PaperPalette.Mustard
+        note.paperColorKey == "CORAL" -> PaperPalette.Coral
+        note.paperColorKey == "TEAL" -> PaperPalette.Teal
+        else -> PaperPalette.WarmIvory
+    }
+    Column(
+        itemModifier.fillMaxWidth().heightIn(min = if (list) 88.dp else 132.dp)
+            .softExtruded(cornerRadius = 5.dp)
+            .background(if (colors.isAmoled) colors.paper else card, RoundedCornerShape(5.dp))
+            .then(if (colors.isAmoled) Modifier else Modifier.halftoneOverlay())
+            .border(1.dp, colors.border.copy(alpha = .6f), RoundedCornerShape(5.dp))
+            .graphicsLayer { rotationZ = tilt }
+            .paperPress(onPressState = { isPressed = it }, onClick = { onOpen(note) })
+             .padding(if (layoutDensity == "COMPACT") 8.dp else 12.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (hidePreviews) "Private note" else note.title.ifBlank { "Untitled" }, Modifier.weight(1f), color = colors.ink, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (note.pinned) Icon(Icons.Outlined.PushPin, contentDescription = "Pinned", tint = colors.ink, modifier = Modifier.size(16.dp).graphicsLayer { scaleX = pinScale.value; scaleY = pinScale.value; rotationZ = pinRotation.value })
+            if (note.reminderAt != null) Icon(Icons.Outlined.Alarm, contentDescription = "Reminder set", tint = colors.ink, modifier = Modifier.size(16.dp))
+        }
+        Text(if (hidePreviews) "Preview hidden" else note.body.ifBlank { "No additional text" }, color = colors.ink, maxLines = if (list) 2 else 4, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Surface(color = if (colors.isAmoled) colors.surface else PaperPalette.WarmIvory, shape = RoundedCornerShape(50), border = androidx.compose.foundation.BorderStroke(1.dp, colors.border)) {
+                Text(note.category, Modifier.padding(horizontal = 7.dp, vertical = 3.dp), color = colors.ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Text(dateLabel, color = colors.mutedInk, fontSize = 10.sp)
+        }
+    }
+}
+
+@Composable
+private fun LedgerStrip(month: YearMonth, income: Long, expense: Long, currency: String, onClick: () -> Unit) {
+    val colors = LocalThoughtsDraftsColors.current
+    val balance = income - expense
+    val total = (income + expense).coerceAtLeast(1L)
+    val incomeRatio by animateFloatAsState((income.toFloat() / total.toFloat()).coerceIn(0f, 1f), tween(240), label = "ledger-ratio")
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(bottom = 8.dp)
+            .background(colors.surface, RoundedCornerShape(10.dp))
+            .border(1.dp, colors.border, RoundedCornerShape(10.dp))
+            .paperPress(onClick = onClick).padding(horizontal = 10.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(Icons.Filled.AccountBalanceWallet, contentDescription = null, tint = colors.ink)
+        Column(Modifier.weight(1f).padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(month.month.name.lowercase().replaceFirstChar { it.uppercase() } + " Ledger", color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            AnimatedContent(targetState = "+" + currency + formatMinorV3(income) + "  •  −" + currency + formatMinorV3(expense), transitionSpec = { (slideInVertically(tween(MotionSpecs.CounterMillis)) { it / 2 } + fadeIn(tween(140))) togetherWith (slideOutVertically(tween(MotionSpecs.CounterMillis)) { -it / 2 } + fadeOut(tween(120))) }, label = "ledger-counter") { amountText ->
+                Text(amountText, color = colors.mutedInk, fontSize = 11.sp)
+            }
+            Box(Modifier.fillMaxWidth().height(4.dp).background(if (income == 0L && expense == 0L) colors.border else colors.border.copy(alpha = .45f), RoundedCornerShape(50))) {
+                Row(Modifier.fillMaxWidth().height(4.dp)) {
+                    Box(Modifier.fillMaxWidth(incomeRatio).fillMaxHeight().background(colors.teal, RoundedCornerShape(50)))
+                    Box(Modifier.weight(1f).fillMaxHeight().background(colors.coral, RoundedCornerShape(50)))
+                }
+            }
+        }
+        AnimatedContent(targetState = currency + formatMinorV3(balance), transitionSpec = { (slideInVertically(tween(MotionSpecs.CounterMillis)) { it / 2 } + fadeIn(tween(140))) togetherWith (slideOutVertically(tween(MotionSpecs.CounterMillis)) { -it / 2 } + fadeOut(tween(120))) }, label = "ledger-balance") { amountText ->
+            Text(amountText, color = colors.ink, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun V3FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val colors = LocalThoughtsDraftsColors.current
+    val targetBackground = if (selected) { if (colors.isAmoled) colors.mustard.copy(alpha = .18f) else colors.mustard } else colors.surface
+    val targetBorder = if (selected && colors.isAmoled) colors.mustard else colors.border
+    val background by animateColorAsState(targetBackground, tween(MotionSpecs.ChipMillis), label = "filter-chip-bg")
+    val border by animateColorAsState(targetBorder, tween(MotionSpecs.ChipMillis), label = "filter-chip-border")
+    val arrowNudge = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val clickChip: () -> Unit = {
+        if (label == "Transactions") scope.launch {
+            arrowNudge.animateTo(3f, tween(70))
+            onClick()
+            arrowNudge.animateTo(0f, tween(70))
+        } else onClick()
+    }
+    Box(
+        Modifier.height(36.dp).background(background, RoundedCornerShape(50))
+            .border(if (selected && colors.isAmoled) 2.dp else 1.dp, border, RoundedCornerShape(50))
+            .calmSelectionPop(selected).paperPress(onClick = clickChip).padding(horizontal = 13.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(label, color = colors.ink, fontSize = 12.sp, maxLines = 1)
+            if (label == "Transactions") Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = colors.ink, modifier = Modifier.size(14.dp).graphicsLayer { translationX = arrowNudge.value.dp.toPx() })
+        }
+    }
+}
+
+@Composable
+private fun QuickActionPill(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    val colors = LocalThoughtsDraftsColors.current
+    Row(
+        Modifier.heightIn(min = 40.dp).softExtruded(cornerRadius = 20.dp)
+            .background(colors.surface, RoundedCornerShape(20.dp))
+            .paperPress(onClick = onClick).padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+     ) {
+        Icon(icon, contentDescription = null, tint = colors.ink, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(7.dp))
+        Text(label, color = colors.ink, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun V3SettingsContent(
+    preferences: AppPreferences,
+    onChange: ((AppPreferences) -> AppPreferences) -> Unit,
+    vaultUnlocked: Boolean,
+    vaultMessage: String?,
+    onVaultUnlock: () -> Unit,
+    onVaultLock: () -> Unit,
+    vaultNotes: List<VaultNoteContent>,
+    onVaultSave: suspend (String, String?) -> Unit,
+    onVaultDelete: suspend (String) -> Unit,
+    openVaultSection: Boolean,
+    backupMessage: String?,
+    onBackupExport: (BackupFormat, String?) -> Unit,
+    onBackupImport: (BackupFormat, String?) -> Unit,
+    restoreInProgress: Boolean = false
+) {
+    val colors = LocalThoughtsDraftsColors.current
+    var backupFormat by rememberSaveable { mutableStateOf(BackupFormat.JSON) }
+    var exportPassphrase by remember { mutableStateOf("") }
+    var importPassphrase by remember { mutableStateOf("") }
+    var encryptedExport by rememberSaveable { mutableStateOf(false) }
+    var encryptedImport by rememberSaveable { mutableStateOf(false) }
+    var vaultDraft by rememberSaveable { mutableStateOf("") }
+    var vaultEditId by remember { mutableStateOf<String?>(null) }
+    var vaultEditTitle by remember { mutableStateOf("") }
+    var vaultEditTags by remember { mutableStateOf("") }
+    var vaultDeleteId by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val databaseBytes = remember { context.getDatabasePath("thoughtsdrafts.db").length() }
+    val voiceMemoBytes = remember { context.filesDir.walkTopDown().filter { it.isFile && (it.path.contains("voice", true) || it.path.contains("memo", true)) }.sumOf { it.length() } }
+    val scope = rememberCoroutineScope()
+    val settingsListState = rememberLazyListState()
+    LaunchedEffect(openVaultSection) {
+        if (openVaultSection) settingsListState.animateScrollToItem(1)
+    }
+    LazyColumn(state = settingsListState, modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 90.dp)) {
+        item {
+            SettingsCardV3("Appearance") {
+                SettingLineV3("Theme", listOf("LIGHT" to "Light", "PAPER" to "Paper", "AMOLED" to "AMOLED"), preferences.theme) { value -> onChange { it.copy(theme = value) } }
+                SettingLineV3("Font Size", listOf("SMALL" to "Small", "NORMAL" to "Normal", "LARGE" to "Large", "XLARGE" to "Extra"), preferences.fontScale) { value -> onChange { it.copy(fontScale = value) } }
+                SettingLineV3("Layout", listOf("COMFORTABLE" to "Comfortable", "COMPACT" to "Compact"), preferences.layoutDensity) { value -> onChange { it.copy(layoutDensity = value) } }
+                SettingLineV3("View Mode", listOf("GRID" to "Grid View", "LIST" to "List View"), preferences.viewMode) { value -> onChange { it.copy(viewMode = value) } }
+                SettingLineV3("Currency", listOf("৳" to "৳", "$" to "$", "₹" to "₹", "€" to "€"), preferences.currencySymbol) { value -> onChange { it.copy(currencySymbol = value) } }
+                ToggleLineV3("Card tilt", preferences.cardTilt) { checked -> onChange { it.copy(cardTilt = checked) } }
+                ToggleLineV3("Haptics", preferences.haptics) { checked -> onChange { it.copy(haptics = checked) } }
+                ToggleLineV3("Full-text search (FTS4)", preferences.ftsEnabled) { checked -> onChange { it.copy(ftsEnabled = checked) } }
+                SettingLineV3("Auto-lock", listOf("0" to "Immediate", "1" to "1 min", "5" to "5 min"), preferences.autoLockMinutes.toString()) { value -> onChange { it.copy(autoLockMinutes = value.toInt()) } }
+            }
+        }
+        item {
+            SettingsCardV3("Privacy & Vault") {
+                ToggleLineV3("Biometric lock", preferences.biometricLock) { checked -> onChange { it.copy(biometricLock = checked) } }
+                ToggleLineV3("Hide previews", preferences.hidePreviews) { checked -> onChange { it.copy(hidePreviews = checked) } }
+                if (!vaultUnlocked) Button(onClick = onVaultUnlock, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Unlock Vault") }
+                AnimatedVisibility(visible = vaultUnlocked, enter = fadeIn(tween(MotionSpecs.VaultRevealMillis)) + expandVertically(tween(MotionSpecs.VaultRevealMillis)), exit = ExitTransition.None) {
+                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("Vault unlocked · " + vaultNotes.size + " encrypted notes", color = colors.mutedInk)
+                    TextButton(onClick = onVaultLock) { Text("Lock Vault") }
+                    if (vaultEditId != null) {
+                        BasicTextField(vaultEditTitle, { vaultEditTitle = it }, Modifier.fillMaxWidth().background(colors.paper, RoundedCornerShape(8.dp)).padding(10.dp), singleLine = true, textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.ink), decorationBox = { inner -> Box { if (vaultEditTitle.isEmpty()) Text("Title", color = colors.mutedInk); inner() } })
+                        BasicTextField(vaultEditTags, { vaultEditTags = it }, Modifier.fillMaxWidth().background(colors.paper, RoundedCornerShape(8.dp)).padding(10.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall.copy(color = colors.ink), decorationBox = { inner -> Box { if (vaultEditTags.isEmpty()) Text("Tags", color = colors.mutedInk); inner() } })
+                    }
+                    BasicTextField(vaultDraft, { vaultDraft = it }, Modifier.fillMaxWidth().background(colors.paper, RoundedCornerShape(8.dp)).padding(10.dp), textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.ink), decorationBox = { inner -> Box { if (vaultDraft.isEmpty()) Text(if (vaultEditId == null) "Private note" else "Edit private note body", color = colors.mutedInk); inner() } })
+                    Button(enabled = vaultDraft.isNotBlank(), onClick = {
+                        val value = VaultNotePayload.encode(vaultEditTitle, vaultDraft, vaultEditTags)
+                        scope.launch { onVaultSave(value, vaultEditId); vaultDraft = ""; vaultEditId = null; vaultEditTitle = ""; vaultEditTags = "" }
+                    }) { Text(if (vaultEditId == null) "Save to Vault" else "Update Vault note") }
+                    vaultNotes.forEach { vault ->
+                        val decoded = vault.content?.let(VaultNotePayload::decode)
+                        Column(Modifier.fillMaxWidth().background(colors.paper, RoundedCornerShape(8.dp)).padding(10.dp)) {
+                            Text(decoded?.title?.takeIf { it.isNotBlank() } ?: if (decoded?.legacy == true) "Private note" else "Untitled", color = colors.ink, fontWeight = FontWeight.SemiBold)
+                            Text(decoded?.body ?: vault.error ?: "Encrypted note unavailable", color = colors.ink, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                            Row {
+                                TextButton(enabled = vault.content != null, onClick = {
+                                    vaultEditId = vault.id
+                                    vaultEditTitle = decoded?.title.orEmpty()
+                                    vaultEditTags = decoded?.tags.orEmpty()
+                                    vaultDraft = decoded?.body.orEmpty()
+                                }) { Text("Edit") }
+                                TextButton(onClick = { vaultDeleteId = vault.id }) { Text("Delete", color = colors.coral) }
+                            }
+                        }
+                    }
+                    }
+                }
+                vaultMessage?.let { Text(it, color = colors.mutedInk) }
+            }
+        }
+        item {
+            SettingsCardV3("Offline & Backup") {
+                Text("Your notes, tasks, projects and ledger stay on this device.", color = colors.mutedInk)
+                SettingLineV3("Backup format", listOf("JSON" to "JSON", "MARKDOWN" to "Markdown", "ZIP" to "ZIP"), backupFormat.name) { value -> backupFormat = BackupFormat.valueOf(value) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { onBackupExport(backupFormat, null) }, modifier = Modifier.weight(1f)) { Text("Export") }
+                    OutlinedButton(onClick = { onBackupImport(backupFormat, null) }, modifier = Modifier.weight(1f)) { Text("Restore") }
+                }
+                ToggleLineV3("Encrypt export", encryptedExport) { encryptedExport = it }
+                ToggleLineV3("Encrypted import", encryptedImport) { encryptedImport = it }
+                AnimatedVisibility(visible = encryptedExport || encryptedImport, enter = expandVertically(tween(180)) + fadeIn(tween(160)), exit = shrinkVertically(tween(130)) + fadeOut(tween(110))) {
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                if (encryptedExport) {
+                    BasicTextField(exportPassphrase, { exportPassphrase = it }, Modifier.fillMaxWidth().background(colors.paper, RoundedCornerShape(8.dp)).padding(10.dp), singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false), textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.ink), decorationBox = { inner -> Box { if (exportPassphrase.isEmpty()) Text("Export passphrase (8+ characters)", color = colors.mutedInk); inner() } })
+                    Button(enabled = exportPassphrase.length >= 8, onClick = { onBackupExport(backupFormat, exportPassphrase); exportPassphrase = ""; encryptedExport = false }) { Text("Encrypted export") }
+                }
+                if (encryptedImport) {
+                    BasicTextField(importPassphrase, { importPassphrase = it }, Modifier.fillMaxWidth().background(colors.paper, RoundedCornerShape(8.dp)).padding(10.dp), singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false), textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.ink), decorationBox = { inner -> Box { if (importPassphrase.isEmpty()) Text("Import passphrase (8+ characters)", color = colors.mutedInk); inner() } })
+                    Button(enabled = importPassphrase.length >= 8, onClick = { onBackupImport(backupFormat, importPassphrase); importPassphrase = ""; encryptedImport = false }) { Text("Encrypted restore") }
+                }
+                }
+                }
+                Text("Storage", color = colors.ink, fontWeight = FontWeight.SemiBold)
+                Text("Database: " + databaseBytes / 1024 + " KB", color = colors.mutedInk)
+                Text("Voice memos: " + voiceMemoBytes / 1024 + " KB", color = colors.mutedInk)
+                Text("Version " + BuildConfig.VERSION_NAME + " · Build " + BuildConfig.VERSION_CODE, color = colors.mutedInk, style = MaterialTheme.typography.labelSmall)
+                if (restoreInProgress) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Text("Restoring backup…", color = colors.mutedInk)
+                }
+                backupMessage?.let { message ->
+                    val success = message.contains("success", true) || message.contains("complete", true) || (message.contains("restor", true) && !message.contains("fail", true) && !message.contains("error", true))
+                    val messageColor by animateColorAsState(if (success) colors.teal else colors.mutedInk, tween(180), label = "backup-status-color")
+                    AnimatedContent(targetState = message, transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(100)) }, label = "backup-status-content") { statusText -> Text(statusText, color = messageColor) }
+                }
+            }
+        }
+    }
+
+    vaultDeleteId?.let { id ->
+        AlertDialog(
+            onDismissRequest = { vaultDeleteId = null },
+            title = { Text("Delete Vault note?") },
+            text = { Text("This permanently deletes the encrypted note.") },
+            confirmButton = { TextButton(onClick = { vaultDeleteId = null; scope.launch { onVaultDelete(id) } }) { Text("Delete", color = colors.coral) } },
+            dismissButton = { TextButton(onClick = { vaultDeleteId = null }) { Text("Cancel") } }
+        )
+    }
+
+}
+
+@Composable
+private fun SettingsCardV3(title: String, content: @Composable ColumnScope.() -> Unit) {
+    val colors = LocalThoughtsDraftsColors.current
+    Column(
+        Modifier.fillMaxWidth().softExtruded(cornerRadius = 5.dp)
+            .background(colors.surface, RoundedCornerShape(5.dp))
+            .border(1.dp, colors.border, RoundedCornerShape(5.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        Text(title, color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        content()
+    }
+}
+
+@Composable
+private fun SettingLineV3(title: String, options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
+    if (options.isEmpty()) return
+    val colors = LocalThoughtsDraftsColors.current
+    val selectedIndex = options.indexOfFirst { it.first == selected }.coerceAtLeast(0)
+    val selectedBg by animateColorAsState(if (colors.isAmoled) colors.mustard.copy(alpha = .18f) else colors.mustard, tween(MotionSpecs.ChipMillis), label = "setting-segment-color")
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(title, color = colors.ink, fontWeight = FontWeight.SemiBold)
+        BoxWithConstraints(Modifier.fillMaxWidth().height(48.dp).background(colors.surface, RoundedCornerShape(10.dp)).border(1.dp, colors.border, RoundedCornerShape(10.dp))) {
+            val slotWidth = maxWidth / options.size.toFloat()
+            val offset by animateDpAsState(slotWidth * selectedIndex.toFloat(), MotionSpecs.SlideSpring, label = "setting-segment-slide")
+            Box(Modifier.offset(x = offset).width(slotWidth).fillMaxHeight().padding(2.dp).background(selectedBg, RoundedCornerShape(8.dp)))
+            Row(Modifier.fillMaxSize()) {
+                options.forEach { (value, label) ->
+                    Box(Modifier.weight(1f).fillMaxHeight().paperPress(onClick = { onSelect(value) }), contentAlignment = Alignment.Center) {
+                        Text(label, color = colors.ink, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                    }
+                }
+            }
+        }
+        if (title == "Font Size") {
+            val previewScale by animateFloatAsState(when (selected) { "SMALL" -> .9f; "LARGE" -> 1.15f; "XLARGE" -> 1.3f; else -> 1f }, tween(160), label = "font-size-preview")
+            Text("Preview: quick thoughts stay readable", color = colors.mutedInk, fontSize = 12.sp * previewScale)
+        }
+    }
+}
+
+@Composable
+private fun ToggleLineV3(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val colors = LocalThoughtsDraftsColors.current
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).paperPress(onClick = { onChange(!checked) }),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, Modifier.weight(1f), color = colors.ink)
+        PaperPillToggle(checked = checked, onChecked = onChange)
+    }
+}
+
+@Composable
+private fun V3UndoSnackbar(data: SnackbarData, onUndoTick: () -> Unit) {
+    val colors = LocalThoughtsDraftsColors.current
+    val progress = remember(data) { Animatable(1f) }
+    LaunchedEffect(data) {
+        progress.snapTo(1f)
+        progress.animateTo(
+            0f,
+            tween(MotionSpecs.UndoSnackbarMillis.toInt(), easing = LinearEasing)
+        )
+    }
+    val visibleState = remember(data) { MutableTransitionState(false).apply { targetState = true } }
+    AnimatedVisibility(
+        visibleState = visibleState,
+        enter = fadeIn(tween(140)) + slideInVertically(
+            animationSpec = spring(dampingRatio = .85f, stiffness = Spring.StiffnessMedium)
+        ) { it },
+        exit = fadeOut(tween(100)) + slideOutVertically(tween(100)) { it }
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
+                .background(colors.surface, RoundedCornerShape(10.dp))
+                .border(1.dp, colors.border, RoundedCornerShape(10.dp))
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(data.visuals.message, Modifier.weight(1f), color = colors.ink, fontWeight = FontWeight.SemiBold)
+                data.visuals.actionLabel?.let { actionLabel ->
+                    TextButton(onClick = { onUndoTick(); data.performAction() }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(actionLabel, color = colors.teal, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            Box(Modifier.fillMaxWidth().height(3.dp).background(colors.border.copy(alpha = .35f))) {
+                Box(Modifier.fillMaxWidth(progress.value).fillMaxHeight().background(colors.teal))
+            }
+        }
+    }
+}
+
+private fun formatMinorV3(amount: Long): String =
+    java.text.DecimalFormat("#,##0.##").format(java.math.BigDecimal.valueOf(amount, 2))

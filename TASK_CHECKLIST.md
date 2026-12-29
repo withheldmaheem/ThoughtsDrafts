@@ -298,3 +298,66 @@ Sections 2–13 (items 8–108) were audited against the source. The Phase 0 bac
 ## Paper Cutout Zine UI pass (2026-12-27)
 - [x] Implement the Paper/Light/AMOLED design-token foundation, reusable torn-paper/tape/folder vector surfaces, custom shell controls, pastel Home and To-Do surfaces, editor paper card and waveform, Project folder tiles, and pastel Settings panels; source compiled and quality gates passed in CI run 52084622073.
 - [ ] Complete physical-device visual regression for all five screens, exact spacing/color comparison, system animator scales (0/1/10), accessibility/font scaling, and AMOLED privacy checks.
+
+
+## V3 reader/editor and transaction release audit — 2026-12-29
+
+- [x] Establish `feat/v3-reader-editor-transactions` as the active feature branch; preserve `main` and do not create additional branches without approval.
+- [x] Implement the five-destination shell: Home, To-Do, Transaction, Project and Settings.
+- [x] Implement the full-screen note reader/editor with View/Edit modes, undo/redo, checklist interaction, formatting and local reminders.
+- [x] Implement offline Income/Expense transactions, monthly summaries, Quick Add, Home ledger integration and integer minor-unit storage.
+- [x] Add Font Size, Layout, Grid/List View Mode and currency preferences.
+- [x] Upgrade Room to schema v5 and retain exported snapshots 1.json–5.json.
+- [x] Add FTS4 tags indexing with the Room migration and migration test source.
+- [x] Add the VaultNotePayload v1 envelope for title/body/tags while retaining legacy body-only decode compatibility.
+- [x] Add ReminderBootReceiver reboot rescheduling and persisted request-code mapping.
+- [x] Preserve VaultCrypto AES-256-GCM/Keystore and BackupCodec contracts.
+- [x] Remove unused legacy ThoughtsDraftsApp.kt after source reference checks.
+- [x] Baseline CI run #300 (52403198158) passed Debug build, JVM unit tests, Android-test compilation, lintDebug, Release assembly and schema artifact upload at 54febae6b3636c7f7cbc9c038544ca33bdfe9dbd.
+- [ ] Verify the current pending-delete feed filtering/open guards, Settings Vault v1 encoding consistency and attached-audio Vault warning with a fresh CI run.
+- [ ] Execute Room migration/instrumentation tests on an emulator or physical device (source compilation is not execution).
+- [ ] Validate reboot reminder delivery, notification permission denial/grant, exact-alarm fallback and alarm cancellation on API 26–36 devices.
+- [ ] Complete TalkBack, large-font, touch-target, Light/Paper/AMOLED screenshot and visual regression QA on device.
+- [ ] Evaluate and test R8 minification/resource shrinking for Release before enabling it.
+- [ ] Extract TransactionRepository only after a non-breaking interface and test plan are agreed.
+- [ ] Evaluate encrypted voice memo support in Vault before changing the Vault payload/audio storage contract.
+
+## Next Feature Plan
+
+1. **TransactionRepository:** extract DAO access behind a repository consistent with NotesRepository/ProjectRepository, with fake-DAO JVM tests and no UI contract change.
+2. **Compose screen decomposition:** split the large ThoughtsDraftsAppV3 shell/settings responsibilities into focused composables while preserving layout, motion, accessibility and state ownership.
+3. **Encrypted Vault audio:** design authenticated encryption, key lifecycle, attachment metadata, migration and backup semantics before implementation; until then, keep the explicit audio-loss warning.
+4. **Release hardening:** trial R8 minification and resource shrinking with explicit Room/serialization/biometric keep rules and full Release verification before enabling.
+5. **Device acceptance:** complete reminder reboot/permission, migration, biometric lifecycle, audio, TalkBack and theme/font-scale QA across supported API levels.
+
+
+## Motion implementation pass — 2026-12-29
+
+- [x] Add shared MotionSpecs timings, springs, haptic tick and bounded shake helper; preserve the pre-existing press/selection/navigation modifiers.
+- [x] Add Home shell/navigation/search/Undo/ledger/filter/FAB/card/empty-state motion and immediate pending-delete/preview hiding.
+- [x] Add Reader/Edit/palette/top-action/dock/checklist/audio/reminder/voice-memo motion.
+- [x] Add transaction month/counter/filter/list/quick-add/category/error motion.
+- [x] Add To-Do completion strike/fade delay, project folder/progress/selection transitions, archive slide-out and lock/unlock icon behavior.
+- [x] Add theme-token interpolation, settings segmented selectors/font preview, existing PaperPillToggle integration, secure Vault reveal, encrypted passphrase visibility and restore feedback.
+- [x] Keep development on `feat/v3-reader-editor-transactions`; do not create a branch or change `main`.
+- [x] Preserve Room schema snapshots `1.json`–`5.json`, `BackupCodec` and `VaultCrypto` contracts (none of these files/contracts were modified in this pass).
+- [x] Verify `:app:assembleDebug :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin :app:lintDebug` in GitHub Actions run #356 (52411568017).
+- [x] Verify `:app:assembleRelease` in GitHub Actions run #356 (52411568017).
+- [x] Obtain fresh CI run #356 (52411568017): Debug build/test/lint/Android-test compilation and Release assembly passed.
+- [ ] Device/emulator QA: Animator duration scale 0, lock/background/auto-lock instant hide, hidePreviews instant redaction, Undo timeout, touch targets, TalkBack, and Light/Paper/AMOLED visual regression.
+- [ ] Verify actual voice memo pause/resume semantics, reminder delivery, and restore progress/success behavior on device.
+
+Implementation and CI checks are marked [x] where verified. Device/instrumentation checks remain pending; Android-test source compilation is not the same as executing instrumentation tests.
+
+
+## V3 follow-up motion audit fixes — 2026-12-29
+
+- [x] Keep Home empty-state content centered above the list/grid using a shared full-size Box.
+- [x] Remove the snackbar action-label non-null assertion.
+- [x] Restore enter transitions for Undo snackbar and paper palette with MutableTransitionState; animate backup status changes with AnimatedContent.
+- [x] Mount Vault reveal AnimatedVisibility independently of the locked/unlocked branch; keep ExitTransition.None for instant lock hiding.
+- [x] Group project folder rows into one animated LazyColumn item to eliminate phantom gaps while a project is selected.
+- [x] Guard empty SettingLineV3 options and use a 48dp segmented control height.
+- [x] Hoist transaction chip animated colors out of Modifier expressions.
+- [x] Verify debug tasks and Release assembly in Android CI run #356 (52411568017); run passed. Android-test sources compiled, but instrumentation was not executed on an emulator/device.
+- [ ] Complete physical-device visual, accessibility and Vault lock/hidePreviews instant-redaction acceptance.

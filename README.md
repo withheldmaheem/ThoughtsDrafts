@@ -1,30 +1,36 @@
 # ThoughtsDrafts
 
-ThoughtsDrafts is a local-first Android notes and personal-workspace app built with Kotlin, Jetpack Compose, Room and DataStore. Its visual direction is a Paper Cutout Zine / Neumorphism hybrid.
+ThoughtsDrafts is an offline-first Android notes and personal-workspace app built with Kotlin, Jetpack Compose, Room and DataStore. Its visual direction is a Paper Cutout Zine / Neumorphism hybrid.
 
 ## Product principles
 
-- Offline-first storage; no account or network requirement.
-- Five destinations: Home, To-Do, Create, Project and Settings.
-- Light, Paper and AMOLED appearance modes.
-- Room-backed notes and tasks, FTS4 search, a separate encrypted Vault with an unlock-only note list, local voice memos, and user-controlled backups.
-- Ordinary backups include notes and tasks only; Vault ciphertext is intentionally excluded. Vault note plaintext is shown only while the session is unlocked and the decrypted list is cleared on lock/background.
+- Local-first and usable offline; no account or network requirement.
+- Five destinations: Home, To-Do, Transaction, Project and Settings.
+- Full-screen note Reader with distinct View and Edit modes, checklist interaction, formatting, undo/redo and local reminders.
+- Offline Income/Expense ledger with monthly balance summaries, quick-add flow and integer minor-unit storage.
+- Quick-create Text, List and Audio actions.
+- Light, Paper and AMOLED themes, global font scaling, Comfortable/Compact layout, Grid/List view and configurable currency symbol.
+- Room-backed notes, tasks, projects, transactions, FTS4 search and note-linked local voice memos.
 - No production deployment or automatic publishing from this repository.
 
 ## Architecture and security boundaries
 
-- Single-activity Jetpack Compose UI.
-- Room v2 with a Unicode-aware FTS4 index over non-archived, non-Vault notes.
-- DataStore for user preferences.
-- Android Keystore AES-256-GCM for Vault payload encryption; the Vault table stores ciphertext only and is excluded from FTS and ordinary backups.
-- BiometricPrompt gates the in-app Vault session; ProcessLifecycleOwner locks the session when the app moves to the background. The Keystore key is not configured as a per-use biometric-authenticated key.
-- Storage Access Framework for JSON, Markdown and ZIP backup export/restore. ZIP restore enforces a 16 MiB per-entry and 24 MiB total uncompressed limit.
-- App-private AAC/MPEG-4 .m4a voice memos use MediaRecorder/MediaPlayer and require runtime microphone permission. Attaching saved memos to specific notes is a future Room schema v3 follow-up.
+- Single-activity Jetpack Compose UI with a dedicated V3 application shell.
+- Room database schema version **5**. Historical Room schema snapshots 1.json–5.json are checked in under `app/schemas/`.
+- Room FTS4 uses the Unicode-aware tokenizer and indexes note text plus tags; Vault records are not part of the FTS source.
+- DataStore stores appearance, layout, currency and behavior preferences.
+- Android Keystore AES-256-GCM protects Vault ciphertext. `VaultNotePayload.kt` provides the versioned v1 title/body/tags envelope; legacy body-only plaintext Vault entries remain readable.
+- VaultCrypto and its Keystore key compatibility contract remain separate from Vault payload serialization.
+- Vault payload v1 does not contain voice memo audio. Hiding a note with attached voice memos warns that audio files will be permanently deleted when the plaintext note is removed.
+- Local reminders use AlarmManager and a non-exported receiver. `ReminderBootReceiver` reschedules active future reminders after device reboot; request-code mappings are persisted in app-private SharedPreferences.
+- BackupCodec supports JSON, Markdown and ZIP backups, including notes, tasks, projects and transactions. Optional passphrase encryption uses the existing authenticated backup envelope. Vault ciphertext and voice memo audio files are intentionally excluded from ordinary backups.
+- BiometricPrompt gates the in-app Vault session; ProcessLifecycleOwner locks the session according to the configured auto-lock policy.
+- App-private AAC/MPEG-4 .m4a voice memos use MediaRecorder/MediaPlayer and require runtime microphone permission.
 
 ## Android application identity
 
 - Display name: **ThoughtsDrafts**
-- Package / application ID: com.marufallammahim.thoughtsdrafts
+- Package / application ID: `com.marufallammahim.thoughtsdrafts`
 - Minimum SDK: 26
 - Compile / target SDK: 36
 
@@ -32,26 +38,43 @@ ThoughtsDrafts is a local-first Android notes and personal-workspace app built w
 
 Use JDK 17 and the committed Gradle 9.6.0 Wrapper. Run:
 
-    ./gradlew --version
-    ./gradlew :app:assembleDebug
-    ./gradlew :app:testDebugUnitTest
-    ./gradlew :app:lintDebug
+    ./gradlew :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin :app:lintDebug :app:assembleDebug
     ./gradlew :app:assembleRelease
 
-On Windows, use gradlew.bat with the same tasks. The wrapper pins the official Gradle 9.6.0 binary distribution and its published SHA-256 checksum. The Gradle setup action in CI validates the Wrapper JAR.
+On Windows, use gradlew.bat with the same tasks. The wrapper pins the official Gradle 9.6.0 binary distribution and its published SHA-256 checksum.
 
-## Current implementation status
+## Current branch status
 
-The feature branch now contains the local-first Room/FTS4 data layer, repository-backed note/task flows, persisted theme/preferences, backup/restore adapters, voice memo adapters/controller, and biometric-gated Vault session/repository. CI verifies JVM unit tests, Android instrumentation-source compilation, lint and release assembly. Instrumentation-source compilation is not a substitute for executing tests on an Android runtime.
+- Active development branch: `feat/v3-reader-editor-transactions`.
+- Baseline v3 CI run #300 (`52403198158`) passed Debug build, JVM unit tests, Android-test source compilation, lintDebug, Release assembly and Room schema artifact upload at commit `54febae6b3636c7f7cbc9c038544ca33bdfe9dbd`.
+- The 2026-12-29 follow-up patch adds pending-delete feed filtering/open guards, consistent Settings Vault v1 encoding and an explicit attached-audio loss warning. Its fresh CI verification is pending.
+- No merge to `main` is authorized or performed.
 
 ## Real-device / emulator QA still required
 
-- **NotesDatabaseMigrationTest:** execute the Room v1→v2 migration, FTS trigger and fail-closed legacy-Vault cases on an emulator/device.
-- **BiometricPrompt:** test successful authentication, cancellation, lockout, unavailable biometrics and lifecycle auto-lock on supported hardware/API levels.
-- **FLAG_SECURE:** verify screenshots, app-switcher previews and screen-capture behavior on device.
-- **SAF:** exercise document creation/opening, provider cancellation, permissions, malformed files and large restore behavior against real document providers.
-- **Microphone/audio:** grant/deny RECORD_AUDIO, record, stop, play, interrupt and background the app; confirm output files and resource cleanup on real hardware.
-- **Vault UI/security:** verify add/view/delete while unlocked, confirm the decrypted list and editor draft clear immediately on manual lock and background auto-lock, and test corrupt ciphertext handling.
-- **Visual/accessibility:** compare Light, Paper and AMOLED screenshots; test font scaling, contrast, touch targets and TalkBack.
+- Execute Room migration and database instrumentation tests on an emulator/device; Android-test source compilation is not runtime execution.
+- Verify reminder reboot recovery, notification permission grant/denial, alarm delivery and cancellation across supported API levels.
+- Test biometric authentication, cancellation, lockout, unavailable biometrics and lifecycle auto-lock on supported hardware.
+- Verify SAF import/export and encrypted backup restore with real document providers.
+- Test recording, playback, interruption, attachment deletion and Vault hide behavior on physical hardware.
+- Compare Light, Paper and AMOLED screenshots; test large font scales, touch targets, TalkBack and accessibility semantics.
+- Evaluate R8 minification/resource shrinking separately before enabling it for Release.
 
-Release assembly is unsigned and does not constitute a signed/store-ready release. No physical-device test is claimed here.
+Release assembly is unsigned unless release-signing credentials are configured; successful assembly does not constitute a signed/store-ready release.
+
+
+## Motion and interaction
+
+The active `feat/v3-reader-editor-transactions` branch includes a shared Compose motion system for navigation, Home/search/Undo, note cards, reader/editor transitions, paper colors, checklists, voice memos, reminders, transactions, To-Do, projects, archive and settings. Theme tokens interpolate across Light/Paper/AMOLED. Motion uses standard Compose animation APIs and shared timings/springs; Vault lock and `hidePreviews` redaction remain immediate.
+
+Persistence/security boundaries remain unchanged: Room v5 and schema snapshots `1.json`–`5.json`, BackupCodec and VaultCrypto contracts are preserved.
+
+## Current implementation verification
+
+- Motion implementation and the five root documentation updates are committed on `feat/v3-reader-editor-transactions`.
+- The official Compose animation documentation and the project's Compose BOM `2026.06.00` were checked.
+- Fresh build verification is pending. The following have not yet been run for the current branch head in this environment:
+  - `./gradlew :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin :app:lintDebug :app:assembleDebug`
+  - `./gradlew :app:assembleRelease`
+- Instrumentation execution, Animator duration scale 0, Vault lifecycle, reminder delivery, TalkBack and theme visual regression still require emulator/physical-device QA.
+- No merge or production deployment was performed; `main` remains outside the work scope.

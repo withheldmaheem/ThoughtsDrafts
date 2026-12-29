@@ -11,7 +11,9 @@ import com.marufallammahim.thoughtsdrafts.data.NotesDatabase
 import com.marufallammahim.thoughtsdrafts.data.NotesRepository
 import com.marufallammahim.thoughtsdrafts.data.ProjectRepository
 import com.marufallammahim.thoughtsdrafts.data.TaskEntity
+import com.marufallammahim.thoughtsdrafts.data.TransactionEntity
 import com.marufallammahim.thoughtsdrafts.data.VoiceMemoEntity
+import com.marufallammahim.thoughtsdrafts.media.ReminderScheduler
 import com.marufallammahim.thoughtsdrafts.security.VaultCrypto
 import com.marufallammahim.thoughtsdrafts.security.VaultRepository
 import com.marufallammahim.thoughtsdrafts.security.VaultSession
@@ -44,6 +46,7 @@ class NotesViewModel private constructor(
     private val repository = NotesRepository(database.notesDao())
     private val projectRepository = ProjectRepository(database.projectDao())
     private val vaultRepository = VaultRepository(database.vaultDao(), VaultCrypto(), VaultSession.appSession)
+    private val reminderScheduler = ReminderScheduler(application.applicationContext)
     private val query = MutableStateFlow("")
     private val ftsEnabled = MutableStateFlow(true)
     private val notesStatusState = MutableStateFlow(ContentStatus())
@@ -97,10 +100,28 @@ class NotesViewModel private constructor(
     fun setSearchQuery(value: String) { query.value = value }
     fun setFtsEnabled(enabled: Boolean) { ftsEnabled.value = enabled }
     fun observeNoteById(id: String) = repository.observeNoteById(id)
-    fun saveNote(note: NoteEntity) = viewModelScope.launch { repository.saveNote(note) }
-    suspend fun saveNoteAndWait(note: NoteEntity) = repository.saveNote(note)
 
-    fun deleteNote(id: String) = viewModelScope.launch {
+    private fun syncReminder(note: NoteEntity) {
+        if (note.archived || note.reminderAt == null) {
+            reminderScheduler.cancelReminder(note.id)
+        } else {
+            reminderScheduler.scheduleReminder(note.id, note.title.ifBlank { "Note reminder" }, note.reminderAt)
+        }
+    }
+
+    fun saveNote(note: NoteEntity) = viewModelScope.launch {
+        repository.saveNote(note)
+        syncReminder(note)
+    }
+
+    suspend fun saveNoteAndWait(note: NoteEntity) {
+        repository.saveNote(note)
+        syncReminder(note)
+    }
+
+    fun deleteNote(id: String) = viewModelScope.launch { deleteNoteAndWait(id) }
+
+    suspend fun deleteNoteAndWait(id: String) {
         try {
             val memos = database.withTransaction {
                 val attached = database.voiceMemoDao().getForNote(id)
@@ -108,43 +129,75 @@ class NotesViewModel private constructor(
                 database.notesDao().deleteNote(id)
                 attached
             }
+            reminderScheduler.cancelReminder(id)
             var cleanupFailed = false
             withContext(Dispatchers.IO) {
                 memos.forEach { memo ->
                     val file = File(memo.filePath)
                     if (file.exists()) {
-                        try {
-                            if (!file.delete()) cleanupFailed = true
-                        } catch (_: Exception) {
-                            cleanupFailed = true
-                        }
+                        try { if (!file.delete()) cleanupFailed = true } catch (_: Exception) { cleanupFailed = true }
                     }
                 }
             }
-            notesStatusState.value = if (cleanupFailed) {
-                ContentStatus(loading = false, error = "Note deleted, but a voice memo file could not be removed")
-            } else {
-                ContentStatus(loading = false)
-            }
+            notesStatusState.value = if (cleanupFailed) ContentStatus(loading = false, error = "Note deleted, but a voice memo file could not be removed") else ContentStatus(loading = false)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
             notesStatusState.value = ContentStatus(loading = false, error = error.message ?: "Note could not be deleted")
+            throw error
         }
     }
 
-    fun unarchiveNote(id: String) = viewModelScope.launch { repository.unarchiveNote(id) }
+    fun unarchiveNote(id: String) = viewModelScope.launch {
+        repository.unarchiveNote(id)
+        database.notesDao().getNote(id)?.let(::syncReminder)
+    }
 
     fun updateNoteFlags(id: String, pinned: Boolean, archived: Boolean) =
-        viewModelScope.launch { repository.updateNoteFlags(id, pinned, archived) }
+        viewModelScope.launch {
+            repository.updateNoteFlags(id, pinned, archived)
+            database.notesDao().getNote(id)?.let(::syncReminder)
+        }
 
-    suspend fun exportSnapshot(): BackupSnapshot = repository.exportSnapshot(projectRepository.exportProjects())
-    suspend fun previewRestore(snapshot: BackupSnapshot): BackupRestorePreview = repository.previewRestore(snapshot)
-    suspend fun restoreSnapshot(snapshot: BackupSnapshot) = database.withTransaction {
-        database.projectDao().upsertProjects(snapshot.projects)
-        database.notesDao().restoreSnapshot(snapshot.notes, snapshot.tasks)
+    fun observeTransactions(startMillis: Long, endMillis: Long) =
+        database.transactionDao().observeByMonth(startMillis, endMillis)
+
+    fun observeTransactionSum(startMillis: Long, endMillis: Long, type: String) =
+        database.transactionDao().observeSumByType(startMillis, endMillis, type)
+
+    suspend fun getTransaction(id: String) = database.transactionDao().getById(id)
+    fun saveTransaction(entity: TransactionEntity) = viewModelScope.launch {
+        database.transactionDao().upsert(entity)
     }
-    suspend fun saveVaultNote(text: String, id: String? = null) = vaultRepository.save(text, id ?: java.util.UUID.randomUUID().toString())
+    suspend fun saveTransactionAndWait(entity: TransactionEntity) =
+        database.transactionDao().upsert(entity)
+    fun deleteTransaction(id: String) = viewModelScope.launch {
+        database.transactionDao().delete(id)
+    }
+    suspend fun deleteTransactionAndWait(id: String) =
+        database.transactionDao().delete(id)
+
+    suspend fun exportSnapshot(): BackupSnapshot =
+        repository.exportSnapshot(projectRepository.exportProjects()).copy(
+            transactions = database.transactionDao().getAll()
+        )
+
+    suspend fun previewRestore(snapshot: BackupSnapshot): BackupRestorePreview =
+        repository.previewRestore(snapshot)
+
+    suspend fun restoreSnapshot(snapshot: BackupSnapshot) {
+        database.withTransaction {
+            database.projectDao().upsertProjects(snapshot.projects)
+            database.notesDao().upsertNotes(snapshot.notes)
+            database.notesDao().upsertTasks(snapshot.tasks)
+            database.transactionDao().upsertAll(snapshot.transactions)
+        }
+        val now = System.currentTimeMillis()
+        snapshot.notes.filter { !it.archived && it.reminderAt != null && it.reminderAt > now }.forEach(::syncReminder)
+    }
+
+    suspend fun saveVaultNote(text: String, id: String? = null) =
+        vaultRepository.save(text, id ?: java.util.UUID.randomUUID().toString())
     suspend fun deleteVaultNote(id: String) = vaultRepository.delete(id)
     fun lockVault() = VaultSession.appSession.lock()
 

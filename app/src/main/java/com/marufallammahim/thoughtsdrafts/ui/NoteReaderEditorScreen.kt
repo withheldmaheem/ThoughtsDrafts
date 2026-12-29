@@ -1,0 +1,749 @@
+package com.marufallammahim.thoughtsdrafts.ui
+
+import android.content.Intent
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Redo
+import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.CheckBox
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import com.marufallammahim.thoughtsdrafts.data.NoteEntity
+import com.marufallammahim.thoughtsdrafts.security.VaultNotePayload
+import androidx.core.app.NotificationManagerCompat
+import com.marufallammahim.thoughtsdrafts.data.ProjectEntity
+import com.marufallammahim.thoughtsdrafts.data.VoiceMemoEntity
+import com.marufallammahim.thoughtsdrafts.media.AndroidVoicePlayback
+import com.marufallammahim.thoughtsdrafts.media.VoiceMemoPanel
+import com.marufallammahim.thoughtsdrafts.ui.components.MotionSpecs
+import com.marufallammahim.thoughtsdrafts.ui.components.dotGridBackground
+import com.marufallammahim.thoughtsdrafts.ui.components.paperPress
+import com.marufallammahim.thoughtsdrafts.ui.components.softExtruded
+import com.marufallammahim.thoughtsdrafts.ui.theme.LocalThoughtsDraftsColors
+import com.marufallammahim.thoughtsdrafts.ui.theme.PaperPalette
+import kotlinx.coroutines.launch
+import java.io.File
+import java.text.DateFormat
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
+import java.time.ZoneId
+import java.time.ZoneOffset
+
+private enum class ReaderMode { VIEW, EDIT }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NoteReaderEditorScreen(
+    note: NoteEntity?,
+    sessionId: String,
+    category: String,
+    projects: List<ProjectEntity>,
+    attachments: List<VoiceMemoEntity>,
+    vaultUnlocked: Boolean,
+    onSave: suspend (NoteEntity) -> Unit,
+    onDelete: (NoteEntity) -> Unit,
+    onAttach: suspend (String, String) -> Unit,
+    onDeleteAttachment: (String) -> Unit,
+    onVaultSave: suspend (String, String?) -> Unit,
+    onDeletePermanently: suspend (String) -> Unit,
+    onVaultUnlock: () -> Unit,
+    initialBody: String = "",
+    startAudioPanel: Boolean = false,
+    onBack: () -> Unit
+) {
+    val colors = LocalThoughtsDraftsColors.current
+    val context = LocalContext.current
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val scope = rememberCoroutineScope()
+    var mode by rememberSaveable(sessionId) { mutableStateOf(if (note == null) ReaderMode.EDIT else ReaderMode.VIEW) }
+    var title by rememberSaveable(sessionId) { mutableStateOf(note?.title.orEmpty()) }
+    var tags by rememberSaveable(sessionId) { mutableStateOf(note?.tags.orEmpty()) }
+    var bodyValue by rememberSaveable(sessionId, stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(note?.body ?: initialBody, TextRange((note?.body ?: initialBody).length)))
+    }
+    var paperColorKey by rememberSaveable(sessionId) { mutableStateOf(note?.paperColorKey ?: "DEFAULT") }
+    var reminderAt by rememberSaveable(sessionId) { mutableStateOf(note?.reminderAt) }
+    var pinned by rememberSaveable(sessionId) { mutableStateOf(note?.pinned ?: false) }
+    var projectId by rememberSaveable(sessionId) { mutableStateOf(note?.projectId) }
+    var noteId by rememberSaveable(sessionId) { mutableStateOf(note?.id ?: sessionId) }
+    var initialized by rememberSaveable(sessionId) { mutableStateOf(note == null) }
+    var historyEntries by rememberSaveable(sessionId) { mutableStateOf(listOf(note?.body ?: initialBody)) }
+    var historyIndex by rememberSaveable(sessionId) { mutableIntStateOf(0) }
+    var menuExpanded by remember { mutableStateOf(false) }
+    var memoMenuId by remember { mutableStateOf<String?>(null) }
+    var pendingMemoDeleteId by remember { mutableStateOf<String?>(null) }
+    var reminderPermissionDenied by remember { mutableStateOf(false) }
+    var paletteExpanded by remember { mutableStateOf(false) }
+    var reminderSheetOpen by remember { mutableStateOf(false) }
+    var pickDateTimeOpen by remember { mutableStateOf(false) }
+    var projectPickerOpen by remember { mutableStateOf(false) }
+    var vaultConfirmOpen by remember { mutableStateOf(false) }
+    var deleteConfirmOpen by remember { mutableStateOf(false) }
+    var leaveConfirmOpen by remember { mutableStateOf(false) }
+    var showAudioPanel by rememberSaveable(sessionId) { mutableStateOf(startAudioPanel) }
+    var showFormatStrip by remember { mutableStateOf(false) }
+    var reminderShakeTrigger by remember { mutableIntStateOf(0) }
+    var saveCompleted by remember { mutableStateOf(false) }
+    val bodyFlash = remember { Animatable(0f) }
+    val savePulse = remember { Animatable(1f) }
+    val reminderRotation = remember { Animatable(0f) }
+    val undoNudge = remember { Animatable(0f) }
+    val redoNudge = remember { Animatable(0f) }
+    val checklistPulse = remember { Animatable(1f) }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> reminderPermissionDenied = !granted }
+    val titleFocus = remember { FocusRequester() }
+    val bodyFocus = remember { FocusRequester() }
+    val body = bodyValue.text
+    val history = EditorTextHistory(historyEntries, historyIndex)
+    val paperAccent = when (paperColorKey) { "MUSTARD" -> PaperPalette.Mustard; "CORAL" -> PaperPalette.Coral; "TEAL" -> PaperPalette.Teal; else -> PaperPalette.WarmIvory }
+    val rawBg = when {
+        colors.isAmoled -> if (paperColorKey == "DEFAULT" || paperColorKey == "IVORY") colors.canvas else colors.surface
+        paperColorKey == "MUSTARD" -> PaperPalette.Mustard
+        paperColorKey == "CORAL" -> PaperPalette.Coral
+        paperColorKey == "TEAL" -> PaperPalette.Teal
+        else -> PaperPalette.WarmIvory
+    }
+    val bg by animateColorAsState(rawBg, tween(MotionSpecs.PaperBgMillis), label = "paper-bg-color")
+    val animatedAccent by animateColorAsState(paperAccent, tween(MotionSpecs.PaperBgMillis), label = "paper-accent-color")
+    LaunchedEffect(reminderAt) { if (reminderAt != null) reminderShakeTrigger++ }
+    LaunchedEffect(reminderShakeTrigger) {
+        if (reminderShakeTrigger > 0) {
+            reminderRotation.snapTo(0f)
+            reminderRotation.animateTo(-14f, tween(44)); reminderRotation.animateTo(14f, tween(44))
+            reminderRotation.animateTo(-8f, tween(44)); reminderRotation.animateTo(8f, tween(44))
+            reminderRotation.animateTo(0f, tween(44))
+        }
+    }
+    val dirty = title != (note?.title.orEmpty()) || tags != (note?.tags.orEmpty()) ||
+        body != (note?.body.orEmpty()) || paperColorKey != (note?.paperColorKey ?: "DEFAULT") ||
+        reminderAt != note?.reminderAt || pinned != (note?.pinned ?: false) ||
+        projectId != note?.projectId
+
+    LaunchedEffect(note?.id) {
+        if (note != null && !initialized) {
+            noteId = note.id
+            title = note.title
+            tags = note.tags
+            bodyValue = TextFieldValue(note.body, TextRange(note.body.length))
+            paperColorKey = note.paperColorKey
+            reminderAt = note.reminderAt
+            pinned = note.pinned
+            projectId = note.projectId
+            historyEntries = listOf(note.body)
+            historyIndex = 0
+            initialized = true
+        }
+    }
+
+    fun updateBody(next: TextFieldValue) {
+        bodyValue = next
+        val updated = history.push(next.text)
+        historyEntries = updated.entries
+        historyIndex = updated.index
+    }
+
+    fun makeNote(
+        bodyOverride: String = body,
+        reminderOverride: Long? = reminderAt,
+        paperColorOverride: String = paperColorKey,
+        pinnedOverride: Boolean = pinned,
+        projectOverride: String? = projectId
+    ): NoteEntity {
+        val now = System.currentTimeMillis()
+        return NoteEntity(
+            id = noteId,
+            title = title.trim().ifBlank { "Untitled" },
+            body = bodyOverride,
+            category = category,
+            projectId = projectOverride,
+            pinned = pinnedOverride,
+            archived = false,
+            createdAt = note?.createdAt ?: now,
+            updatedAt = now,
+            tags = tags.trim(),
+            reminderAt = reminderOverride,
+            paperColorKey = paperColorOverride
+        )
+    }
+
+    fun saveAndView() {
+        scope.launch {
+            keyboard?.hide()
+            val saved = makeNote()
+            onSave(saved)
+            noteId = saved.id
+            saveCompleted = true
+            savePulse.snapTo(1f)
+            savePulse.animateTo(1.22f, tween(90))
+            savePulse.animateTo(1f, tween(90))
+            saveCompleted = false
+            mode = ReaderMode.VIEW
+            showAudioPanel = false
+            showFormatStrip = false
+        }
+    }
+
+    BackHandler {
+        if (mode == ReaderMode.EDIT && dirty) leaveConfirmOpen = true
+        else if (mode == ReaderMode.EDIT && note != null) mode = ReaderMode.VIEW
+        else onBack()
+    }
+
+    Column(
+        Modifier.fillMaxSize().background(bg)
+            .then(if (colors.isAmoled) Modifier else Modifier.dotGridBackground(colors.mutedInk.copy(alpha = .14f), 14.dp, .7.dp))
+            .then(if (colors.isAmoled && paperColorKey !in listOf("DEFAULT", "IVORY")) Modifier.border(1.dp, animatedAccent.copy(alpha = .72f)) else Modifier)
+            .statusBarsPadding().navigationBarsPadding().imePadding()
+    ) {
+        Row(
+            Modifier.fillMaxWidth().height(56.dp).then(if (colors.isAmoled && paperColorKey !in listOf("DEFAULT", "IVORY")) Modifier.background(animatedAccent.copy(alpha = .10f)) else Modifier).padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = {
+                if (mode == ReaderMode.EDIT && dirty) leaveConfirmOpen = true
+                else if (mode == ReaderMode.EDIT && note != null) mode = ReaderMode.VIEW
+                else onBack()
+            }, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = colors.ink)
+            }
+            Spacer(Modifier.weight(1f))
+            AnimatedContent(targetState = mode, transitionSpec = { (fadeIn(tween(160)) + androidx.compose.animation.slideInHorizontally(tween(160)) { it / 5 }) togetherWith (fadeOut(tween(120)) + androidx.compose.animation.slideOutHorizontally(tween(120)) { -it / 5 }) }, label = "editor-topbar-actions") { actionMode ->
+            if (actionMode == ReaderMode.VIEW) {
+                IconButton(onClick = {
+                    val shareText = title + "\n\n" + body
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, shareText)
+                    }
+                    runCatching { context.startActivity(Intent.createChooser(intent, "Share note")) }
+                }, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Outlined.Share, contentDescription = "Share note", tint = colors.ink)
+                }
+                Box {
+                    IconButton(onClick = { paletteExpanded = !paletteExpanded }, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Outlined.Palette, contentDescription = "Paper color", tint = colors.ink)
+                    }
+                    DropdownMenu(expanded = paletteExpanded, onDismissRequest = { paletteExpanded = false }) {
+                        val paletteVisibleState = remember(paletteExpanded) { MutableTransitionState(false).apply { targetState = true } }
+                        AnimatedVisibility(visibleState = paletteVisibleState, enter = expandVertically(tween(160)) + fadeIn(tween(150)), exit = shrinkVertically(tween(120)) + fadeOut(tween(110))) {
+                        Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            listOf("IVORY", "MUSTARD", "CORAL", "TEAL").forEach { key ->
+                                val swatch = when (key) {
+                                    "MUSTARD" -> PaperPalette.Mustard
+                                    "CORAL" -> PaperPalette.Coral
+                                    "TEAL" -> PaperPalette.Teal
+                                    else -> PaperPalette.WarmIvory
+                                }
+                                Box(
+                                    Modifier.size(38.dp).background(swatch, CircleShape)
+                                        .border(if (paperColorKey == key) 3.dp else 1.dp, colors.ink, CircleShape)
+                                        .paperPress(onClick = {
+                                            paperColorKey = key
+                                            paletteExpanded = false
+                                            scope.launch { onSave(makeNote(paperColorOverride = key)) }
+                                        }),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    val checkScale by animateFloatAsState(if (paperColorKey == key) 1f else 0f, MotionSpecs.TactileSpring, label = "paper-swatch-check")
+                                    if (paperColorKey == key) Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = PaperPalette.Ink, modifier = Modifier.graphicsLayer { scaleX = checkScale; scaleY = checkScale })
+                                }
+                            }
+                        }
+                        }
+                    }
+                }
+                Box {
+                    IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Rounded.MoreVert, contentDescription = "More actions", tint = colors.ink)
+                    }
+                    DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                        DropdownMenuItem(text = { Text("Reminder") }, leadingIcon = { Icon(Icons.Outlined.Alarm, null) }, onClick = { menuExpanded = false; reminderSheetOpen = true })
+                        DropdownMenuItem(text = { Text(if (pinned) "Unpin" else "Pin") }, leadingIcon = { Icon(Icons.Outlined.PushPin, null) }, onClick = {
+                            menuExpanded = false
+                            val nextPinned = !pinned
+                            pinned = nextPinned
+                            scope.launch { onSave(makeNote(pinnedOverride = nextPinned)) }
+                        })
+                        DropdownMenuItem(text = { Text("Move to Project") }, leadingIcon = { Icon(Icons.Outlined.FolderOpen, null) }, onClick = { menuExpanded = false; projectPickerOpen = true })
+                        DropdownMenuItem(text = { Text("Hide to Vault") }, leadingIcon = { Icon(Icons.Outlined.Lock, null) }, onClick = { menuExpanded = false; vaultConfirmOpen = true })
+                        DropdownMenuItem(text = { Text("Delete", color = colors.coral) }, onClick = { menuExpanded = false; deleteConfirmOpen = true })
+                    }
+                }
+            } else {
+                IconButton(onClick = {
+                    scope.launch { undoNudge.animateTo(-4f, tween(60)); undoNudge.animateTo(0f, tween(60)) }
+                    val previous = history.undo()
+                    historyEntries = previous.entries
+                    historyIndex = previous.index
+                    val cursor = bodyValue.selection.start.coerceIn(0, previous.current.length)
+                    bodyValue = TextFieldValue(previous.current, TextRange(cursor))
+                }, enabled = history.canUndo, modifier = Modifier.size(48.dp)) {
+                    val undoAlpha by animateFloatAsState(if (history.canUndo) 1f else .38f, tween(120), label = "undo-alpha")
+                    Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = "Undo", tint = colors.ink.copy(alpha = undoAlpha), modifier = Modifier.graphicsLayer { translationX = undoNudge.value.dp.toPx() })
+                }
+                IconButton(onClick = {
+                    scope.launch { redoNudge.animateTo(4f, tween(60)); redoNudge.animateTo(0f, tween(60)) }
+                    val next = history.redo()
+                    historyEntries = next.entries
+                    historyIndex = next.index
+                    val cursor = bodyValue.selection.start.coerceIn(0, next.current.length)
+                    bodyValue = TextFieldValue(next.current, TextRange(cursor))
+                }, enabled = history.canRedo, modifier = Modifier.size(48.dp)) {
+                    val redoAlpha by animateFloatAsState(if (history.canRedo) 1f else .38f, tween(120), label = "redo-alpha")
+                    Icon(Icons.AutoMirrored.Rounded.Redo, contentDescription = "Redo", tint = colors.ink.copy(alpha = redoAlpha), modifier = Modifier.graphicsLayer { translationX = redoNudge.value.dp.toPx() })
+                }
+                IconButton(onClick = ::saveAndView, modifier = Modifier.size(48.dp)) {
+                    val saveScale = savePulse.value
+                    val saveTint by animateColorAsState(if (saveCompleted) colors.teal else colors.coral, tween(180), label = "save-tint")
+                    Icon(Icons.Rounded.Check, contentDescription = "Save note", tint = saveTint, modifier = Modifier.size(26.dp).graphicsLayer { scaleX = saveScale; scaleY = saveScale })
+                }
+            }
+            }
+        }
+
+        AnimatedContent(
+            targetState = mode,
+            transitionSpec = {
+                (fadeIn(tween(MotionSpecs.EditorModeMillis)) + slideInVertically(tween(MotionSpecs.EditorModeMillis)) { it / 30 }) togetherWith
+                    (fadeOut(tween(MotionSpecs.EditorModeMillis)) + slideOutVertically(tween(MotionSpecs.EditorModeMillis)) { -it / 30 })
+            },
+            label = "note-reader-editor-mode"
+        ) { activeMode ->
+            if (activeMode == ReaderMode.VIEW) {
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
+                    Text(title.ifBlank { "Untitled" }, color = colors.ink, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.fillMaxWidth().clickable { mode = ReaderMode.EDIT; scope.launch { titleFocus.requestFocus() } })
+                    Spacer(Modifier.height(6.dp))
+                    val metadata = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(note?.updatedAt ?: System.currentTimeMillis()))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(metadata + "  |  " + body.length + " characters", color = colors.mutedInk, fontSize = 12.sp)
+                        AnimatedVisibility(visible = reminderAt != null, enter = fadeIn(tween(160)) + scaleIn(tween(160)), exit = fadeOut(tween(120))) {
+                            reminderAt?.let {
+                            Surface(color = if (colors.isAmoled) colors.surface else PaperPalette.WarmIvory, shape = RoundedCornerShape(50)) {
+                                Row(Modifier.padding(horizontal = 7.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Outlined.Alarm, contentDescription = null, tint = colors.ink, modifier = Modifier.size(14.dp).graphicsLayer { rotationZ = reminderRotation.value })
+                                    Text(DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it)), color = colors.ink, fontSize = 11.sp)
+                                }
+                            }
+                            }
+                        }
+                    }
+                    if (tags.isNotBlank()) {
+                        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            tags.split(',').map { it.trim() }.filter { it.isNotBlank() }.forEach { tag ->
+                                Surface(color = if (colors.isAmoled) colors.surface else PaperPalette.WarmIvory, shape = RoundedCornerShape(50)) {
+                                    Text("#" + tag, Modifier.padding(horizontal = 8.dp, vertical = 4.dp), color = colors.ink, fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    body.lines().forEachIndexed { lineIndex, line ->
+                        when {
+                            line.startsWith("- [ ] ") || line.startsWith("- [x] ") || line.startsWith("- [X] ") -> {
+                                val checked = line.startsWith("- [x] ", true)
+                                val label = line.removeRange(0, 6)
+                                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    PaperCheckbox(checked = checked, onChecked = { value ->
+                                        val updated = ChecklistFormatting.toggleLine(body, lineIndex, value)
+                                        bodyValue = TextFieldValue(updated, TextRange(updated.length))
+                                        historyEntries = history.push(updated).entries
+                                        historyIndex = historyEntries.lastIndex
+                                        scope.launch { onSave(makeNote(bodyOverride = updated)) }
+                                    })
+                                    val strikeProgress by animateFloatAsState(if (checked) 1f else 0f, tween(MotionSpecs.CheckboxMillis), label = "check-strike")
+                                    val textAlpha by animateFloatAsState(if (checked) .5f else 1f, tween(MotionSpecs.CheckboxMillis), label = "check-alpha")
+                                    Text(label, Modifier.weight(1f).drawWithContent {
+                                        drawContent()
+                                        if (strikeProgress > 0f) drawLine(colors.ink.copy(alpha = .65f), androidx.compose.ui.geometry.Offset(0f, size.height / 2f), androidx.compose.ui.geometry.Offset(size.width * strikeProgress, size.height / 2f), 1.5.dp.toPx())
+                                    }.graphicsLayer { alpha = textAlpha }.clickable { mode = ReaderMode.EDIT; scope.launch { bodyFocus.requestFocus(); bodyFlash.snapTo(1f); bodyFlash.animateTo(0f, tween(240)) } }, color = colors.ink, fontSize = 16.sp)
+                                }
+                            }
+                            line.isNotBlank() -> Text(line, Modifier.fillMaxWidth().clickable { mode = ReaderMode.EDIT; scope.launch { bodyFocus.requestFocus(); bodyFlash.snapTo(1f); bodyFlash.animateTo(0f, tween(240)) } }.padding(vertical = 3.dp), color = colors.ink, fontSize = 16.sp, lineHeight = 24.sp)
+                            else -> Spacer(Modifier.height(8.dp))
+                        }
+                    }
+                    if (attachments.isNotEmpty()) {
+                        Spacer(Modifier.height(18.dp))
+                        Text("Voice memos", color = colors.ink, fontWeight = FontWeight.Bold)
+                        attachments.forEach { memo ->
+                            Row(
+                                Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                                    .background(colors.surface, RoundedCornerShape(8.dp))
+                                    .border(1.dp, colors.border, RoundedCornerShape(8.dp))
+                                    .padding(horizontal = 9.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Outlined.GraphicEq, contentDescription = "Voice memo", tint = colors.ink)
+                                Text(memo.filePath.substringAfterLast('/'), Modifier.weight(1f).padding(start = 8.dp), color = colors.ink, maxLines = 1)
+                                VoiceMemoPlaybackRowV3(memo.filePath)
+                                Box {
+                                    IconButton(onClick = { memoMenuId = memo.id }, modifier = Modifier.size(48.dp)) {
+                                        Icon(Icons.Rounded.MoreVert, contentDescription = "Voice memo actions", tint = colors.ink)
+                                    }
+                                    DropdownMenu(expanded = memoMenuId == memo.id, onDismissRequest = { memoMenuId = null }) {
+                                        DropdownMenuItem(text = { Text("Remove") }, onClick = {
+                                            memoMenuId = null
+                                            pendingMemoDeleteId = memo.id
+                                        })
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(80.dp))
+                }
+            } else {
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BasicTextField(
+                        value = title,
+                        onValueChange = { title = it },
+                        modifier = Modifier.fillMaxWidth().focusRequester(titleFocus),
+                        textStyle = MaterialTheme.typography.headlineSmall.copy(color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 24.sp),
+                        decorationBox = { inner -> Box { if (title.isEmpty()) Text("Title", color = colors.mutedInk, fontSize = 24.sp, fontWeight = FontWeight.Bold); inner() } }
+                    )
+                    Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(note?.updatedAt ?: System.currentTimeMillis())) + "  |  " + body.length + " characters", color = colors.mutedInk, fontSize = 12.sp)
+                    BasicTextField(
+                        value = tags,
+                        onValueChange = { tags = it },
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodySmall.copy(color = colors.mutedInk, fontSize = 13.sp),
+                        decorationBox = { inner -> Box { if (tags.isEmpty()) Text("#tags", color = colors.mutedInk, fontSize = 13.sp); inner() } }
+                    )
+                    BasicTextField(
+                        value = bodyValue,
+                        onValueChange = ::updateBody,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 300.dp).background(paperAccent.copy(alpha = .14f * bodyFlash.value), RoundedCornerShape(6.dp)).focusRequester(bodyFocus),
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.ink, fontSize = 16.sp, lineHeight = 24.sp),
+                        decorationBox = { inner -> Column { if (body.isEmpty()) Text("Start typing...", color = colors.mutedInk, fontSize = 16.sp); inner() } }
+                    )
+                    AnimatedVisibility(visible = showAudioPanel, enter = expandVertically(tween(180)) + fadeIn(tween(160)), exit = shrinkVertically(tween(140)) + fadeOut(tween(110))) {
+                        VoiceMemoPanel(onSaved = { path ->
+                            scope.launch {
+                                val draft = makeNote().copy(title = title.trim().ifBlank { "Voice Note" })
+                                onSave(draft)
+                                onAttach(draft.id, path)
+                                noteId = draft.id
+                            }
+                        })
+                    }
+                    Spacer(Modifier.height(70.dp))
+                }
+            }
+        }
+
+        if (mode == ReaderMode.EDIT) {
+            Column(Modifier.fillMaxWidth()) {
+                AnimatedVisibility(visible = showFormatStrip, enter = expandVertically(tween(160)) + fadeIn(tween(140)), exit = shrinkVertically(tween(120)) + fadeOut(tween(100))) {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("Bold" to "**", "Italic" to "_", "Heading" to "### ", "Bullet" to "- ", "Code" to "CODE").forEach { pair ->
+                            TextButton(onClick = {
+                                bodyValue = EditorFormatting.apply(bodyValue, pair.second)
+                                val updated = history.push(bodyValue.text)
+                                historyEntries = updated.entries
+                                historyIndex = updated.index
+                            }) { Text(pair.first, color = colors.ink) }
+                        }
+                    }
+                }
+                Row(
+                    Modifier.fillMaxWidth().height(52.dp).background(colors.surface)
+                        .border(1.dp, colors.border),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    IconButton(onClick = { showAudioPanel = !showAudioPanel }, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Outlined.GraphicEq, contentDescription = "Audio", tint = colors.ink)
+                    }
+                    IconButton(onClick = {
+                        scope.launch { checklistPulse.snapTo(1f); checklistPulse.animateTo(1.15f, tween(90)); checklistPulse.animateTo(1f, tween(90)) }
+                        val next = EditorFormatting.apply(bodyValue, "- [ ] ")
+                        updateBody(next)
+                    }, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Outlined.CheckBox, contentDescription = "Checklist", tint = colors.ink, modifier = Modifier.graphicsLayer { scaleX = checklistPulse.value; scaleY = checklistPulse.value })
+                    }
+                    TextButton(onClick = { showFormatStrip = !showFormatStrip }, modifier = Modifier.size(48.dp)) {
+                        Text("T", color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 22.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif)
+                    }
+                }
+            }
+        }
+        AnimatedVisibility(visible = mode == ReaderMode.VIEW, enter = fadeIn(tween(160)) + slideInVertically(tween(160)) { it / 2 } + scaleIn(tween(160), initialScale = .85f), exit = fadeOut(tween(120)) + slideOutVertically(tween(120)) { it / 2 } + scaleOut(tween(120), targetScale = .85f)) {
+            Box(Modifier.fillMaxWidth().padding(end = 16.dp, bottom = 12.dp), contentAlignment = Alignment.CenterEnd) {
+                Row(
+                    Modifier.heightIn(min = 48.dp).softExtruded(cornerRadius = 24.dp)
+                        .background(colors.coral, RoundedCornerShape(50))
+                        .paperPress(onClick = { mode = ReaderMode.EDIT })
+                        .padding(horizontal = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Icon(Icons.Outlined.Edit, contentDescription = null, tint = PaperPalette.Ink)
+                    Text("Edit", color = PaperPalette.Ink, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+
+    if (reminderPermissionDenied) {
+        AlertDialog(
+            onDismissRequest = { reminderPermissionDenied = false },
+            title = { Text("Notifications are disabled") },
+            text = { Text("Your reminder is saved on this device, but Android will not show it until notification permission is enabled for ThoughtsDrafts.") },
+            confirmButton = { TextButton(onClick = { reminderPermissionDenied = false }) { Text("OK") } }
+        )
+    }
+
+    if (reminderSheetOpen) {
+        ModalBottomSheet(onDismissRequest = { reminderSheetOpen = false }, containerColor = colors.surface) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Reminder", color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                if (reminderPermissionDenied) Text("Reminder saved, but notifications are disabled. Enable notifications in Android Settings to receive it.", color = colors.coral, style = MaterialTheme.typography.bodySmall)
+                listOf(
+                    "In 1 hour" to { Calendar.getInstance().apply { add(Calendar.HOUR_OF_DAY, 1) }.timeInMillis },
+                    "Tonight 8:00 PM" to { Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 20); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); if (timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, 1) }.timeInMillis },
+                    "Tomorrow 9:00 AM" to { Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 1); set(Calendar.HOUR_OF_DAY, 9); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0) }.timeInMillis }
+                ).forEach { (label, time) ->
+                    Box(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).paperPress(onClick = {
+                            val triggerAt = time()
+                            reminderAt = triggerAt
+                            reminderSheetOpen = false
+                            if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+                                reminderPermissionDenied = true
+                            }
+                            scope.launch { onSave(makeNote(reminderOverride = triggerAt)) }
+                        }).padding(horizontal = 10.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) { Text(label, color = colors.ink) }
+                }
+                TextButton(onClick = {
+                    reminderSheetOpen = false
+                    pickDateTimeOpen = true
+                }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Pick date & time", color = colors.ink) }
+                if (reminderAt != null) {
+                    TextButton(onClick = { reminderAt = null; reminderSheetOpen = false; scope.launch { onSave(makeNote(reminderOverride = null)) } }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Text("Remove reminder", color = colors.coral)
+                    }
+                }
+            }
+        }
+    }
+
+    if (pickDateTimeOpen) {
+        val dateState = rememberDatePickerState(initialSelectedDateMillis = reminderAt ?: System.currentTimeMillis())
+        val now = Calendar.getInstance()
+        val timeState = rememberTimePickerState(
+            initialHour = now.get(Calendar.HOUR_OF_DAY),
+            initialMinute = now.get(Calendar.MINUTE),
+            is24Hour = false
+        )
+        AlertDialog(
+            onDismissRequest = { pickDateTimeOpen = false },
+            title = { Text("Choose reminder date and time") },
+            text = {
+                Column(Modifier.heightIn(max = 500.dp).verticalScroll(rememberScrollState())) {
+                    DatePicker(dateState)
+                    TimePicker(timeState)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val selected = dateState.selectedDateMillis ?: System.currentTimeMillis()
+                    val localDate = java.time.Instant.ofEpochMilli(selected).atZone(ZoneOffset.UTC).toLocalDate()
+                    val triggerAt = localDate.atTime(timeState.hour, timeState.minute).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                    reminderAt = triggerAt
+                    pickDateTimeOpen = false
+                    if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                        permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+                        reminderPermissionDenied = true
+                    }
+                    scope.launch { onSave(makeNote(reminderOverride = triggerAt)) }
+                }) { Text("Set reminder") }
+            },
+            dismissButton = { TextButton(onClick = { pickDateTimeOpen = false }) { Text("Cancel") } }
+        )
+    }
+
+    if (projectPickerOpen) {
+        AlertDialog(
+            onDismissRequest = { projectPickerOpen = false },
+            title = { Text("Move to Project") },
+            text = {
+                Column {
+                    TextButton(onClick = { projectId = null; projectPickerOpen = false; scope.launch { onSave(makeNote(projectOverride = null)) } }) { Text("No project") }
+                    projects.filterNot { it.archived }.forEach { project ->
+                        TextButton(onClick = { projectId = project.id; projectPickerOpen = false; scope.launch { onSave(makeNote(projectOverride = project.id)) } }) { Text(project.name) }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { projectPickerOpen = false }) { Text("Close") } }
+        )
+    }
+
+    if (vaultConfirmOpen) {
+        AlertDialog(
+            onDismissRequest = { vaultConfirmOpen = false },
+            title = { Text("Hide to Vault?") },
+            text = {
+                Text(
+                    when {
+                        !vaultUnlocked -> "Unlock Vault before moving this note."
+                        attachments.isNotEmpty() -> "The note title, body, and tags will be encrypted. Attached voice memo audio files will be permanently deleted when the plain note is removed; Vault does not currently store audio."
+                        else -> "The note title, body, and tags will be encrypted and the plain note removed."
+                    }
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    vaultConfirmOpen = false
+                    if (!vaultUnlocked) onVaultUnlock()
+                    else scope.launch {
+                        val source = note ?: makeNote()
+                        onVaultSave(VaultNotePayload.encode(title, body, tags), noteId)
+                        onDeletePermanently(source.id)
+                        onBack()
+                    }
+                }) { Text(if (vaultUnlocked) "Encrypt and hide" else "Unlock Vault") }
+            },
+            dismissButton = { TextButton(onClick = { vaultConfirmOpen = false }) { Text("Cancel") } }
+        )
+    }
+
+    pendingMemoDeleteId?.let { memoId ->
+        AlertDialog(
+            onDismissRequest = { pendingMemoDeleteId = null },
+            title = { Text("Remove voice memo?") },
+            text = { Text("This permanently removes the attached audio file.") },
+            confirmButton = { TextButton(onClick = { pendingMemoDeleteId = null; onDeleteAttachment(memoId) }) { Text("Remove", color = colors.coral) } },
+            dismissButton = { TextButton(onClick = { pendingMemoDeleteId = null }) { Text("Cancel") } }
+        )
+    }
+
+    if (deleteConfirmOpen && note != null) {
+        AlertDialog(
+            onDismissRequest = { deleteConfirmOpen = false },
+            title = { Text("Delete note?") },
+            text = { Text("You can undo this from the Home screen for 5 seconds.") },
+            confirmButton = { TextButton(onClick = { deleteConfirmOpen = false; onDelete(note); onBack() }) { Text("Delete", color = colors.coral) } },
+            dismissButton = { TextButton(onClick = { deleteConfirmOpen = false }) { Text("Cancel") } }
+        )
+    }
+
+    if (leaveConfirmOpen) {
+        AlertDialog(
+            onDismissRequest = { leaveConfirmOpen = false },
+            title = { Text("Save changes?") },
+            text = { Text("Your edits have not been saved yet.") },
+            confirmButton = { TextButton(onClick = { leaveConfirmOpen = false; saveAndView() }) { Text("Save") } },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { leaveConfirmOpen = false }) { Text("Keep editing") }
+                    TextButton(onClick = { leaveConfirmOpen = false; onBack() }) { Text("Discard") }
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun VoiceMemoPlaybackRowV3(path: String) {
+    val playback = remember(path) { AndroidVoicePlayback() }
+    var playing by remember(path) { mutableStateOf(false) }
+    DisposableEffect(playback) { onDispose { playback.stop() } }
+    val playScale by animateFloatAsState(if (playing) .85f else 1f, tween(120), label = "memo-play-pop")
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = {
+            if (playing) { playback.stop(); playing = false }
+            else {
+                val file = File(path)
+                if (file.isFile && file.length() > 0L) { playback.play(file) { playing = false }; playing = true }
+            }
+        }, modifier = Modifier.size(48.dp)) {
+            androidx.compose.animation.Crossfade(targetState = playing, animationSpec = tween(120), label = "memo-play-pause") { active ->
+                Icon(if (active) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = if (active) "Pause voice memo" else "Play voice memo", tint = LocalThoughtsDraftsColors.current.ink, modifier = Modifier.graphicsLayer { scaleX = playScale; scaleY = playScale })
+            }
+        }
+        AnimatedVisibility(visible = playing, enter = fadeIn(tween(120)), exit = fadeOut(tween(100))) {
+            val pulse = rememberInfiniteTransition(label = "memo-equalizer")
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                repeat(3) { index ->
+                    val height by pulse.animateFloat(4f, 11f + index * 2f, androidx.compose.animation.core.infiniteRepeatable(tween(240 + index * 30), repeatMode = RepeatMode.Reverse), label = "memo-bar-$index")
+                    Box(Modifier.width(2.5.dp).height(height.dp).background(LocalThoughtsDraftsColors.current.teal, RoundedCornerShape(50)))
+                }
+            }
+        }
+    }
+}
