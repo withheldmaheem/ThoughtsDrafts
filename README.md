@@ -84,6 +84,6 @@ Persistence/security boundaries remain unchanged: Room v5 and schema snapshots `
 
 The isolated \`feat/v4-editor-ux-normalize\` branch adds a more focused Paper-Zine editor: a bottom floating dock, permission-aware voice capture, autosave, Markdown reading preview, interactive checklist grouping, and a 20-background / 8-text note palette. Color selections use the existing \`paperColorKey\` field as \`BG_KEY|TEXT_KEY\`; legacy color keys remain supported and no Room schema migration is introduced.
 
-Home now restores the torn-paper brand header, cleans Markdown from card previews, supports grid/list and sort preferences, and remembers recent searches. Offline templates, a calendar diary, a quick-capture widget, and a selectable sticky-note widget are also included. The sticky widget reads only regular notes and never queries Vault storage.
+Home now restores the torn-paper brand header, cleans Markdown from card previews, supports grid/list and sort preferences, remembers/clears recent searches, highlights matches, and lets tag chips launch a matching Home search. Offline templates, a calendar diary, a quick-capture widget, and a selectable sticky-note widget are also included. The sticky widget reads only regular notes and never queries Vault storage.
 
 See \`TASK_CHECKLIST.md\` for implementation boundaries, unfinished UX items, Gradle verification, and manual device checks. This branch is not merged into \`main\`.

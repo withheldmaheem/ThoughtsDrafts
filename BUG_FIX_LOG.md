@@ -122,8 +122,8 @@ Format: ID | Date | Branch | File/Component | Error/Mismatch | Root Cause | Exac
 - Added 700ms autosave and lifecycle/Back saves; normal note navigation no longer uses a destructive discard confirmation.
 - Restored the torn-paper ThoughtsDrafts shell header.
 - Added backward-compatible color-key decoding and 20×8 palette selection with Auto contrast.
-- Added display-only Markdown cleanup, checklist continuation/grouping, checked-item removal with Undo, and all-done title treatment.
+- Added display-only Markdown cleanup, checklist continuation/grouping, checked-item removal with Undo, all-done title treatment, and tag-to-search navigation. Added subtle Home search-match highlighting.
 - Fixed task completion being delayed in a composable-scoped coroutine that could be cancelled by tab changes.
-- Moved attached voice memo presentation directly below note metadata.
+- Moved attached voice memo presentation directly below note metadata and added mm:ss duration labels.
 - Added offline templates, calendar diary, and two RemoteViews widgets with public-notes-only sticky note lookup.
 - Centralized minor-unit formatting and removed a release-signing non-null assertion.

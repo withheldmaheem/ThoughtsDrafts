@@ -249,7 +249,7 @@ Root cause: icon symbol unavailable through the declared Material icons artifact
 - Existing \`paperColorKey\` now supports \`BG_KEY|TEXT_KEY\`; the legacy values \`DEFAULT\`, \`IVORY\`, \`MUSTARD\`, \`CORAL\`, and \`TEAL\` remain readable.
 - Added the 20-background / 8-text palette resolver with WCAG contrast-based Auto selection; editor and Home cards consume the same resolver.
 - Added reusable display-only Markdown and checklist presentation helpers, title fallback, checked-item grouping, and checklist Enter continuation.
-- Editor work includes horizontal top actions, a coral Save pill, weighted scroll body, inset-aware bottom dock, sticky voice recorder, microphone request/settings recovery, debounced/lifecycle draft saves, and attached memo chips near note metadata.
-- Home work includes the torn-paper shell header, first-line card titles, Markdown-clean previews, DataStore-backed grid/list and sort choices, and recent search chips.
+- Editor work includes horizontal top actions, a coral Save pill, weighted scroll body, inset-aware bottom dock, sticky voice recorder, microphone request/settings recovery, debounced/lifecycle draft saves, and attached memo chips with mm:ss duration near note metadata, and all-done title styling.
+- Home work includes the torn-paper shell header, first-line card titles, Markdown-clean previews, DataStore-backed grid/list and sort choices, recent search chips, case-insensitive match highlighting, and clickable tag-to-search navigation.
 - Added compact offline templates, a local calendar diary, and standard RemoteViews quick-capture/sticky-note widgets. The sticky widget reads only the regular \`notes\` table; Vault rows are separate and never queried.
 - Remaining v4 work is tracked in TASK_CHECKLIST.md. Build and device verification must be recorded from actual results, not inferred from source changes.

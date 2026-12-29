@@ -374,21 +374,19 @@ Implementation and CI checks are marked [x] where verified. Device/instrumentati
 - [x] Debounced autosave, Back save, and ON_PAUSE/ON_STOP save hooks; skip empty new drafts while allowing empty edits to existing notes.
 - [x] Restored torn-paper header across the main shell.
 - [x] 20 background / 8 text palette resolver, Auto WCAG contrast selection, legacy color decoding, and \`BG_KEY|TEXT_KEY\` storage.
-- [x] Home first-line title fallback, display-only Markdown cleanup, color-aware cards, list/grid control, sort preference, and recent-search persistence.
-- [x] Checklist grouping, checked-item delete with Undo snackbar, all-checked title treatment, and Enter continuation helper.
+- [x] Home first-line title fallback, display-only Markdown cleanup, color-aware cards, list/grid control, sort preference, recent-search persistence/clear, matched-substring highlighting, and clickable tag-to-search navigation.
+- [x] Checklist grouping, checked-item delete with Undo snackbar, all-checked title treatment in reader/Home, and Enter continuation helper.
 - [x] Markdown heading/bold/italic/inline-code/bullet reading preview.
 - [x] Four note templates and offline calendar diary.
 - [x] Quick-capture and sticky-note RemoteViews widgets; widget queries are restricted to regular notes.
 - [x] Removed cancellable delayed task completion mutation; completion now persists immediately.
 - [x] Consolidated minor-unit formatting in TransactionMath.
 - [x] Removed a release-signing non-null assertion; release shrinking remains disabled pending keep-rule verification.
-- [x] Added focused palette, card-presentation, checklist, and Enter-continuation unit tests.
+- [x] Added focused palette, card-presentation/search-highlight, checklist, and Enter-continuation unit tests.
 
 ### Not yet implemented / not claimed complete
 - [ ] Home long-press multi-select action bar (Pin / Color / Move to Project / Archive / Delete).
 - [ ] Home list-card and Transaction-row SwipeToDismissBox gestures with full directional Pin/Archive/Delete actions.
-- [ ] Search substring highlighting in Home cards and tag-chip navigation from reader to Home.
-- [ ] Full attached-audio duration display and explicit confirm-to-remove menu polish.
 - [ ] A full visual contrast audit for all manually selected text/background combinations (Auto is covered by unit tests).
 - [ ] Repo-wide confirmation that navigation-compose has zero references; dependency is intentionally retained until verified.
 - [ ] Compiler-warning review for all prior audit warnings and full R8/ProGuard keep-rule validation.
