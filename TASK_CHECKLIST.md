@@ -412,3 +412,9 @@ Implementation and CI checks are marked [x] where verified. Device/instrumentati
 - [x] Record R8 status: release minification and resource shrinking are disabled; keep rules are not yet validated.
 - [ ] Run current-head CI and confirm Debug APK upload; record exact result.
 - [ ] Device checks: keyboard/IME gap, RECORD_AUDIO dialog and permanent denial, widget add/resize/delete, dark-note typing readability, multi-select and swipe feel, Room v4→v5 migration, animator scale 0, Vault 0ms lock.
+## Main merge record — 2026-12-29
+
+- [x] Merge `feat/v3-reader-editor-transactions` into `main` via PR #8 without force-pushing or deleting the feature branch.
+- [x] Merge commit: `cc132a376561e9e8145522bb20634435bdc3414a`.
+- [x] Preserve Room schema snapshots `1.json`–`5.json`, `BackupCodec`, and `VaultCrypto`; no protected files were deleted in the merge.
+- [ ] Confirm main-branch Android CI completes and uploads the Debug APK artifact.

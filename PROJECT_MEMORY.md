@@ -242,23 +242,10 @@ Root cause: icon symbol unavailable through the declared Material icons artifact
 - The branch remains `feat/v3-reader-editor-transactions`; no new branch or `main` changes were made. Room schema snapshots `1.json`–`5.json`, `BackupCodec`, and `VaultCrypto` remain unchanged.
 
 
-## v4 editor UX normalization branch
+## Main merge record — 2026-12-29
 
-- Active work branch: \`feat/v4-editor-ux-normalize\`, created directly from \`feat/v3-reader-editor-transactions\`. Do not merge to \`main\` without explicit approval.
-- Kept Room schema snapshots \`1.json\`–\`5.json\`, \`BackupCodec\`, and \`VaultCrypto\` unchanged. No database migration is part of v4.
-- Existing \`paperColorKey\` now supports \`BG_KEY|TEXT_KEY\`; the legacy values \`DEFAULT\`, \`IVORY\`, \`MUSTARD\`, \`CORAL\`, and \`TEAL\` remain readable.
-- Added the 20-background / 8-text palette resolver with WCAG contrast-based Auto selection; editor and Home cards consume the same resolver.
-- Added reusable display-only Markdown and checklist presentation helpers, title fallback, checked-item grouping, and checklist Enter continuation.
-- Editor work includes horizontal top actions, a coral Save pill, weighted scroll body, inset-aware bottom dock, sticky voice recorder, microphone request/settings recovery, debounced/lifecycle draft saves, and attached memo chips with mm:ss duration near note metadata, and all-done title styling.
-- Home work includes the torn-paper shell header, first-line card titles, Markdown-clean previews, DataStore-backed grid/list and sort choices, recent search chips, case-insensitive match highlighting, and clickable tag-to-search navigation.
-- Added compact offline templates, a local calendar diary, and standard RemoteViews quick-capture/sticky-note widgets. A complete 61-file Kotlin scan found no Navigation Compose references, so the app dependency was removed. The sticky widget reads only the regular \`notes\` table; Vault rows are separate and never queried.
-- Remaining v4 work is tracked in TASK_CHECKLIST.md. Build and device verification must be recorded from actual results, not inferred from source changes.
-
-
-## v4 follow-up — editor, multi-select, and swipe normalization (2026-12-29)
-- Corrected dark-paper Edit Mode text, tags, placeholders, and cursor contrast using the selected note text color; removed the redundant nested editor weight.
-- View Mode now shares Home's first-line title fallback. The floating Edit action respects navigation-bar insets, and the Voice dock toggles its strip only while no recording is active.
-- Sticky widgets clear per-instance preferences in onDeleted, use deterministic non-negative PendingIntent request codes, and render DEFAULT as warm ivory. Widget reads remain limited to the regular notes table; Vault content is never queried.
-- Added Home multi-select with haptic long-press, selected-card state, batch Pin/Color/Move/Archive/Delete actions, and 5-second Undo for batch archive/delete. Home list and Transaction rows use conservative Material 3 swipe dismissal with reversible deletion.
-- Added the Projects calendar shortcut (routes to the shared Home diary entry). Added pure JVM tests for batch transformations and widget request-code/key stability.
-- Release R8/minification and resource shrinking remain explicitly disabled; no keep-rule set has been certified.
+- Merged `feat/v3-reader-editor-transactions` (verified head `a4788a417101ac4bcfb3687fb872b59460ac7ce5`) into `main` via PR #8.
+- Merge commit: `cc132a376561e9e8145522bb20634435bdc3414a`.
+- Pre-merge CI: run #356 (52411568017) passed on the implementation commit; latest feature head CI run 52412467435 also passed.
+- Main-branch CI was triggered by the merge push; verify its final result and Debug APK artifact in the Actions run linked from the merge handoff.
+- Feature branch remains intact. Room schema snapshots `1.json`–`5.json`, `BackupCodec`, and `VaultCrypto` are retained; no protected files were deleted.
