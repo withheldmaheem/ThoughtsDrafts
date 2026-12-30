@@ -36,7 +36,7 @@ class ChecklistFormattingTest {
     }
 
     @Test fun checklistEnterDoesNotRewriteImeComposition() {
-        val composing = TextFieldValue("  - [ ] Task\n", TextRange(14), TextRange(8, 14))
+        val composing = TextFieldValue("  - [ ] Task\n", TextRange(13), TextRange(8, 12))
         assertEquals(composing, ChecklistFormatting.continueChecklistOnEnter(composing))
     }
 
