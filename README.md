@@ -108,3 +108,7 @@ The active stability/editor work is being developed on `fix/v5-master-stability-
 **Not yet complete or device-verified:** the full WYSIWYG editing toolbar/history and IME edge cases, a dedicated full-screen Vault list/editor, the complete inline recording waveform/pill interaction, all root-documentation audit details, final all-green CI, and Xiaomi/MIUI physical-device QA. The Vault must not be described as a full-screen private editor until that screen is implemented. No Mind map, Image/Gallery, or Doodle feature is included.
 
 Room remains at database version 5. The checked-in schema snapshots, `data/BackupCodec.kt`, and `security/VaultCrypto.kt` are protected from edits in this workstream.
+
+### Vault screen update
+
+The Settings Vault entry now opens a dedicated full-screen encrypted-note list with search, create, edit, delete confirmation, lock, and back navigation. New/edited content is submitted through the existing `VaultRepository` encryption path. Existing rich-body payloads are preserved when editing only title/tags. The full-screen editor currently provides a plain-text body field; full rich selection/typing-style editing in the Vault is still pending.
