@@ -139,6 +139,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
@@ -1186,8 +1188,19 @@ private fun V3SettingsContent(
     var encryptedExport by rememberSaveable { mutableStateOf(false) }
     var encryptedImport by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
-    val databaseBytes = remember { context.getDatabasePath("thoughtsdrafts.db").length() }
-    val voiceMemoBytes = remember { context.filesDir.walkTopDown().filter { it.isFile && (it.path.contains("voice", true) || it.path.contains("memo", true)) }.sumOf { it.length() } }
+    var databaseBytes by remember { mutableLongStateOf(0L) }
+    var voiceMemoBytes by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(context) {
+        val stats = withContext(Dispatchers.IO) {
+            val databaseSize = context.getDatabasePath("thoughtsdrafts.db").length()
+            val memoSize = context.filesDir.walkTopDown()
+                .filter { it.isFile && (it.path.contains("voice", true) || it.path.contains("memo", true)) }
+                .sumOf { it.length() }
+            databaseSize to memoSize
+        }
+        databaseBytes = stats.first
+        voiceMemoBytes = stats.second
+    }
     val scope = rememberCoroutineScope()
     val settingsListState = rememberLazyListState()
     if (openVaultSection) {
