@@ -492,29 +492,17 @@ fun NoteReaderEditorScreen(
                         }
                     }
                     if (attachments.isNotEmpty()) {
-                        Spacer(Modifier.height(18.dp))
-                        Text("Voice memos", color = animatedTextColor, fontWeight = FontWeight.Bold)
-                        attachments.forEachIndexed { memoIndex, memo ->
+                        Spacer(Modifier.height(8.dp))
+                        attachments.forEach { memo ->
                             Row(
-                                Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                    .background(colors.surface, RoundedCornerShape(14.dp))
-                                    .border(1.dp, colors.border, RoundedCornerShape(14.dp))
-                                    .padding(horizontal = 9.dp, vertical = 5.dp),
+                                Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Outlined.GraphicEq, contentDescription = "Voice memo", tint = colors.ink)
-                                Text(friendlyVoiceMemoLabel(memoIndex, attachments.size), Modifier.weight(1f).padding(start = 8.dp), color = colors.ink, maxLines = 1)
+                                Icon(Icons.Outlined.GraphicEq, contentDescription = "Audio attachment", tint = colors.ink)
+                                Spacer(Modifier.weight(1f))
                                 VoiceMemoPlaybackRowV3(memo.filePath)
-                                Box {
-                                    IconButton(onClick = { memoMenuId = memo.id }, modifier = Modifier.size(48.dp)) {
-                                        Icon(Icons.Rounded.MoreVert, contentDescription = "Voice memo actions", tint = colors.ink)
-                                    }
-                                    DropdownMenu(expanded = memoMenuId == memo.id, onDismissRequest = { memoMenuId = null }) {
-                                        DropdownMenuItem(text = { Text("Remove") }, onClick = {
-                                            memoMenuId = null
-                                            pendingMemoDeleteId = memo.id
-                                        })
-                                    }
+                                IconButton(onClick = { pendingMemoDeleteId = memo.id }, modifier = Modifier.size(48.dp)) {
+                                    Icon(Icons.Outlined.Delete, contentDescription = "Delete audio attachment", tint = colors.coral)
                                 }
                             }
                         }
@@ -892,7 +880,7 @@ fun NoteReaderEditorScreen(
                             scope.launch { onSave(makeNote(paperColorOverride = nextKey)) }
                         }), contentAlignment = Alignment.Center) {
                             Box(Modifier.size(36.dp).background(parseColorOr(swatchHex, colors.paper), CircleShape).border(if (selected) 2.dp else 1.dp, if (selected) colors.coral else colors.border, CircleShape), contentAlignment = Alignment.Center) {
-                                Text(if (choice.key == "AUTO") "Auto" else "A", color = if (choice.key == "AUTO") Color(0xFF1F1F1C) else Color(android.graphics.Color.parseColor(choice.hex)), fontSize = if (choice.key == "AUTO") 9.sp else 16.sp, fontWeight = FontWeight.Bold)
+                                Text(if (choice.key == "AUTO") "Auto" else "A", color = if (choice.key == "AUTO") Color(0xFF1F1F1C) else parseColorOr(choice.hex, colors.paper), fontSize = if (choice.key == "AUTO") 9.sp else 16.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
