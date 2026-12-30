@@ -188,3 +188,11 @@ Format: ID | Date | Branch | File/Component | Error/Mismatch | Root Cause | Exac
 - Broadened the microphone permission launch guard to catch runtime exceptions, record a VoiceMemo diagnostic, and retain the existing friendly permission-denied UI state.
 - Reminder cancellation now looks up an existing broadcast PendingIntent with `FLAG_NO_CREATE`; it cancels and logs only when one is found, avoiding repeated autosave cancellation noise.
 - Verification status: source edits only at this point. Do not treat compilation, unit/instrumentation tests, CI, or physical Xiaomi device QA as passed until independently confirmed by the corresponding workflow/device results.
+
+
+## Biometric 1.4.0 compile SDK compatibility follow-up — 2026-12-31
+
+- CI run 52847339659 confirmed Biometric 1.4.0's AAR metadata requires compile SDK 36.1 or later; the original project compiled against Android 36 and failed at `:app:checkDebugAarMetadata` before Kotlin compilation.
+- Updated only the compile SDK to API 36 minor level 1 using the official AGP `compileSdk { version = release(36) { minorApiLevel = 1 } }` DSL, and updated CI to install `platforms;android-36.1`.
+- Kept AGP 9.4.0, Kotlin 2.5.0, Compose BOM 2026.06.00, Room 2.8.5, targetSdk 36, minSdk 26 and database version 5 unchanged. This compile SDK update does not raise the app's minimum supported Android version or opt users into new target SDK behavior.
+- The failed run did not reach Kotlin compilation, unit tests, lint, Android-test compilation or APK assembly; the workflow must be rerun and verified after this correction.
