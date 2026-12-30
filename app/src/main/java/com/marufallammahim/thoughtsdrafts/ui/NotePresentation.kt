@@ -18,13 +18,14 @@ object NotePresentation {
     private val bulletPrefix = Regex("^-\\s+")
     private val headingLine = Regex("^(#{1,3})\\s+")
     private val italicCleanToken = Regex("(?<!\\w)_([^_]+)_(?!\\w)")
+    private val tildeCleanToken = Regex("~(.*?)~")
     private val inlineMarkdownToken = Regex("\\*\\*(.*?)\\*\\*|__(.*?)__|==(.*?)==|\\^\\^(.*?)\\^\\^|~(.*?)~|(?<!_)_([^_]+)_(?!_)|\\x60([^\\x60]+)\\x60")
 
     fun cleanMarkdownLine(line: String): String {
         val withoutHeading = line.trimStart().replaceFirst(headingPrefix, "")
         val withoutTask = withoutHeading.replaceFirst(checklistPrefix, "")
         val withoutBullet = withoutTask.replaceFirst(bulletPrefix, "")
-        return withoutBullet.replace("**", "").replace("__", "").replace("==", "").replace("^^", "").replace("~", "")
+        return withoutBullet.replace("**", "").replace("__", "").replace("==", "").replace("^^", "").replace(tildeCleanToken, "$1")
             .replace("\u0060", "").replace(italicCleanToken, "$1").trim()
     }
 
