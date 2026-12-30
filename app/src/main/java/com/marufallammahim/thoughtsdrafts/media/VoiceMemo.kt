@@ -454,7 +454,6 @@ class AndroidVoicePlayback : VoicePlayback {
     private var player: MediaPlayer? = null
 
     override fun play(file: File, complete: () -> Unit) {
-        require(file.isFile && file.length() > 0L) { "Voice memo is missing or empty" }
         stop()
         val candidate = MediaPlayer()
         try {
