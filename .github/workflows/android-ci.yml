@@ -57,7 +57,7 @@ jobs:
           retention-days: 30
       - name: Upload generated Room schema snapshots
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: room-schemas-${{ github.run_id }}
           path: app/schemas/
