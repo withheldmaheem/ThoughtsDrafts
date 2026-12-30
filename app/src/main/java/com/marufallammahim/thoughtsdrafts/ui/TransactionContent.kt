@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -251,9 +252,10 @@ private fun TransactionQuickAddSheet(
             keyboard?.show()
         }
     }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val typeAccent by animateColorAsState(if (type == TransactionEntity.TYPE_INCOME) colors.teal else colors.coral, tween(200), label = "tx-type-accent")
+    Column(Modifier.fillMaxWidth().heightIn(max = 680.dp).padding(horizontal = 18.dp).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(if (existing == null) "Quick Add" else "Edit Transaction", color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 20.sp)
-        val typeAccent by animateColorAsState(if (type == TransactionEntity.TYPE_INCOME) colors.teal else colors.coral, tween(200), label = "tx-type-accent")
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth().height(44.dp).background(colors.paper, RoundedCornerShape(10.dp)).padding(3.dp)) {
             val slotWidth = maxWidth / 2f
             val thumbOffset by animateDpAsState(if (type == TransactionEntity.TYPE_INCOME) slotWidth else 0.dp, MotionSpecs.SlideSpring, label = "tx-type-thumb")
@@ -284,7 +286,7 @@ private fun TransactionQuickAddSheet(
                 decorationBox = { inner -> Box { if (amountText.isEmpty()) Text("0.00", color = colors.mutedInk, fontSize = 28.sp); inner() } }
             )
         }
-        AnimatedVisibility(visible = amountInputError, enter = expandVertically(tween(140)) + fadeIn(tween(120)), exit = shrinkVertically(tween(110)) + fadeOut(tween(100))) { Text("Use digits and one decimal point, with up to 2 decimal places.", color = colors.coral, style = MaterialTheme.typography.bodySmall) }
+        AnimatedVisibility(visible = amountInputError, enter = expandVertically(tween(140)) + fadeIn(tween(120)), exit = shrinkVertically(tween(110)) + fadeOut(tween(100))) { Text("Use up to 10 digits and at most 2 decimal places. Amount must fit the supported limit.", color = colors.coral, style = MaterialTheme.typography.bodySmall) }
         Text("Category", color = colors.ink, fontWeight = FontWeight.SemiBold)
         TransactionEntity.CATEGORIES.toList().chunked(3).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -331,16 +333,23 @@ private fun TransactionQuickAddSheet(
         OutlinedButton(onClick = { datePickerOpen = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
             Text(DateFormat.getDateInstance().format(Date(occurredAt)), color = colors.ink)
         }
+        }
         val amountMinor = TransactionMath.parseAmountMinor(amountText) ?: 0L
         Button(
             colors = ButtonDefaults.buttonColors(containerColor = typeAccent),
             onClick = {
+                val parsedAmount = TransactionMath.parseAmountMinor(amountText)
+                if (parsedAmount == null) {
+                    amountInputError = true
+                    amountShakeTrigger++
+                    return@Button
+                }
                 val now = System.currentTimeMillis()
                 onSave(
                     TransactionEntity(
                         id = existing?.id ?: UUID.randomUUID().toString(),
                         title = title.trim().ifBlank { category },
-                        amountMinor = amountMinor,
+                        amountMinor = parsedAmount,
                         type = type,
                         category = category,
                         noteText = note.trim(),
