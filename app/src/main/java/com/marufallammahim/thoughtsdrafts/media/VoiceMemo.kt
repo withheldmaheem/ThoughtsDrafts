@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import java.io.File
 import java.io.IOException
+import com.marufallammahim.thoughtsdrafts.diagnostics.AppDiagnostics
 
 interface VoiceRecorder {
     fun start(file: File)
@@ -37,8 +38,8 @@ interface VoicePlayback {
     fun stop()
 }
 
-private inline fun quietly(action: () -> Unit) {
-    try { action() } catch (_: Exception) { }
+private inline fun quietlyLogged(source: String, action: () -> Unit) {
+    try { action() } catch (error: Exception) { AppDiagnostics.recordError(source, "Voice cleanup operation failed", error) }
 }
 
 data class VoiceMemoState(
@@ -108,7 +109,7 @@ class VoiceMemoController(
                     } catch (error: Exception) {
                         lifecycle = RecorderLifecycle.RELEASED
                         recorderActive = false
-                        quietly { recorder.release() }
+                        quietlyLogged("VoiceMemo", recorder::release)
                         error
                     }
                 }
@@ -145,7 +146,7 @@ class VoiceMemoController(
                 val level = synchronized(recorderLock) {
                     if (lifecycle == RecorderLifecycle.RECORDING && recorderActive) {
                         try { recorder.amplitude().coerceIn(0, 32_767) }
-                        catch (_: Exception) { 0 }
+                        catch (error: Exception) { AppDiagnostics.recordError("VoiceMemo", "Amplitude sampling failed", error); 0 }
                     } else 0
                 }
                 mutable.update { current ->
@@ -179,7 +180,8 @@ class VoiceMemoController(
                 synchronized(recorderLock) {
                     if (lifecycle != RecorderLifecycle.PAUSED) null
                     else try { recorder.pause(); true }
-                    catch (_: Exception) {
+                    catch (error: Exception) {
+                        AppDiagnostics.recordError("VoiceMemo", "Recorder pause failed", error)
                         if (lifecycle == RecorderLifecycle.PAUSED) {
                             lifecycle = RecorderLifecycle.RECORDING
                             accumulatedMillis = (accumulatedMillis - pausedSegmentDuration).coerceAtLeast(0L)
@@ -210,7 +212,7 @@ class VoiceMemoController(
                 synchronized(recorderLock) {
                     if (lifecycle != RecorderLifecycle.RECORDING) null
                     else try { recorder.resume(); true }
-                    catch (_: Exception) { lifecycle = RecorderLifecycle.PAUSED; false }
+                    catch (error: Exception) { AppDiagnostics.recordError("VoiceMemo", "Recorder resume failed", error); lifecycle = RecorderLifecycle.PAUSED; false }
                 }
             }
             when (outcome) {
@@ -397,8 +399,8 @@ class AndroidVoiceRecorder(private val context: Context) : VoiceRecorder {
                 return
             } catch (error: Exception) {
                 lastError = error
-                quietly { candidate.reset() }
-                quietly { candidate.release() }
+                quietlyLogged("VoiceMemo") { candidate.reset() }
+                quietlyLogged("VoiceMemo") { candidate.release() }
                 file.delete()
             }
         }
@@ -436,8 +438,8 @@ class AndroidVoiceRecorder(private val context: Context) : VoiceRecorder {
 
     override fun release() {
         recorder?.let { active ->
-            quietly { active.reset() }
-            quietly { active.release() }
+            quietlyLogged("VoiceMemo") { active.reset() }
+            quietlyLogged("VoiceMemo") { active.release() }
         }
         recorder = null
         file = null
@@ -460,7 +462,7 @@ class AndroidVoicePlayback : VoicePlayback {
                     val shouldComplete = synchronized(lock) {
                         if (player === completed) { player = null; true } else false
                     }
-                    quietly { completed.release() }
+                    quietlyLogged("VoiceMemo") { completed.release() }
                     if (shouldComplete) complete()
                 }
                 candidate.prepare()
@@ -476,7 +478,7 @@ class AndroidVoicePlayback : VoicePlayback {
 
     override fun stop() {
         val current = synchronized(lock) { player.also { player = null } } ?: return
-        quietly { if (current.isPlaying) current.stop() }
-        quietly { current.release() }
+        quietlyLogged("VoiceMemo") { if (current.isPlaying) current.stop() }
+        quietlyLogged("VoiceMemo") { current.release() }
     }
 }
