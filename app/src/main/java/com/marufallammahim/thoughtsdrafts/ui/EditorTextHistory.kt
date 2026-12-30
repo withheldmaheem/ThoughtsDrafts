@@ -19,7 +19,7 @@ data class EditorTextHistory(val entries: List<String>, val index: Int) {
 }
 
 object EditorFormatting {
-    private val inlineMarkers = setOf("**", "_", "__", "==", "^^")
+    private val inlineMarkers = setOf("**", "//", "_", "__", "==", "^^")
     fun apply(body: String, marker: String): String =
         apply(TextFieldValue(body, TextRange(0, body.length)), marker).text
 
