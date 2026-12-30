@@ -114,9 +114,9 @@ fun VoiceMemoPanel(
         job.join()
     }
 
-    LaunchedEffect(state.file, state.recording, state.stopping) {
+    LaunchedEffect(state.file, state.recording, state.starting, state.stopping) {
         val completed = state.file
-        if (!state.recording && !state.stopping && completed != null) deliverSaved(completed.absolutePath)
+        if (!state.recording && !state.starting && !state.stopping && completed != null) deliverSaved(completed.absolutePath)
     }
 
     fun startRecording() {
