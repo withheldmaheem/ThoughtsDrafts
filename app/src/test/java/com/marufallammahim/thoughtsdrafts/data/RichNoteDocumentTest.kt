@@ -17,6 +17,12 @@ class RichNoteDocumentTest {
         assertEquals("বাংলা", transformed.filterNot { it == '\\u200B' })
     }
 
+    @Test fun emptyInlineDelimitersAndLoneTildeDoNotThrowOrEatAdjacentText() {
+        val source = "****A____B====C^^^^D~~~~E~F"
+        val transformed = RichNoteVisualTransformation.filter(AnnotatedString(source)).text.text
+        assertEquals("ABCDEFG", transformed.filterNot { it == '\\u200B' })
+    }
+
     @Test fun importsLegacyMarkdownAndKeepsVisibleTextClean() {
         val doc = RichNoteDocument.fromStored("# Heading\n  - [ ] Task\n**bold** _italic_")
         assertEquals("Heading\nTask\nbold italic", doc.plainText())
