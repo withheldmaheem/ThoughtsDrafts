@@ -19,6 +19,7 @@ data class EditorTextHistory(val entries: List<String>, val index: Int) {
 }
 
 object EditorFormatting {
+    private val inlineMarkers = setOf("**", "_", "__", "==", "^^")
     fun apply(body: String, marker: String): String =
         apply(TextFieldValue(body, TextRange(0, body.length)), marker).text
 
@@ -26,8 +27,17 @@ object EditorFormatting {
         val text = value.text
         val start = minOf(value.selection.min, text.length)
         val end = minOf(value.selection.max, text.length)
-        if (marker in setOf("**", "_", "__", "==", "^^")) {
+        if (marker in inlineMarkers) {
             val selected = text.substring(start, end)
+            if (start == end) {
+                val opening = text.lastIndexOf(marker, (start - marker.length).coerceAtLeast(0))
+                val closing = text.indexOf(marker, start)
+                if (opening >= 0 && opening + marker.length <= start && closing >= start) {
+                    val result = text.removeRange(closing, closing + marker.length)
+                        .removeRange(opening, opening + marker.length)
+                    return value.copy(text = result, selection = TextRange((start - marker.length).coerceAtLeast(opening)), composition = null)
+                }
+            }
             val wrappedOutsideSelection = start >= marker.length && end + marker.length <= text.length &&
                 text.substring(start - marker.length, start) == marker &&
                 text.substring(end, end + marker.length) == marker
