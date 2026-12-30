@@ -9,18 +9,18 @@ import org.junit.Test
 class RichNoteDocumentTest {
     @Test fun singleTildeItalicKeepsEveryAsciiCharacter() {
         val transformed = RichNoteVisualTransformation.filter(AnnotatedString("~abc~")).text.text
-        assertEquals("abc", transformed.filterNot { it == '\\u200B' })
+        assertEquals("abc", transformed.filterNot { it == '\u200B' })
     }
 
     @Test fun singleTildeItalicKeepsEveryBengaliCharacter() {
         val transformed = RichNoteVisualTransformation.filter(AnnotatedString("~বাংলা~")).text.text
-        assertEquals("বাংলা", transformed.filterNot { it == '\\u200B' })
+        assertEquals("বাংলা", transformed.filterNot { it == '\u200B' })
     }
 
     @Test fun emptyInlineDelimitersAndLoneTildeDoNotThrowOrEatAdjacentText() {
         val source = "****A____B====C^^^^D~~~~E~F"
         val transformed = RichNoteVisualTransformation.filter(AnnotatedString(source)).text.text
-        assertEquals("ABCDEFG", transformed.filterNot { it == '\\u200B' })
+        assertEquals("ABCDEFG", transformed.filterNot { it == '\u200B' })
     }
 
     @Test fun importsLegacyMarkdownAndKeepsVisibleTextClean() {
