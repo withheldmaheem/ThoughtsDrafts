@@ -278,3 +278,13 @@ Root cause: icon symbol unavailable through the declared Material icons artifact
 - The private editor submits payloads through `VaultRepository`, which encrypts/decrypts on `Dispatchers.IO`; only ciphertext is stored by the Vault DAO.
 - Existing encoded rich body content is preserved when title/tags are edited without changing the body.
 - The full-screen Vault editor body field is currently plain text. Full rich selection/active typing-style support and device-level `FLAG_SECURE` verification remain incomplete.
+
+### Rich editor / Vault editor progress
+
+- Public and private rich editors share formatting helpers and the same length-preserving visual transformation.
+- Cursor-anchored style wrappers keep bold, italic, underline, highlight, and accent formatting active while typing; selection formatting and bounded undo/redo history are wired.
+- `RichNoteDocument` imports and serializes bold/italic/underline/highlight/accent spans. Plain text conversion removes syntax for previews, sharing, and character counts.
+- Checklist continuation preserves indentation. Empty checklist Enter, hardware Backspace at item start, and soft-keyboard deletion recovery are handled; composing IME text is not rewritten.
+- The full-screen Vault editor now includes the rich formatting toolbar, checklist handling, undo/redo, search, create/edit/delete, and encrypted save. Vault payload parsing/serialization is dispatched to `Dispatchers.Default`; repository crypto/DAO operations remain on `Dispatchers.IO`.
+- `FLAG_SECURE` is managed with a Compose `DisposableEffect` and cleared on disposal when the hide-previews preference does not require it.
+- These are code-level implementations only; Bengali/MIUI physical-device validation and the final CI gate remain outstanding.
