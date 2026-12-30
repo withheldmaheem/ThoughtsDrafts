@@ -53,6 +53,19 @@ class RichNoteDocumentTest {
         assertEquals("মূল কাজ\nউপকাজ", RichNoteDocument.toPlainText("  - [ ] মূল কাজ\n    - [x] উপকাজ"))
     }
 
+    @Test fun importsUnderlineHighlightAndAccentWithoutLeakingMarkers() {
+        val document = RichNoteDocument.fromMarkdown("**bold** __under__ ==marked== ^^accent^^ _italic_")
+        assertEquals("bold under marked accent italic", document.plainText())
+        assertTrue(document.blocks.single().spans.any { InlineStyle.BOLD in it.styles })
+        assertTrue(document.blocks.single().spans.any { InlineStyle.UNDERLINE in it.styles })
+        assertTrue(document.blocks.single().spans.any { InlineStyle.HIGHLIGHT in it.styles })
+        assertTrue(document.blocks.single().spans.any { InlineStyle.ACCENT in it.styles })
+        assertTrue(document.blocks.single().spans.any { InlineStyle.ITALIC in it.styles })
+        val encoded = document.encode()
+        assertEquals(document, RichNoteDocument.fromStored(encoded))
+        assertEquals(document.plainText(), RichNoteDocument.toPlainText(encoded))
+    }
+
     @Test fun checklistEnterAndBackspaceAtZeroAreSafe() {
         val doc = RichNoteDocument(listOf(RichBlock(RichBlockType.CHECKLIST, "Task")))
         assertEquals(2, doc.continueChecklist(0).blocks.size)
