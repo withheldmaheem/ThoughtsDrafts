@@ -18,9 +18,9 @@ class RichNoteDocumentTest {
     }
 
     @Test fun visualTransformationPreservesTextAcrossBlockAndInlineMarkers() {
-        val source = "# Heading\\n- [ ] Task\\n- Bullet\\n**bold _italic_** __under__ ==marked== ^^accent^^ ~বাংলা~"
+        val source = "# Heading\n- [ ] Task\n- Bullet\n**bold _italic_** __under__ ==marked== ^^accent^^ ~বাংলা~"
         val transformed = RichNoteVisualTransformation.filter(AnnotatedString(source)).text.text
-        assertEquals("Heading\\n☐ Task\\n• Bullet\\nbold italic under marked accent বাংলা", transformed.filterNot { it == '\\u200B' })
+        assertEquals("Heading\n☐ Task\n• Bullet\nbold italic under marked accent বাংলা", transformed.filterNot { it == '\u200B' })
     }
 
     @Test fun emptyInlineDelimitersAndLoneTildeDoNotThrowOrEatAdjacentText() {
