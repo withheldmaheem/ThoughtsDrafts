@@ -14,6 +14,8 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.marufallammahim.thoughtsdrafts.MainActivity
 import com.marufallammahim.thoughtsdrafts.R
+import com.marufallammahim.thoughtsdrafts.diagnostics.AppDiagnostics
+import kotlinx.coroutines.CancellationException
 import com.marufallammahim.thoughtsdrafts.data.NotesDatabase
 import com.marufallammahim.thoughtsdrafts.data.UserPreferences
 import kotlinx.coroutines.flow.first
@@ -30,26 +32,28 @@ class ReminderScheduler(context: Context) {
         require(noteId.isNotBlank()) { "A note id is required" }
         require(title.isNotBlank()) { "A reminder title is required" }
         val pendingIntent = reminderPendingIntent(noteId, title, triggerAtMillis)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && alarmManager.canScheduleExactAlarms()) {
-            alarmManager.setExactAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                triggerAtMillis,
-                pendingIntent
-            )
-        } else {
-            alarmManager.setAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                triggerAtMillis,
-                pendingIntent
-            )
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && alarmManager.canScheduleExactAlarms()) {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+            } else {
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+            }
+            AppDiagnostics.recordEvent("Reminder", "Scheduled local reminder")
+        } catch (error: Exception) {
+            AppDiagnostics.recordError("Reminder", "Could not schedule local reminder", error)
         }
     }
 
     fun cancelReminder(noteId: String) {
         if (noteId.isBlank()) return
-        val pendingIntent = reminderPendingIntent(noteId, "", 0L)
-        alarmManager.cancel(pendingIntent)
-        pendingIntent.cancel()
+        try {
+            val pendingIntent = reminderPendingIntent(noteId, "", 0L)
+            alarmManager.cancel(pendingIntent)
+            pendingIntent.cancel()
+            AppDiagnostics.recordEvent("Reminder", "Cancelled local reminder")
+        } catch (error: Exception) {
+            AppDiagnostics.recordError("Reminder", "Could not cancel local reminder", error)
+        }
     }
 
     private fun reminderPendingIntent(noteId: String, title: String, scheduledAt: Long): PendingIntent {
@@ -165,6 +169,14 @@ class ReminderReceiver : BroadcastReceiver() {
                     ReminderScheduler.requestCode(context, noteId),
                     notification
                 )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                AppDiagnostics.recordError("ReminderReceiver", "Could not deliver local reminder", error)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                AppDiagnostics.recordError("ReminderBootReceiver", "Could not restore reminder alarms", error)
             } finally {
                 pendingResult.finish()
             }
