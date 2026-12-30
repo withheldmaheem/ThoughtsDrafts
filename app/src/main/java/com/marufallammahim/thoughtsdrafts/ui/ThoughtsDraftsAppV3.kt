@@ -406,7 +406,7 @@ fun ThoughtsDraftsAppV3(
                 Text("Background", color = colors.ink, fontWeight = FontWeight.Bold)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     NoteColorPalette.backgrounds.forEach { choice ->
-                        val swatch = Color(android.graphics.Color.parseColor(choice.hex))
+                        val swatch = parseColorOr(choice.hex, colors.paper)
                         TextButton(onClick = { batchBackgroundKey = choice.key }, modifier = Modifier.heightIn(min = 48.dp)) {
                             Text(if (batchBackgroundKey == choice.key) "✓ " + choice.label else choice.label, color = colors.ink, modifier = Modifier.background(swatch, RoundedCornerShape(8.dp)).padding(7.dp))
                         }
@@ -704,7 +704,8 @@ fun ThoughtsDraftsAppV3(
                                         editorCategory = note.category
                                         editorOpen = true
                                     }
-                                }
+                                },
+                                notesLoading = notesStatus.loading
                             )
                             if (calendarOpen) {
                                 CalendarDiaryView(
@@ -1002,8 +1003,8 @@ private fun NoteCardV3(note: NoteEntity, list: Boolean, cardTilt: Boolean, layou
     val dateLabel = remember(note.updatedAt) { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(note.updatedAt)) }
     val notePalette = NoteColorPalette.decode(note.paperColorKey)
     val noteBackgroundHex = NoteColorPalette.backgroundHex(notePalette.backgroundKey)
-    val card = noteBackgroundHex?.let { Color(android.graphics.Color.parseColor(it)) } ?: PaperPalette.WarmIvory
-    val cardInk = if (noteBackgroundHex != null) Color(android.graphics.Color.parseColor(NoteColorPalette.textHex(notePalette.textKey, noteBackgroundHex))) else colors.ink
+    val card = noteBackgroundHex?.let { parseColorOr(it, PaperPalette.WarmIvory) } ?: PaperPalette.WarmIvory
+    val cardInk = if (noteBackgroundHex != null) parseColorOr(NoteColorPalette.textHex(notePalette.textKey, noteBackgroundHex), colors.ink) else colors.ink
     val cardBackground = if (colors.isAmoled && notePalette.backgroundKey == "DEFAULT") colors.canvas else card
     Column(
         itemModifier.fillMaxWidth().then(if (list) Modifier.height(100.dp) else Modifier.heightIn(min = 132.dp))
