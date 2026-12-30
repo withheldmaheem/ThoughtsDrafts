@@ -286,3 +286,9 @@ Format: Date | Branch Name | Base | Purpose | Status | Key Files Touched
 - `MediaPlayer` instances are thread-confined. Use `prepareAsync()` with callbacks rather than blocking the UI thread in `prepare()`.
 - Use Compose `LocalClipboard` and its suspending clipboard API for diagnostic copy actions.
 - Mind map, Image/Gallery, and Doodle are explicitly out of scope.
+
+### Vault screen implementation note
+
+- The Settings Vault entry routes to a dedicated full-screen list/editor surface; the encrypted repository remains the sole persistence path.
+- Keep crypto and Vault DAO work on the repository's IO dispatcher; never expose Vault content to the public Notes FTS, widgets, reminders, or backup flow.
+- Preserve an existing encoded rich body when only title/tags are changed. The current Vault body editor remains plain text pending full rich-editor integration.
