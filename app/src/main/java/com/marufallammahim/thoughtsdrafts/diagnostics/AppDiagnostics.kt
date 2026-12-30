@@ -27,6 +27,7 @@ object AppDiagnostics {
             logFile = java.io.File(java.io.File(app.filesDir, "diagnostics"), "crash_and_error_log.txt")
             appVersion = try {
                 val info = app.packageManager.getPackageInfo(app.packageName, 0)
+                @Suppress("DEPRECATION")
                 val versionCode = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
                 "${info.versionName ?: "unknown"} ($versionCode)"
             } catch (_: Exception) { "unknown" }
