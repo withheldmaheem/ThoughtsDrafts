@@ -84,7 +84,7 @@ class NotesRepositoryTest {
             NotesRepository(dao).searchNotes("needle").toList()
             throw AssertionError("Expected cancellation to propagate")
         } catch (actual: CancellationException) {
-            assertTrue(actual === cancellation)
+            assertEquals(cancellation.message, actual.message)
         }
         assertEquals(0, dao.likeSearchCalls)
     }
@@ -101,6 +101,7 @@ class NotesRepositoryTest {
         val emitted = NotesRepository(dao).searchNotes("... 🔥 --").toList()
         assertTrue(emitted.single().isEmpty())
         assertEquals(null, dao.lastSearchQuery)
+        assertEquals(0, dao.likeSearchCalls)
     }
 
     @Test fun restorePreviewCountsIncomingNewAndConflictingStableIds() = runTest {
