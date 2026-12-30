@@ -41,7 +41,7 @@ class ChecklistFormattingTest {
     }
 
     @Test fun collapsedInlineFormatRemainsActiveAndCanBeToggledOffAfterTyping() {
-        listOf("**", "//", "_", "__", "==", "^^").forEach { marker ->
+        listOf("**", "~", "_", "__", "==", "^^").forEach { marker ->
             val started = EditorFormatting.apply(TextFieldValue("", TextRange(0)), marker)
             assertEquals(marker + marker, started.text)
             val typedText = marker + "marked" + marker
