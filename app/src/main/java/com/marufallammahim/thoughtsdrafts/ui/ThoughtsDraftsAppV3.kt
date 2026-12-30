@@ -1388,10 +1388,19 @@ private fun V3VaultScreen(
     var deleteId by remember { mutableStateOf<String?>(null) }
     var actionError by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(editingId) { bodyHistory = EditorTextHistory(bodyValue.text) }
-    val filteredNotes by remember(vaultNotes, search) {
+    val decodedVaultNotes by produceState(
+        initialValue = emptyList<Pair<VaultNoteContent, VaultNotePayload?>>(),
+        key1 = vaultNotes
+    ) {
+        value = withContext(Dispatchers.Default) {
+            vaultNotes.map { note ->
+                note to note.content?.let { runCatching { VaultNotePayload.decode(it) }.getOrNull() }
+            }
+        }
+    }
+    val filteredNotes by remember(decodedVaultNotes, search) {
         derivedStateOf {
-            vaultNotes.filter { note ->
-                val decoded = note.content?.let { runCatching { VaultNotePayload.decode(it) }.getOrNull() }
+            decodedVaultNotes.filter { (note, decoded) ->
                 search.isBlank() || decoded?.title.orEmpty().contains(search, true) ||
                     decoded?.tags.orEmpty().contains(search, true) ||
                     decoded?.body?.let { RichNoteDocument.toPlainText(it) }.orEmpty().contains(search, true)
@@ -1497,10 +1506,8 @@ private fun V3VaultScreen(
                     verticalArrangement = Arrangement.spacedBy(9.dp),
                     contentPadding = PaddingValues(bottom = 16.dp)
                 ) {
-                    items(filteredNotes, key = { it.id }, contentType = { "vault-note" }) { note ->
-                        val decoded = remember(note.id, note.content) {
-                            note.content?.let { runCatching { VaultNotePayload.decode(it) }.getOrNull() }
-                        }
+                    items(filteredNotes, key = { it.first.id }, contentType = { "vault-note" }) { entry ->
+                        val (note, decoded) = entry
                         Column(
                             Modifier.fillMaxWidth().border(1.dp, colors.border, RoundedCornerShape(8.dp))
                                 .background(colors.surface, RoundedCornerShape(8.dp)).padding(12.dp),
