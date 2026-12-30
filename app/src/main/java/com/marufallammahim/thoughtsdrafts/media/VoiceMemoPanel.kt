@@ -115,7 +115,7 @@ fun VoiceMemoPanel(
     }
 
     LaunchedEffect(state.file, state.recording, state.stopping) {
-        val completed = state.file?.takeIf { it.isFile && it.length() > 0L }
+        val completed = state.file
         if (!state.recording && !state.stopping && completed != null) deliverSaved(completed.absolutePath)
     }
 
@@ -142,7 +142,7 @@ fun VoiceMemoPanel(
         onDispose {
             durableScope.launch {
                 val saved = withContext(NonCancellable) { controller.finishAndRelease() }
-                if (saved != null && saved.isFile && saved.length() > 0L) {
+                if (saved != null) {
                     deliverSaved(saved.absolutePath)
                 }
                 durableScope.cancel()
