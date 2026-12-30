@@ -23,7 +23,7 @@ class NotePresentationTest {
     }
 
     @Test fun renderedRichTextHidesEveryInlineFormattingMarker() {
-        val source = "**bold** __under__ ==marked== ^^accent^^ //italic//"
+        val source = "**bold** __under__ ==marked== ^^accent^^ ~italic~"
         assertEquals("bold under marked accent italic", NotePresentation.markdownAnnotatedLine(source).text)
         assertEquals("bold under marked accent italic", NotePresentation.cleanMarkdownLine(source))
     }
