@@ -114,6 +114,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 import kotlin.coroutines.resume
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import android.media.MediaMetadataRetriever
@@ -978,7 +979,7 @@ private fun Context.findActivityForVoicePermission(): Activity? {
 }
 
 
-private object RichNoteVisualTransformation : androidx.compose.ui.text.input.VisualTransformation {
+internal object RichNoteVisualTransformation : androidx.compose.ui.text.input.VisualTransformation {
     private val headingPattern = Regex("(?m)^(#{1,3})\\s+")
     private val checklistPattern = Regex("(?m)^(\\s*)-\\s*\\[([ xX])\\]\\s*")
     private val bulletPattern = Regex("(?m)^(\\s*)[-*]\\s+(?!\\[)")
@@ -1043,8 +1044,8 @@ private object RichNoteVisualTransformation : androidx.compose.ui.text.input.Vis
             if (match.groupValues[1].isNotEmpty()) styles += Triple(match.range.first + 2, match.range.last - 1, androidx.compose.ui.text.SpanStyle(color = Color(0xFFB45309)))
         }
         tildeItalicPattern.findAll(source).forEach { match ->
-            for (index in match.range.first until match.range.first + 2) output[index] = '\\u200B'
-            for (index in match.range.last - 1..match.range.last) output[index] = '\\u200B'
+            for (index in match.range.first until match.range.first + 2) output[index] = '\u200B'
+            for (index in match.range.last - 1..match.range.last) output[index] = '\u200B'
             if (match.groupValues[1].isNotEmpty()) styles += Triple(match.range.first + 2, match.range.last - 1, androidx.compose.ui.text.SpanStyle(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic))
         }
         italicPattern.findAll(source).forEach { match ->
