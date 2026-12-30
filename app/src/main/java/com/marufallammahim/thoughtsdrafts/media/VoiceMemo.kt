@@ -42,6 +42,8 @@ private inline fun quietlyLogged(source: String, action: () -> Unit) {
     try { action() } catch (error: Exception) { AppDiagnostics.recordError(source, "Voice cleanup operation failed", error) }
 }
 
+private inline fun quietly(action: () -> Unit) = quietlyLogged("VoiceMemo", action)
+
 data class VoiceMemoState(
     val recording: Boolean = false,
     val paused: Boolean = false,
