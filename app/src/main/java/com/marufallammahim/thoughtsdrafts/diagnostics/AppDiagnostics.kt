@@ -7,6 +7,11 @@ import java.io.StringWriter
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /** Offline bounded diagnostics. Callers must supply metadata only, never private user content. */
 object AppDiagnostics {
@@ -15,6 +20,8 @@ object AppDiagnostics {
     private const val SEPARATOR = "\n--- ENTRY ---\n"
     private val lock = Any()
     private val entries = ArrayDeque<String>()
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Volatile private var initializationJob: Job? = null
     @Volatile private var initialized = false
     @Volatile private var lastUpdated = 0L
     private var logFile: java.io.File? = null
@@ -31,19 +38,29 @@ object AppDiagnostics {
                 val versionCode = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
                 "${info.versionName ?: "unknown"} ($versionCode)"
             } catch (_: Exception) { "unknown" }
-            loadLocked()
-            initialized = true
+            initializationJob = ioScope.launch {
+                synchronized(lock) {
+                    loadLocked()
+                    initialized = true
+                }
+            }
             val previous = Thread.getDefaultUncaughtExceptionHandler()
             Thread.setDefaultUncaughtExceptionHandler { thread, error ->
                 try {
                     val trace = StringWriter().also { error.printStackTrace(PrintWriter(it)) }.toString()
-                    synchronized(lock) {
-                        appendLocked(
-                            "${timestamp()} | CRASH | version=$appVersion | api=${Build.VERSION.SDK_INT} | " +
-                                "device=${Build.MANUFACTURER}/${Build.MODEL} | thread=${thread.name} | " +
-                                "exception=${error.javaClass.name}: ${error.message ?: "(no message)"}\n$trace"
-                        )
-                    }
+                    val writer = Thread({
+                        synchronized(lock) {
+                            ensureLoadedLocked()
+                            appendLocked(
+                                "${timestamp()} | CRASH | version=$appVersion | api=${Build.VERSION.SDK_INT} | " +
+                                    "device=${Build.MANUFACTURER}/${Build.MODEL} | thread=${thread.name} | " +
+                                    "exception=${error.javaClass.name}: ${error.message ?: "(no message)"}\n$trace"
+                            )
+                            persistLocked()
+                        }
+                    }, "thoughtsdrafts-crash-log-writer").apply { isDaemon = true }
+                    writer.start()
+                    writer.join(1_500L)
                 } catch (persistenceError: Exception) {
                     android.util.Log.e("ThoughtsDraftsDiagnostics", "Could not persist crash report", persistenceError)
                 }
@@ -60,41 +77,51 @@ object AppDiagnostics {
         append("ERROR | ${sanitize(source)} | ${sanitize(message)}" + if (trace.isBlank()) "" else "\n$trace")
     }
 
-    fun readReport(): String = synchronized(lock) {
-        ensureLoadedLocked()
-        entries.joinToString(SEPARATOR)
-    }
+    fun readReport(): String = synchronized(lock) { entries.joinToString(SEPARATOR) }
 
-    fun entryCount(): Int = synchronized(lock) {
-        ensureLoadedLocked()
-        entries.size
-    }
+    fun entryCount(): Int = synchronized(lock) { entries.size }
 
     fun lastUpdatedLabel(): String = synchronized(lock) {
         if (lastUpdated == 0L) "No entries" else SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(lastUpdated))
     }
 
-    fun clear() = synchronized(lock) {
-        entries.clear()
-        lastUpdated = System.currentTimeMillis()
-        persistLocked()
+    fun clear() {
+        ioScope.launch {
+            initializationJob?.join()
+            synchronized(lock) {
+                ensureLoadedLocked()
+                entries.clear()
+                lastUpdated = System.currentTimeMillis()
+                persistLocked()
+            }
+        }
     }
 
-    private fun append(value: String) = synchronized(lock) {
-        ensureLoadedLocked()
-        appendLocked("${timestamp()} | $value")
+    private fun append(value: String) {
+        ioScope.launch {
+            initializationJob?.join()
+            synchronized(lock) {
+                ensureLoadedLocked()
+                appendLocked("${timestamp()} | $value")
+                persistLocked()
+            }
+        }
     }
 
     private fun appendLocked(value: String) {
         entries.addLast(value)
         while (entries.isNotEmpty() && (entries.size > MAX_ENTRIES || encodedSizeLocked() > MAX_BYTES)) entries.removeFirst()
         lastUpdated = System.currentTimeMillis()
-        persistLocked()
     }
 
     private fun encodedSizeLocked(): Int = entries.sumOf { it.toByteArray(Charsets.UTF_8).size + SEPARATOR.length }
 
-    private fun ensureLoadedLocked() { if (!initialized && logFile != null) loadLocked() }
+    private fun ensureLoadedLocked() {
+        if (!initialized && logFile != null) {
+            loadLocked()
+            initialized = true
+        }
+    }
 
     private fun loadLocked() {
         val file = logFile ?: return
