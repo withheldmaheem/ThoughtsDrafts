@@ -107,6 +107,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.marufallammahim.thoughtsdrafts.data.AppPreferences
 import com.marufallammahim.thoughtsdrafts.data.BackupFormat
 import com.marufallammahim.thoughtsdrafts.data.BackupRestorePreview
+import com.marufallammahim.thoughtsdrafts.data.RichNoteDocument
 import com.marufallammahim.thoughtsdrafts.data.NoteEntity
 import com.marufallammahim.thoughtsdrafts.data.ProjectEntity
 import com.marufallammahim.thoughtsdrafts.data.TransactionEntity
@@ -826,6 +827,7 @@ fun ThoughtsDraftsAppV3(
                             onVaultSave = viewModel::saveVaultNote,
                             onVaultDelete = viewModel::deleteVaultNote,
                             openVaultSection = openVaultSection,
+                            onCloseVault = { openVaultSection = false },
                             backupMessage = backupMessage,
                             restoreInProgress = restoreInProgress,
                             onBackupExport = onBackupExport,
@@ -1169,6 +1171,7 @@ private fun V3SettingsContent(
     onVaultSave: suspend (String, String?) -> Unit,
     onVaultDelete: suspend (String) -> Unit,
     openVaultSection: Boolean,
+    onCloseVault: () -> Unit,
     backupMessage: String?,
     onBackupExport: (BackupFormat, String?) -> Unit,
     onBackupImport: (BackupFormat, String?) -> Unit,
@@ -1190,9 +1193,18 @@ private fun V3SettingsContent(
     val voiceMemoBytes = remember { context.filesDir.walkTopDown().filter { it.isFile && (it.path.contains("voice", true) || it.path.contains("memo", true)) }.sumOf { it.length() } }
     val scope = rememberCoroutineScope()
     val settingsListState = rememberLazyListState()
-    LaunchedEffect(openVaultSection) {
-        if (openVaultSection) settingsListState.animateScrollToItem(2)
-    }
+    if (openVaultSection) {
+        V3VaultScreen(
+            vaultUnlocked = vaultUnlocked,
+            vaultMessage = vaultMessage,
+            vaultNotes = vaultNotes,
+            onUnlock = onVaultUnlock,
+            onLock = onVaultLock,
+            onSave = onVaultSave,
+            onDelete = onVaultDelete,
+            onBack = onCloseVault
+        )
+    } else {
     LazyColumn(state = settingsListState, modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 90.dp)) {
         item {
             SettingsCardV3("Library") {
@@ -1349,6 +1361,7 @@ private fun V3SettingsContent(
         }
 
     }
+    }
 
     vaultDeleteId?.let { id ->
         AlertDialog(
@@ -1361,6 +1374,157 @@ private fun V3SettingsContent(
     }
 
 }
+
+@Composable
+private fun V3VaultScreen(
+    vaultUnlocked: Boolean,
+    vaultMessage: String?,
+    vaultNotes: List<VaultNoteContent>,
+    onUnlock: () -> Unit,
+    onLock: () -> Unit,
+    onSave: suspend (String, String?) -> Unit,
+    onDelete: suspend (String) -> Unit,
+    onBack: () -> Unit
+) {
+    val colors = LocalThoughtsDraftsColors.current
+    val scope = rememberCoroutineScope()
+    var search by rememberSaveable { mutableStateOf("") }
+    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var title by rememberSaveable { mutableStateOf("") }
+    var tags by rememberSaveable { mutableStateOf("") }
+    var body by rememberSaveable { mutableStateOf("") }
+    var deleteId by remember { mutableStateOf<String?>(null) }
+    var actionError by remember { mutableStateOf<String?>(null) }
+    val filteredNotes by remember(vaultNotes, search) {
+        derivedStateOf {
+            vaultNotes.filter { note ->
+                val decoded = note.content?.let { runCatching { VaultNotePayload.decode(it) }.getOrNull() }
+                search.isBlank() || decoded?.title.orEmpty().contains(search, true) ||
+                    decoded?.tags.orEmpty().contains(search, true) ||
+                    decoded?.body?.let(RichNoteDocument::toPlainText).orEmpty().contains(search, true)
+            }
+        }
+    }
+
+    Column(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 48.dp)) { Text("Back") }
+            Text("Vault Notes", Modifier.weight(1f), color = colors.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            if (vaultUnlocked) TextButton(onClick = onLock, modifier = Modifier.heightIn(min = 48.dp)) { Text("Lock") }
+        }
+        if (!vaultUnlocked) {
+            Spacer(Modifier.height(24.dp))
+            Text("Your private notes are encrypted and hidden while the Vault is locked.", color = colors.mutedInk)
+            Button(onClick = onUnlock, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Unlock Vault") }
+            vaultMessage?.let { Text(it, color = colors.mutedInk) }
+        } else if (editingId != null || editingId == NEW_VAULT_NOTE_ID) {
+            Text(if (editingId == NEW_VAULT_NOTE_ID) "New private note" else "Edit private note", color = colors.ink, fontWeight = FontWeight.SemiBold)
+            OutlinedTextField(value = title, onValueChange = { title = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Title") })
+            OutlinedTextField(value = tags, onValueChange = { tags = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Tags") })
+            OutlinedTextField(
+                value = body,
+                onValueChange = { body = it },
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                label = { Text("Private note") },
+                minLines = 8
+            )
+            actionError?.let { Text(it, color = colors.coral) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { editingId = null; title = ""; tags = ""; body = ""; actionError = null }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
+                Button(
+                    enabled = body.isNotBlank(),
+                    onClick = {
+                        scope.launch {
+                            try {
+                                val richBody = RichNoteDocument.fromMarkdown(body).encode()
+                                onSave(VaultNotePayload.encode(title, richBody, tags), editingId?.takeUnless { it == NEW_VAULT_NOTE_ID })
+                                editingId = null
+                                title = ""
+                                tags = ""
+                                body = ""
+                                actionError = null
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (error: Exception) {
+                                AppDiagnostics.recordError("Vault", "Private note save failed", error)
+                                actionError = error.message ?: "Private note could not be saved"
+                            }
+                        }
+                    },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                ) { Text("Save encrypted") }
+            }
+        } else {
+            OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Search private notes") })
+            Button(onClick = { editingId = NEW_VAULT_NOTE_ID; title = ""; tags = ""; body = ""; actionError = null }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("New private note") }
+            if (vaultNotes.isEmpty()) {
+                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { Text("No private notes yet.", color = colors.mutedInk) }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(9.dp),
+                    contentPadding = PaddingValues(bottom = 16.dp)
+                ) {
+                    items(filteredNotes, key = { it.id }, contentType = { "vault-note" }) { note ->
+                        val decoded = remember(note.id, note.content) {
+                            note.content?.let { runCatching { VaultNotePayload.decode(it) }.getOrNull() }
+                        }
+                        Column(
+                            Modifier.fillMaxWidth().border(1.dp, colors.border, RoundedCornerShape(8.dp))
+                                .background(colors.surface, RoundedCornerShape(8.dp)).padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(decoded?.title?.ifBlank { null } ?: "Private note", color = colors.ink, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                decoded?.body?.let(RichNoteDocument::toPlainText) ?: note.error ?: "Encrypted note unavailable",
+                                color = colors.mutedInk,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (decoded?.tags.orEmpty().isNotBlank()) Text(decoded?.tags.orEmpty(), color = colors.mutedInk, fontSize = 11.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(enabled = decoded != null, onClick = {
+                                    editingId = note.id
+                                    title = decoded?.title.orEmpty()
+                                    tags = decoded?.tags.orEmpty()
+                                    body = decoded?.body?.let(RichNoteDocument::toPlainText).orEmpty()
+                                    actionError = null
+                                }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Edit") }
+                                TextButton(onClick = { deleteId = note.id }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Delete", color = colors.coral) }
+                            }
+                        }
+                    }
+                }
+            }
+            vaultMessage?.let { Text(it, color = colors.mutedInk) }
+            actionError?.let { Text(it, color = colors.coral) }
+        }
+    }
+
+    deleteId?.let { id ->
+        AlertDialog(
+            onDismissRequest = { deleteId = null },
+            title = { Text("Delete private note?") },
+            text = { Text("This permanently deletes the encrypted note.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    deleteId = null
+                    scope.launch {
+                        try { onDelete(id) }
+                        catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                        catch (error: Exception) {
+                            AppDiagnostics.recordError("Vault", "Private note delete failed", error)
+                            actionError = error.message ?: "Private note could not be deleted"
+                        }
+                    }
+                }) { Text("Delete", color = colors.coral) }
+            },
+            dismissButton = { TextButton(onClick = { deleteId = null }) { Text("Cancel") } }
+        )
+    }
+}
+
+private const val NEW_VAULT_NOTE_ID = "__new_vault_note__"
 
 @Composable
 private fun SettingsCardV3(title: String, content: @Composable ColumnScope.() -> Unit) {
