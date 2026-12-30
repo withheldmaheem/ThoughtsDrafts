@@ -3,7 +3,7 @@ package com.marufallammahim.thoughtsdrafts
 import android.os.Bundle
 import android.content.Intent
 import android.view.WindowManager
-import androidx.activity.compose.setContent
+import androidx.activity.ComponentActivity\nimport androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -16,7 +16,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.setValue
 import androidx.core.view.WindowInsetsControllerCompat
-import androidx.fragment.app.FragmentActivity
+import androidx.biometric.AuthenticationResult\nimport androidx.biometric.AuthenticationResultCallback\nimport androidx.biometric.registerForAuthenticationResult
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -42,13 +42,43 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class MainActivity : FragmentActivity() {
+class MainActivity : ComponentActivity() {
     private val notesViewModel: NotesViewModel by viewModels()
     private lateinit var userPreferences: UserPreferences
     private var reminderNoteId by mutableStateOf<String?>(null)
     private var widgetAction by mutableStateOf<String?>(null)
     private val vaultSession = VaultSession.appSession
     private val vaultAutoLock = VaultAutoLockObserver(vaultSession)
+    private val vaultAuthenticationLauncher = registerForAuthenticationResult(
+        object : AuthenticationResultCallback {
+            override fun onAuthResult(result: AuthenticationResult) {
+                when (result) {
+                    is AuthenticationResult.Success -> vaultSession.unlock()
+                    is AuthenticationResult.Error -> {
+                        val message = result.errString.toString().ifBlank {
+                            "Vault authentication was not completed."
+                        }
+                        AppDiagnostics.recordError(
+                            "Vault",
+                            "Biometric authentication finished with error code ${result.errorCode}",
+                            IllegalStateException(message)
+                        )
+                        vaultSession.report(message)
+                    }
+                    is AuthenticationResult.CustomFallbackSelected -> {
+                        vaultSession.report("Vault authentication was cancelled.")
+                    }
+                }
+            }
+
+            override fun onAuthAttemptFailed() {
+                // The system prompt already presents its own retry feedback.
+            }
+        }
+    )
+    private val vaultAuthenticator by lazy(LazyThreadSafetyMode.NONE) {
+        BiometricVaultAuthenticator(this, vaultAuthenticationLauncher)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -206,8 +236,8 @@ class MainActivity : FragmentActivity() {
                         if (!preferences.biometricLock) {
                             vaultSession.unlock()
                         } else {
-                            BiometricVaultAuthenticator(this).authenticate { success, message ->
-                                if (success) vaultSession.unlock() else vaultSession.report(message)
+                            vaultAuthenticator.authenticate { message ->
+                                vaultSession.report(message)
                             }
                         }
                     },
