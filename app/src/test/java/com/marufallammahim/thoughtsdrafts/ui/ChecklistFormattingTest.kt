@@ -27,6 +27,28 @@ class ChecklistFormattingTest {
         assertEquals(7, updated?.selection?.start)
     }
 
+    @Test fun softKeyboardBackspaceAtChecklistStartRemovesWholePrefix() {
+        val previous = TextFieldValue("Before\n- [ ] Task", TextRange(13))
+        val current = TextFieldValue("Before\n- [ ]Task", TextRange(12))
+        val recovered = ChecklistFormatting.recoverBackspaceFromIme(previous, current)
+        assertEquals("Before\nTask", recovered?.text)
+        assertEquals(7, recovered?.selection?.start)
+    }
+
+    @Test fun checklistEnterDoesNotRewriteImeComposition() {
+        val composing = TextFieldValue("  - [ ] Task\n", TextRange(14), TextRange(8, 14))
+        assertEquals(composing, ChecklistFormatting.continueChecklistOnEnter(composing))
+    }
+
+    @Test fun collapsedInlineFormatRemainsActiveAndCanBeToggledOffAfterTyping() {
+        val started = EditorFormatting.apply(TextFieldValue("", TextRange(0)), "==")
+        assertEquals("====", started.text)
+        val typed = TextFieldValue("==marked==", TextRange(8))
+        val toggledOff = EditorFormatting.apply(typed, "==")
+        assertEquals("marked", toggledOff.text)
+        assertEquals(6, toggledOff.selection.start)
+    }
+
     @Test fun backspaceAwayFromChecklistContentStartDoesNothing() {
         assertNull(ChecklistFormatting.backspaceAtChecklistStart(TextFieldValue("- [ ] Task", TextRange(9))))
     }
