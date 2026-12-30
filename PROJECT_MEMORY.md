@@ -259,3 +259,15 @@ Root cause: icon symbol unavailable through the declared Material icons artifact
 - Keep main, feat/v3-reader-editor-transactions and feat/v4-editor-ux-normalize untouched.
 - Keep R8 minification and resource shrinking disabled until complete keep rules are validated with Release assembly.
 - Device-only verification is not complete merely because JVM tests, lint, Android-test compilation or APK assembly pass.
+
+
+## Stability/editor branch update — 2026-12-31
+
+- Active work branch: `fix/v5-master-stability-editor-ux`; never push implementation changes directly to `main`.
+- Protected boundary: Room schema snapshots `1.json`–`5.json`, `data/BackupCodec.kt`, `security/VaultCrypto.kt`, and Room database `version = 5`.
+- Existing work includes the versioned `RichNoteDocument` data model, plain-text preview conversion, FTS-to-LIKE fallback, active/archived Flow recovery, transaction amount guards, local diagnostics, and inline voice memo recording/playback.
+- Diagnostics file load/write/clear operations are dispatched through `Dispatchers.IO`; in-memory report reads are synchronous and do not perform disk I/O. Crash persistence uses a dedicated background writer.
+- Voice memo playback uses `MediaPlayer.prepareAsync()` and listeners; the player remains thread-confined to its creation/callback thread.
+- The settings diagnostics copy action uses Compose `LocalClipboard`/suspending clipboard APIs.
+- Current work is not yet a 100% release: complete WYSIWYG behavior, full-screen Vault UI, broader tests, full docs audit, final CI, and physical device QA remain gates. Do not mark them complete without code/log evidence.
+- Excluded features remain excluded: Mind map, Image/Gallery, Doodle.
