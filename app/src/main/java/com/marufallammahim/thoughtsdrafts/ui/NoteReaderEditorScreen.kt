@@ -987,7 +987,7 @@ internal object RichNoteVisualTransformation : androidx.compose.ui.text.input.Vi
     private val underlinePattern = Regex("__(.*?)__")
     private val highlightPattern = Regex("==(.*?)==")
     private val accentPattern = Regex("\\^\\^(.*?)\\^\\^")
-    private val tildeItalicPattern = Regex("~(.*?)~")
+    private val tildeItalicPattern = Regex("(?<!~)~([^~]+)~(?!~)")
     private val italicPattern = Regex("(?<!_)_([^_]+)_(?!_)")
     override fun filter(text: androidx.compose.ui.text.AnnotatedString): androidx.compose.ui.text.input.TransformedText {
         val output = text.text.toCharArray()
@@ -1044,9 +1044,11 @@ internal object RichNoteVisualTransformation : androidx.compose.ui.text.input.Vi
             if (match.groupValues[1].isNotEmpty()) styles += Triple(match.range.first + 2, match.range.last - 1, androidx.compose.ui.text.SpanStyle(color = Color(0xFFB45309)))
         }
         tildeItalicPattern.findAll(source).forEach { match ->
-            for (index in match.range.first until match.range.first + 2) output[index] = '\u200B'
-            for (index in match.range.last - 1..match.range.last) output[index] = '\u200B'
-            if (match.groupValues[1].isNotEmpty()) styles += Triple(match.range.first + 2, match.range.last - 1, androidx.compose.ui.text.SpanStyle(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic))
+            if (match.range.first in output.indices && match.range.last in output.indices && match.range.last > match.range.first + 1) {
+                output[match.range.first] = '\u200B'
+                output[match.range.last] = '\u200B'
+                styles += Triple(match.range.first + 1, match.range.last, androidx.compose.ui.text.SpanStyle(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic))
+            }
         }
         italicPattern.findAll(source).forEach { match ->
             output[match.range.first] = '\u200B'
