@@ -3,7 +3,8 @@ package com.marufallammahim.thoughtsdrafts
 import android.os.Bundle
 import android.content.Intent
 import android.view.WindowManager
-import androidx.activity.ComponentActivity\nimport androidx.activity.compose.setContent
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -16,7 +17,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.setValue
 import androidx.core.view.WindowInsetsControllerCompat
-import androidx.biometric.AuthenticationResult\nimport androidx.biometric.AuthenticationResultCallback\nimport androidx.biometric.registerForAuthenticationResult
+import androidx.biometric.AuthenticationResult
+import androidx.biometric.AuthenticationResultCallback
+import androidx.biometric.registerForAuthenticationResult
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
