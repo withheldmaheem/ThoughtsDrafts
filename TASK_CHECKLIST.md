@@ -482,3 +482,10 @@ Implementation and CI checks are marked [x] where verified. Device/instrumentati
 - [ ] Perform Xiaomi/MIUI physical-device QA.
 
 Do not mark any unchecked item complete based on source inspection alone. Do not add Mind map, Image/Gallery, or Doodle.
+
+### Vault UI progress
+
+- [x] Dedicated full-screen Vault Notes list, search, create/edit/delete actions, lock action, and Back navigation are implemented.
+- [x] Vault save/delete actions use the existing encrypted repository path; existing rich body is preserved for metadata-only edits.
+- [ ] Full WYSIWYG rich editor inside Vault (selection styles, persistent typing styles, history, IME/checklist behavior).
+- [ ] Verify `FLAG_SECURE` transitions on real devices and across Activity lifecycle/configuration changes.
