@@ -8,7 +8,6 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import com.marufallammahim.thoughtsdrafts.data.RichNoteDocument
-import com.marufallammahim.thoughtsdrafts.data.RichBlockType
 
 data class ChecklistLine(val lineIndex: Int, val text: String, val checked: Boolean)
 
@@ -18,6 +17,7 @@ object NotePresentation {
     private val checklistTogglePrefix = Regex("^(\\s*-\\s+\\[)([ xX])(\\]\\s+)")
     private val bulletPrefix = Regex("^-\\s+")
     private val headingLine = Regex("^(#{1,3})\\s+")
+    private val italicCleanToken = Regex("(?<!\\w)_([^_]+)_(?!\\w)")
     private val inlineMarkdownToken = Regex("\\*\\*(.*?)\\*\\*|__(.*?)__|==(.*?)==|\\^\\^(.*?)\\^\\^|(?<!_)_([^_]+)_(?!_)|\\x60([^\\x60]+)\\x60")
 
     fun cleanMarkdownLine(line: String): String {
