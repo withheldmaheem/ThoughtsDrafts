@@ -1,5 +1,7 @@
 package com.marufallammahim.thoughtsdrafts.ui
 
+import androidx.compose.ui.graphics.Color
+
 data class NoteColorChoice(val key: String, val label: String, val hex: String)
 data class NoteColorSelection(val backgroundKey: String, val textKey: String)
 
