@@ -99,3 +99,12 @@ Home supports long-press multi-select with batch pin/color/project/archive/delet
 - Debug CI runs JVM tests, Android-test source compilation, lint and Debug APK assembly; Release assembly runs separately after Debug KSP.
 - Android-test source compilation is not instrumentation execution. Physical-device/emulator checks for voice recording, playback, audio focus, waveform motion, widgets, reminders, Room migrations, Vault lock timing, Animator scale 0, TalkBack and font scaling remain pending until actually performed.
 - Debug APK artifact upload is enabled for feat/ui-ux-and-audit-fixes pushes. Release signing remains optional; a successful unsigned Release assembly is not store-ready.
+
+
+## Implementation status — 2026-12-31
+
+The active stability/editor work is being developed on `fix/v5-master-stability-editor-ux`; `main` remains the protected baseline. The current implementation includes a versioned rich-note document codec and plain-text preview conversion, FTS search with LIKE fallback, cancellation-safe active/archived note flow recovery, local bounded diagnostics, inline voice memo recording/playback, and the existing encrypted Vault repository.
+
+**Not yet complete or device-verified:** the full WYSIWYG editing toolbar/history and IME edge cases, a dedicated full-screen Vault list/editor, the complete inline recording waveform/pill interaction, all root-documentation audit details, final all-green CI, and Xiaomi/MIUI physical-device QA. The Vault must not be described as a full-screen private editor until that screen is implemented. No Mind map, Image/Gallery, or Doodle feature is included.
+
+Room remains at database version 5. The checked-in schema snapshots, `data/BackupCodec.kt`, and `security/VaultCrypto.kt` are protected from edits in this workstream.
