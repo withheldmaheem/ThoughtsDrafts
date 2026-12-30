@@ -15,7 +15,10 @@ data class ChecklistLine(val lineIndex: Int, val text: String, val checked: Bool
 object NotePresentation {
     private val headingPrefix = Regex("^#{1,3}\\s+")
     private val checklistPrefix = Regex("^\\s*-\\s+\\[([ xX])\\]\\s+")
+    private val checklistTogglePrefix = Regex("^(\\s*-\\s+\\[)([ xX])(\\]\\s+)")
     private val bulletPrefix = Regex("^-\\s+")
+    private val headingLine = Regex("^(#{1,3})\\s+")
+    private val inlineMarkdownToken = Regex("\\*\\*(.+?)\\*\\*|_([^_]+)_|\\x60([^\\x60]+)\\x60")
 
     fun cleanMarkdownLine(line: String): String {
         val withoutHeading = line.trimStart().replaceFirst(headingPrefix, "")
@@ -44,8 +47,9 @@ object NotePresentation {
     fun toggleChecklistLine(body: String, lineIndex: Int, checked: Boolean): String {
         val lines = body.lines().toMutableList()
         if (lineIndex !in lines.indices || !checklistPrefix.containsMatchIn(lines[lineIndex])) return body
-        lines[lineIndex] = if (checked) lines[lineIndex].replaceFirst(Regex("^- \\[ \\]"), "- [x]")
-            else lines[lineIndex].replaceFirst(Regex("^- \\[[xX]\\]"), "- [ ]")
+        val match = checklistTogglePrefix.find(lines[lineIndex]) ?: return body
+        val statusRange = match.groups[2]?.range ?: return body
+        lines[lineIndex] = lines[lineIndex].replaceRange(statusRange, if (checked) "x" else " ")
         return lines.joinToString("\n")
     }
 
@@ -60,14 +64,13 @@ object NotePresentation {
 
     fun markdownAnnotatedLine(line: String): AnnotatedString = buildAnnotatedString {
         var source = line
-        val heading = Regex("^#{1,3}\\s+").find(source)
+        val heading = headingLine.find(source)
         if (heading != null) source = source.removeRange(heading.range)
         val isBullet = source.startsWith("- ")
         if (isBullet) source = source.removePrefix("- ")
         if (isBullet) append("•  ")
-        val token = Regex("\\*\\*(.+?)\\*\\*|_([^_]+)_|\\x60([^\\x60]+)\\x60")
         var cursor = 0
-        token.findAll(source).forEach { match ->
+        inlineMarkdownToken.findAll(source).forEach { match ->
             append(source.substring(cursor, match.range.first))
             when {
                 match.groups[1] != null -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(match.groupValues[1]) }
