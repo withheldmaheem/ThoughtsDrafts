@@ -22,4 +22,15 @@ class NotePresentationTest {
         assertEquals(5, annotated.spanStyles.first().end)
     }
 
+    @Test fun nestedChecklistTogglePreservesIndentationAndSiblingRows() {
+        val body = "Parent\\n  - [ ] Nested task\\n  - [x] Done"
+        assertEquals("Parent\\n  - [x] Nested task\\n  - [x] Done", NotePresentation.toggleChecklistLine(body, 1, true))
+    }
+
+    @Test fun checklistExtractionHandlesIndentedRows() {
+        val items = NotePresentation.checklist("  - [ ] Nested\\n- [x] Root")
+        assertEquals(listOf("Nested", "Root"), items.map { it.text })
+        assertEquals(listOf(false, true), items.map { it.checked })
+    }
+
 }
