@@ -85,6 +85,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.app.ActivityCompat
 import com.marufallammahim.thoughtsdrafts.data.NoteEntity
+import com.marufallammahim.thoughtsdrafts.data.RichNoteDocument
 import com.marufallammahim.thoughtsdrafts.security.VaultNotePayload
 import androidx.core.app.NotificationManagerCompat
 import com.marufallammahim.thoughtsdrafts.data.ProjectEntity
@@ -108,7 +109,6 @@ import java.util.UUID
 import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import com.marufallammahim.thoughtsdrafts.media.friendlyVoiceMemoLabel
 import android.media.MediaMetadataRetriever
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -132,6 +132,7 @@ fun NoteReaderEditorScreen(
     onDeletePermanently: suspend (String) -> Unit,
     onVaultUnlock: () -> Unit,
     initialBody: String = "",
+    initialProjectId: String? = null,
     startAudioPanel: Boolean = false,
     onBack: () -> Unit,
     onTagClick: (String) -> Unit = {}
@@ -149,7 +150,7 @@ fun NoteReaderEditorScreen(
     var paperColorKey by rememberSaveable(sessionId) { mutableStateOf(note?.paperColorKey ?: "DEFAULT") }
     var reminderAt by rememberSaveable(sessionId) { mutableStateOf(note?.reminderAt) }
     var pinned by rememberSaveable(sessionId) { mutableStateOf(note?.pinned ?: false) }
-    var projectId by rememberSaveable(sessionId) { mutableStateOf(note?.projectId) }
+    var projectId by rememberSaveable(sessionId) { mutableStateOf(note?.projectId ?: initialProjectId) }
     var noteId by rememberSaveable(sessionId) { mutableStateOf(note?.id ?: sessionId) }
     var initialized by rememberSaveable(sessionId) { mutableStateOf(note == null) }
     var historyEntries by rememberSaveable(sessionId) { mutableStateOf(listOf(note?.body ?: initialBody)) }
@@ -200,7 +201,8 @@ fun NoteReaderEditorScreen(
             voicePermissionDenied = false
             try {
                 microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-            } catch (_: IllegalStateException) {
+            } catch (error: IllegalStateException) {
+                AppDiagnostics.recordError("VoiceMemo", "Microphone permission launcher was not ready", error)
                 voicePermissionDenied = true
                 voicePermissionPermanentlyDenied = false
             }
@@ -468,7 +470,7 @@ fun NoteReaderEditorScreen(
                     Spacer(Modifier.height(6.dp))
                     val metadata = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(note?.updatedAt ?: System.currentTimeMillis()))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(metadata + " • " + body.length + " chars • " + saveStatus, color = animatedTextColor.copy(alpha = .68f), fontSize = 11.sp)
+                        Text(metadata + " • " + RichNoteDocument.toPlainText(body).length + " chars • " + saveStatus, color = animatedTextColor.copy(alpha = .68f), fontSize = 11.sp)
                         AnimatedVisibility(visible = reminderAt != null, enter = fadeIn(tween(160)) + scaleIn(tween(160)), exit = fadeOut(tween(120))) {
                             reminderAt?.let {
                             Surface(color = if (colors.isAmoled) colors.surface else PaperPalette.WarmIvory, shape = RoundedCornerShape(50)) {
@@ -630,7 +632,7 @@ fun NoteReaderEditorScreen(
                         modifier = Modifier.fillMaxWidth().heightIn(min = 300.dp).background(paperAccent.copy(alpha = .14f * bodyFlash.value), RoundedCornerShape(6.dp)).focusRequester(bodyFocus),
                         textStyle = MaterialTheme.typography.bodyLarge.copy(color = animatedTextColor, fontSize = 16.sp, lineHeight = 24.sp),
                         cursorBrush = SolidColor(animatedTextColor),
-                        decorationBox = { inner -> Column { if (body.isEmpty()) Text("Start typing...", color = animatedTextColor.copy(alpha = .50f), fontSize = 16.sp); inner() } }
+                        decorationBox = { inner -> Box(contentAlignment = Alignment.TopStart) { if (body.isEmpty()) Text("Start typing...", color = animatedTextColor.copy(alpha = .50f), fontSize = 16.sp); inner() } }
                     )
                     Spacer(Modifier.height(70.dp))
                 }
@@ -645,7 +647,10 @@ fun NoteReaderEditorScreen(
                         if (voicePermissionPermanentlyDenied) {
                             TextButton(onClick = {
                                 val settingsIntent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))
-                                try { context.startActivity(settingsIntent) } catch (_: Exception) { }
+                                try { context.startActivity(settingsIntent) } catch (error: Exception) {
+                                    AppDiagnostics.recordError("VoiceMemo", "Could not open app settings", error)
+                                    voicePermissionDenied = true
+                                }
                             }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Open Settings", color = colors.coral) }
                         } else {
                             TextButton(onClick = ::requestVoicePanel, modifier = Modifier.heightIn(min = 48.dp)) { Text("Try again", color = colors.coral) }
@@ -908,7 +913,7 @@ private fun VoiceMemoPlaybackRowV3(path: String) {
             } catch (_: Exception) {
                 0L
             } finally {
-                try { retriever.release() } catch (_: Exception) { }
+                try { retriever.release() } catch (error: Exception) { AppDiagnostics.recordError("VoiceMemo", "Metadata retriever release failed", error) }
             }
         }
         durationLabel = "%d:%02d".format(java.util.Locale.getDefault(), duration / 60_000L, (duration / 1_000L) % 60L)
