@@ -18,7 +18,7 @@ object NotePresentation {
     private val checklistTogglePrefix = Regex("^(\\s*-\\s+\\[)([ xX])(\\]\\s+)")
     private val bulletPrefix = Regex("^-\\s+")
     private val headingLine = Regex("^(#{1,3})\\s+")
-    private val inlineMarkdownToken = Regex("\\*\\*(.+?)\\*\\*|_([^_]+)_|\\x60([^\\x60]+)\\x60")
+    private val inlineMarkdownToken = Regex("\\*\\*(.*?)\\*\\*|__(.*?)__|==(.*?)==|\\^\\^(.*?)\\^\\^|(?<!_)_([^_]+)_(?!_)|\\x60([^\\x60]+)\\x60")
 
     fun cleanMarkdownLine(line: String): String {
         val withoutHeading = line.trimStart().replaceFirst(headingPrefix, "")
@@ -60,7 +60,7 @@ object NotePresentation {
     fun deleteCheckedItems(body: String): String = body.lines().filterNot { line ->
         checklistPrefix.find(line)?.groupValues?.get(1)?.equals("x", true) == true
     }.joinToString("\n").trimEnd()
-    fun headingLevel(line: String): Int = Regex("^(#{1,3})\\s+").find(line)?.groupValues?.get(1)?.length ?: 0
+    fun headingLevel(line: String): Int = headingLine.find(line)?.groupValues?.get(1)?.length ?: 0
 
     fun markdownAnnotatedLine(line: String): AnnotatedString = buildAnnotatedString {
         var source = line
@@ -74,8 +74,11 @@ object NotePresentation {
             append(source.substring(cursor, match.range.first))
             when {
                 match.groups[1] != null -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(match.groupValues[1]) }
-                match.groups[2] != null -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(match.groupValues[2]) }
-                else -> withStyle(SpanStyle(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)) { append(match.groupValues[3]) }
+                match.groups[2] != null -> withStyle(SpanStyle(textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline)) { append(match.groupValues[2]) }
+                match.groups[3] != null -> withStyle(SpanStyle(background = Color(0x55FFE082))) { append(match.groupValues[3]) }
+                match.groups[4] != null -> withStyle(SpanStyle(color = Color(0xFFB45309))) { append(match.groupValues[4]) }
+                match.groups[5] != null -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(match.groupValues[5]) }
+                else -> withStyle(SpanStyle(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)) { append(match.groupValues[6]) }
             }
             cursor = match.range.last + 1
         }
