@@ -1389,21 +1389,23 @@ private fun V3VaultScreen(
     var actionError by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(editingId) { bodyHistory = EditorTextHistory(bodyValue.text) }
     val decodedVaultNotes by produceState(
-        initialValue = emptyList<Pair<VaultNoteContent, VaultNotePayload?>>(),
+        initialValue = emptyList<Triple<VaultNoteContent, VaultNotePayload?, String>>(),
         key1 = vaultNotes
     ) {
         value = withContext(Dispatchers.Default) {
             vaultNotes.map { note ->
-                note to note.content?.let { runCatching { VaultNotePayload.decode(it) }.getOrNull() }
+                val payload = note.content?.let { runCatching { VaultNotePayload.decode(it) }.getOrNull() }
+                val plainBody = payload?.body?.let { RichNoteDocument.toPlainText(it) }.orEmpty()
+                Triple(note, payload, plainBody)
             }
         }
     }
     val filteredNotes by remember(decodedVaultNotes, search) {
         derivedStateOf {
-            decodedVaultNotes.filter { (note, decoded) ->
+            decodedVaultNotes.filter { (note, decoded, plainBody) ->
                 search.isBlank() || decoded?.title.orEmpty().contains(search, true) ||
                     decoded?.tags.orEmpty().contains(search, true) ||
-                    decoded?.body?.let { RichNoteDocument.toPlainText(it) }.orEmpty().contains(search, true)
+                    plainBody.contains(search, true)
             }
         }
     }
@@ -1474,7 +1476,7 @@ private fun V3VaultScreen(
                     onClick = {
                         scope.launch {
                             try {
-                                val richBody = if (!bodyChanged && originalBodyDocument.isNotBlank()) originalBodyDocument else RichNoteDocument.fromMarkdown(body).encode()
+                                val richBody = if (!bodyChanged && originalBodyDocument.isNotBlank()) originalBodyDocument else withContext(Dispatchers.Default) { RichNoteDocument.fromMarkdown(body).encode() }
                                 onSave(VaultNotePayload.encode(title, richBody, tags), editingId?.takeUnless { it == NEW_VAULT_NOTE_ID })
                                 editingId = null
                                 title = ""
@@ -1507,7 +1509,7 @@ private fun V3VaultScreen(
                     contentPadding = PaddingValues(bottom = 16.dp)
                 ) {
                     items(filteredNotes, key = { it.first.id }, contentType = { "vault-note" }) { entry ->
-                        val (note, decoded) = entry
+                        val (note, decoded, plainBody) = entry
                         Column(
                             Modifier.fillMaxWidth().border(1.dp, colors.border, RoundedCornerShape(8.dp))
                                 .background(colors.surface, RoundedCornerShape(8.dp)).padding(12.dp),
@@ -1515,7 +1517,7 @@ private fun V3VaultScreen(
                         ) {
                             Text(decoded?.title?.ifBlank { null } ?: "Private note", color = colors.ink, fontWeight = FontWeight.SemiBold)
                             Text(
-                                decoded?.body?.let { RichNoteDocument.toPlainText(it) } ?: note.error ?: "Encrypted note unavailable",
+                                plainBody.takeIf { decoded != null } ?: note.error ?: "Encrypted note unavailable",
                                 color = colors.mutedInk,
                                 maxLines = 3,
                                 overflow = TextOverflow.Ellipsis
@@ -1523,15 +1525,19 @@ private fun V3VaultScreen(
                             if (decoded?.tags.orEmpty().isNotBlank()) Text(decoded?.tags.orEmpty(), color = colors.mutedInk, fontSize = 11.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 TextButton(enabled = decoded != null, onClick = {
-                                    editingId = note.id
-                                    title = decoded?.title.orEmpty()
-                                    tags = decoded?.tags.orEmpty()
-                                    originalBodyDocument = decoded?.body.orEmpty()
-                                    val restoredBody = decoded?.body?.let { RichNoteDocument.toPlainText(it) }.orEmpty()
-                                    bodyValue = TextFieldValue(restoredBody, TextRange(restoredBody.length))
-                                    bodyHistory = EditorTextHistory(restoredBody)
-                                    bodyChanged = false
-                                    actionError = null
+                                    scope.launch {
+                                        val restoredBody = withContext(Dispatchers.Default) {
+                                            decoded?.body?.let { RichNoteDocument.toPlainText(it) }.orEmpty()
+                                        }
+                                        editingId = note.id
+                                        title = decoded?.title.orEmpty()
+                                        tags = decoded?.tags.orEmpty()
+                                        originalBodyDocument = decoded?.body.orEmpty()
+                                        bodyValue = TextFieldValue(restoredBody, TextRange(restoredBody.length))
+                                        bodyHistory = EditorTextHistory(restoredBody)
+                                        bodyChanged = false
+                                        actionError = null
+                                    }
                                 }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Edit") }
                                 TextButton(onClick = { deleteId = note.id }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Delete", color = colors.coral) }
                             }
