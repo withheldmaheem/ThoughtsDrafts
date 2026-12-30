@@ -26,7 +26,7 @@ object EditorFormatting {
         val text = value.text
         val start = minOf(value.selection.min, text.length)
         val end = minOf(value.selection.max, text.length)
-        if (marker == "**" || marker == "_") {
+        if (marker in setOf("**", "_", "__", "==", "^^")) {
             val selected = text.substring(start, end)
             val wrappedOutsideSelection = start >= marker.length && end + marker.length <= text.length &&
                 text.substring(start - marker.length, start) == marker &&
