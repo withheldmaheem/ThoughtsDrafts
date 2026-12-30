@@ -1387,6 +1387,7 @@ private fun V3VaultScreen(
     }
     var deleteId by remember { mutableStateOf<String?>(null) }
     var actionError by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(editingId) { bodyHistory = EditorTextHistory(bodyValue.text) }
     val filteredNotes by remember(vaultNotes, search) {
         derivedStateOf {
             vaultNotes.filter { note ->
