@@ -135,7 +135,7 @@ fun BatchBTodoContent(tasks: List<TaskEntity>, status: ContentStatus, onToggle: 
         BatchBStatus(status)
         if (tasks.isEmpty() && !status.loading && status.error == null) Text("No tasks yet. Add one above.", color = colors.mutedInk)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(tasks, key = { it.id }) { task ->
+            items(tasks, key = { it.id }, contentType = { "task" }) { task ->
                 val displayChecked = task.completed
                 val strikeProgress by animateFloatAsState(if (displayChecked) 1f else 0f, tween(MotionSpecs.CheckboxMillis), label = "todo-strike")
                 val textAlpha by animateFloatAsState(if (displayChecked) .5f else 1f, tween(MotionSpecs.CheckboxMillis), label = "todo-text-alpha")
@@ -317,7 +317,7 @@ fun BatchBProjectContent(
             }
             if (archivedProjects.isNotEmpty()) {
                 item { Text("Archived projects", color = colors.ink, fontWeight = FontWeight.Bold) }
-                items(archivedProjects, key = { "archived-" + it.id }) { p ->
+                items(archivedProjects, key = { "archived-" + it.id }, contentType = { "archived-project" }) { p ->
                     var unarchiving by remember(p.id) { mutableStateOf(false) }
                     val slideX = remember(p.id) { Animatable(0f) }
                     val rowAlpha = remember(p.id) { Animatable(1f) }
@@ -373,7 +373,7 @@ fun BatchBProjectContent(
             }
             if (selectedProjectId == null) item { Text("Recent Files", color = colors.ink, fontWeight = FontWeight.Bold) }
             if (selectedProjectId == null && recent.isEmpty()) item { Text("No recent notes.", color = colors.mutedInk) }
-            if (selectedProjectId == null) items(recent, key = { "recent-" + it.id }) { note ->
+            if (selectedProjectId == null) items(recent, key = { "recent-" + it.id }, contentType = { "recent-note" }) { note ->
                 Row(Modifier.fillMaxWidth().paperPress(onClick = { onOpen(note) })
                     .background(if (colors.isAmoled) colors.surface else Color(0xFFEFECE4), RoundedCornerShape(8.dp))
                     .padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
