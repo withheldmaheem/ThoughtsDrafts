@@ -81,6 +81,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -619,7 +624,12 @@ fun NoteReaderEditorScreen(
                     BasicTextField(
                         value = bodyValue,
                         onValueChange = { value -> updateBody(ChecklistFormatting.continueChecklistOnEnter(value)) },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 300.dp).background(paperAccent.copy(alpha = .14f * bodyFlash.value), RoundedCornerShape(6.dp)).focusRequester(bodyFocus),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 300.dp).background(paperAccent.copy(alpha = .14f * bodyFlash.value), RoundedCornerShape(6.dp)).focusRequester(bodyFocus).onPreviewKeyEvent { event ->
+                            if (event.type == KeyEventType.KeyDown && event.key == Key.Backspace) {
+                                val updated = ChecklistFormatting.backspaceAtChecklistStart(bodyValue)
+                                if (updated != null) { updateBody(updated); true } else false
+                            } else false
+                        },
                         textStyle = MaterialTheme.typography.bodyLarge.copy(color = animatedTextColor, fontSize = 16.sp, lineHeight = 24.sp),
                         cursorBrush = SolidColor(animatedTextColor),
                         visualTransformation = RichNoteVisualTransformation,
