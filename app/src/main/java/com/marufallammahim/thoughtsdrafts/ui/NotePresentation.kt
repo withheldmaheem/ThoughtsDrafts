@@ -24,9 +24,8 @@ object NotePresentation {
         val withoutHeading = line.trimStart().replaceFirst(headingPrefix, "")
         val withoutTask = withoutHeading.replaceFirst(checklistPrefix, "")
         val withoutBullet = withoutTask.replaceFirst(bulletPrefix, "")
-        return withoutBullet.replace("**", "").replace("__", "")
-            .replace("\u0060", "")
-            .replace(Regex("(?<!\\w)_([^_]+)_(?!\\w)"), "$1").trim()
+        return withoutBullet.replace("**", "").replace("__", "").replace("==", "").replace("^^", "")
+            .replace("\u0060", "").replace(italicCleanToken, "$1").trim()
     }
 
     fun homeCardTitle(title: String, body: String): String {
