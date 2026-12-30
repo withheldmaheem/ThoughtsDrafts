@@ -79,20 +79,39 @@ object EditorFormatting {
 
 /** Updates one checklist row by position; identical neighboring labels remain independent. */
 object ChecklistFormatting {
+    private val checklistLine = Regex("^(\\s*)- \\[(?: |x|X)\\] (.*)$")
+
     fun continueChecklistOnEnter(value: TextFieldValue): TextFieldValue {
         if (!value.selection.collapsed) return value
         val cursor = value.selection.end.coerceIn(0, value.text.length)
         if (cursor == 0 || value.text.getOrNull(cursor - 1) != '\n') return value
         val lineStart = value.text.lastIndexOf('\n', (cursor - 2).coerceAtLeast(0)).let { if (it < 0) 0 else it + 1 }
         val previousLine = value.text.substring(lineStart, cursor - 1)
-        val match = Regex("^- \\[(?: |x|X)\\] (.*)$").matchEntire(previousLine) ?: return value
-        return if (match.groupValues[1].isBlank()) {
+        val match = checklistLine.matchEntire(previousLine) ?: return value
+        val indent = match.groupValues[1]
+        val prefixLength = indent.length + 6
+        return if (match.groupValues[2].isBlank()) {
             val updated = value.text.removeRange(lineStart, cursor - 1)
             value.copy(text = updated, selection = TextRange((lineStart + 1).coerceAtMost(updated.length)), composition = null)
         } else {
-            val updated = value.text.substring(0, cursor) + "- [ ] " + value.text.substring(cursor)
-            value.copy(text = updated, selection = TextRange(cursor + 6), composition = null)
+            val prefix = indent + "- [ ] "
+            val updated = value.text.substring(0, cursor) + prefix + value.text.substring(cursor)
+            value.copy(text = updated, selection = TextRange(cursor + prefix.length), composition = null)
         }
+    }
+
+    /** Convert a checklist item to a paragraph when Backspace is pressed at its content start. */
+    fun backspaceAtChecklistStart(value: TextFieldValue): TextFieldValue? {
+        if (!value.selection.collapsed) return null
+        val cursor = value.selection.start.coerceIn(0, value.text.length)
+        val lineStart = value.text.lastIndexOf('\n', (cursor - 1).coerceAtLeast(0)).let { if (cursor == 0 || it < 0) 0 else it + 1 }
+        val lineEnd = value.text.indexOf('\n', cursor).let { if (it < 0) value.text.length else it }
+        val line = value.text.substring(lineStart, lineEnd)
+        val match = checklistLine.matchEntire(line) ?: return null
+        val contentStart = lineStart + match.groupValues[1].length + 6
+        if (cursor != contentStart) return null
+        val updated = value.text.removeRange(lineStart, contentStart)
+        return value.copy(text = updated, selection = TextRange(lineStart), composition = null)
     }
 
     fun toggleLine(body: String, targetIndex: Int, checked: Boolean): String {
@@ -101,12 +120,10 @@ object ChecklistFormatting {
         return lines.mapIndexed { index, line ->
             if (index != targetIndex) line
             else {
-                val label = when {
-                    line.startsWith("- [ ] ") -> line.removePrefix("- [ ] ")
-                    line.startsWith("- [x] ", ignoreCase = true) -> line.removeRange(0, 6)
-                    else -> line
-                }
-                (if (checked) "- [x] " else "- [ ] ") + label
+                val match = checklistLine.matchEntire(line)
+                val indent = match?.groupValues?.get(1).orEmpty()
+                val label = match?.groupValues?.get(2) ?: line
+                indent + (if (checked) "- [x] " else "- [ ] ") + label
             }
         }.joinToString("\n")
     }
