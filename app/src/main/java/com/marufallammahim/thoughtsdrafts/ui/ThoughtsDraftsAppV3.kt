@@ -815,6 +815,7 @@ fun ThoughtsDraftsAppV3(
                         V3Tab.SETTINGS -> V3SettingsContent(
                             preferences = preferences,
                             onChange = onPreferencesChange,
+                            onOpenArchived = { activeTab = V3Tab.HOME; filter = "Archived" },
                             vaultUnlocked = vaultUnlocked,
                             vaultMessage = vaultMessage,
                             onVaultUnlock = onVaultUnlock,
@@ -1157,6 +1158,7 @@ private fun QuickActionPill(label: String, icon: androidx.compose.ui.graphics.ve
 private fun V3SettingsContent(
     preferences: AppPreferences,
     onChange: ((AppPreferences) -> AppPreferences) -> Unit,
+    onOpenArchived: () -> Unit,
     vaultUnlocked: Boolean,
     vaultMessage: String?,
     onVaultUnlock: () -> Unit,
@@ -1187,9 +1189,18 @@ private fun V3SettingsContent(
     val scope = rememberCoroutineScope()
     val settingsListState = rememberLazyListState()
     LaunchedEffect(openVaultSection) {
-        if (openVaultSection) settingsListState.animateScrollToItem(1)
+        if (openVaultSection) settingsListState.animateScrollToItem(2)
     }
     LazyColumn(state = settingsListState, modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 90.dp)) {
+        item {
+            SettingsCardV3("Library") {
+                TextButton(onClick = onOpenArchived, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Icon(Icons.Outlined.Archive, contentDescription = null, tint = colors.ink)
+                    Text("Archived Notes", Modifier.weight(1f).padding(start = 8.dp), color = colors.ink)
+                    Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = colors.mutedInk)
+                }
+            }
+        }
         item {
             SettingsCardV3("Appearance") {
                 SettingLineV3("Theme", listOf("LIGHT" to "Light", "PAPER" to "Paper", "AMOLED" to "AMOLED"), preferences.theme) { value -> onChange { it.copy(theme = value) } }
