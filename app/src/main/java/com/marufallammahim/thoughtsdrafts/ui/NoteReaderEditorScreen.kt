@@ -485,7 +485,7 @@ fun NoteReaderEditorScreen(
                         }
                     }
                     if (tags.isNotBlank()) {
-                        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(Modifier.padding(top = 10.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             tags.split(',').map { it.trim() }.filter { it.isNotBlank() }.forEach { tag ->
                                 Surface(modifier = Modifier.clickable { onTagClick(tag) }, color = if (colors.isAmoled) colors.surface else PaperPalette.WarmIvory, shape = RoundedCornerShape(50)) {
                                     Text("#" + tag, Modifier.padding(horizontal = 8.dp, vertical = 4.dp), color = colors.ink, fontSize = 12.sp)
@@ -606,7 +606,7 @@ fun NoteReaderEditorScreen(
                         cursorBrush = SolidColor(animatedTextColor),
                         decorationBox = { inner -> Box { if (title.isEmpty()) Text("Title", color = animatedTextColor.copy(alpha = .50f), fontSize = 24.sp, fontWeight = FontWeight.Bold); inner() } }
                     )
-                    Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(note?.updatedAt ?: System.currentTimeMillis())) + " • " + body.length + " chars • " + saveStatus, color = animatedTextColor.copy(alpha = .68f), fontSize = 11.sp)
+                    Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(note?.updatedAt ?: System.currentTimeMillis())) + " • " + RichNoteDocument.toPlainText(body).length + " chars • " + saveStatus, color = animatedTextColor.copy(alpha = .68f), fontSize = 11.sp)
                     BasicTextField(
                         value = tags,
                         onValueChange = { tags = it },
@@ -649,7 +649,7 @@ fun NoteReaderEditorScreen(
                     }
                 }
                 AnimatedVisibility(visible = showAudioPanel, enter = expandVertically(tween(180)) + fadeIn(tween(160)), exit = shrinkVertically(tween(140)) + fadeOut(tween(110))) {
-                    VoiceMemoPanel(autoStart = showAudioPanel, onRequestPermission = ::requestVoicePanel, onRecordingStateChanged = { audioRecordingActive = it }, onSaved = { path ->
+                    VoiceMemoPanel(autoStart = showAudioPanel, onRequestPermission = ::requestVoicePanel, onRecordingStateChanged = { recording -> audioRecordingActive = recording; if (recording) keyboard?.hide() }, onSaved = { path ->
                         val draft = makeNote().copy(title = title.trim().ifBlank { "Voice Note" })
                         onSave(draft)
                         onAttach(draft.id, path)
@@ -965,18 +965,23 @@ private fun Context.findActivityForVoicePermission(): Activity? {
 
 
 private object RichNoteVisualTransformation : androidx.compose.ui.text.input.VisualTransformation {
+    private val headingPattern = Regex("(?m)^(#{1,3})\\s+")
+    private val checklistPattern = Regex("(?m)^(\\s*)-\\s*\\[([ xX])\\]\\s*")
+    private val bulletPattern = Regex("(?m)^(\\s*)[-*]\\s+(?!\\[)")
+    private val boldPattern = Regex("\\*\\*(.+?)\\*\\*")
+    private val italicPattern = Regex("_(.+?)_")
     override fun filter(text: androidx.compose.ui.text.AnnotatedString): androidx.compose.ui.text.input.TransformedText {
         val output = text.text.toCharArray()
         val styles = mutableListOf<Triple<Int, Int, androidx.compose.ui.text.SpanStyle>>()
         val source = text.text
-        val heading = Regex("(?m)^(#{1,3})\\s+")
+        val heading = headingPattern
         heading.findAll(source).forEach { match ->
             for (index in match.range) output[index] = '\u200B'
             val size = when (match.groupValues[1].length) { 1 -> 24.sp; 2 -> 20.sp; else -> 18.sp }
             val end = source.indexOf('\n', match.range.last + 1).let { if (it < 0) source.length else it }
             styles += Triple(match.range.last + 1, end, androidx.compose.ui.text.SpanStyle(fontSize = size, fontWeight = FontWeight.Bold))
         }
-        val checklist = Regex("(?m)^(\\s*)-\\s*\\[([ xX])\\]\\s*")
+        val checklist = checklistPattern
         checklist.findAll(source).forEach { match ->
             val markerStart = match.range.first + match.groupValues[1].length
             val markerLength = match.range.last - markerStart + 1
@@ -985,7 +990,7 @@ private object RichNoteVisualTransformation : androidx.compose.ui.text.input.Vis
                 for (index in markerStart + 1..match.range.last) output[index] = ' '
             }
         }
-        val bullet = Regex("(?m)^(\\s*)[-*]\\s+")
+        val bullet = bulletPattern
         bullet.findAll(source).forEach { match ->
             val markerStart = match.range.first + match.groupValues[1].length
             if (markerStart <= match.range.last) {
@@ -993,12 +998,12 @@ private object RichNoteVisualTransformation : androidx.compose.ui.text.input.Vis
                 for (index in markerStart + 1..match.range.last) output[index] = ' '
             }
         }
-        Regex("\\*\\*(.+?)\\*\\*").findAll(source).forEach { match ->
+        boldPattern.findAll(source).forEach { match ->
             for (index in match.range.first until match.range.first + 2) output[index] = '\u200B'
             for (index in match.range.last - 1..match.range.last) output[index] = '\u200B'
             styles += Triple(match.range.first + 2, match.range.last - 1, androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold))
         }
-        Regex("_(.+?)_").findAll(source).forEach { match ->
+        italicPattern.findAll(source).forEach { match ->
             output[match.range.first] = '\u200B'
             output[match.range.last] = '\u200B'
             styles += Triple(match.range.first + 1, match.range.last, androidx.compose.ui.text.SpanStyle(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic))
