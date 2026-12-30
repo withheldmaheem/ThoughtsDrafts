@@ -54,7 +54,7 @@ class RichNoteDocumentTest {
     }
 
     @Test fun importsUnderlineHighlightAndAccentWithoutLeakingMarkers() {
-        val document = RichNoteDocument.fromMarkdown("**bold** __under__ ==marked== ^^accent^^ //italic//")
+        val document = RichNoteDocument.fromMarkdown("**bold** __under__ ==marked== ^^accent^^ ~italic~")
         assertEquals("bold under marked accent italic", document.plainText())
         assertTrue(document.blocks.single().spans.any { InlineStyle.BOLD in it.styles })
         assertTrue(document.blocks.single().spans.any { InlineStyle.UNDERLINE in it.styles })
