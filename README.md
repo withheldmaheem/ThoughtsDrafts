@@ -112,3 +112,7 @@ Room remains at database version 5. The checked-in schema snapshots, `data/Backu
 ### Vault screen update
 
 The Settings Vault entry now opens a dedicated full-screen encrypted-note list with search, create, edit, delete confirmation, lock, and back navigation. New/edited content is submitted through the existing `VaultRepository` encryption path. Existing rich-body payloads are preserved when editing only title/tags. The full-screen editor currently provides a plain-text body field; full rich selection/typing-style editing in the Vault is still pending.
+
+### Rich editor and private editor progress
+
+The note editor now supports persistent cursor-anchored formatting for bold, italic, underline, highlight, and accent color, selection formatting, undo/redo, and checklist continuation/backspace recovery. Formatting markers are transformed away in the editor/reader and stripped from share text and plain-text counts. The full-screen Vault editor reuses the same formatting, checklist, and history behavior while saving through the encrypted Vault repository. Bengali/IME behavior is guarded in code but still requires real-device verification.
