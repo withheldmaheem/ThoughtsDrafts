@@ -202,10 +202,10 @@ class MainActivity : FragmentActivity() {
                             exportFormatKey = format.name
                             exportPassphrase?.fill('\u0000')
                             exportPassphrase = passphrase.toCharArray()
-                            createEncryptedBackup.launch("ThoughtsDrafts-encrypted-backup.tdbk")
+                            try { createEncryptedBackup.launch("ThoughtsDrafts-encrypted-backup.tdbk") } catch (error: Exception) { AppDiagnostics.recordError("Backup", "Encrypted SAF picker could not launch", error); backupMessage = "Could not open the encrypted save dialog." }
                         } else when (format) {
-                            BackupFormat.MARKDOWN -> createMarkdown.launch("ThoughtsDrafts-backup.md")
-                            BackupFormat.JSON -> createJson.launch("ThoughtsDrafts-backup.json")
+                            BackupFormat.MARKDOWN -> try { createMarkdown.launch("ThoughtsDrafts-backup.md") } catch (error: Exception) { AppDiagnostics.recordError("Backup", "Markdown SAF picker could not launch", error); backupMessage = "Could not open the Markdown save dialog." }
+                            BackupFormat.JSON -> try { createJson.launch("ThoughtsDrafts-backup.json") } catch (error: Exception) { AppDiagnostics.recordError("Backup", "JSON SAF picker could not launch", error); backupMessage = "Could not open the JSON save dialog." }
                             BackupFormat.ZIP -> try { createZip.launch("ThoughtsDrafts-backup.zip") } catch (error: Exception) { AppDiagnostics.recordError("Backup", "ZIP SAF picker could not launch", error); backupMessage = "Could not open the ZIP save dialog." }
                         }
                     },
