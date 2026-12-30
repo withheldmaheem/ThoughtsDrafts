@@ -178,3 +178,13 @@ Format: ID | Date | Branch | File/Component | Error/Mismatch | Root Cause | Exac
 - Moved Vault payload parse/encode and Settings storage-size scans off the main thread; removed redundant UI-thread voice memo file-stat checks.
 - Added lifecycle-scoped `FLAG_SECURE` cleanup and asynchronous MediaPlayer preparation.
 - Final CI and physical-device QA are still required; no release-complete claim is made here.
+
+
+## Biometric / Activity Result crash remediation — 2026-12-31
+
+- Root cause from the Xiaomi Redmi Note 9 Pro Max API 31 crash log: `MainActivity` extended `FragmentActivity`, whose legacy `startActivityForResult()` validation rejects request codes using bits above the lower 16. The Activity Result registry can allocate wider request codes, so SAF backup and microphone permission launches could throw `IllegalArgumentException: Can only use lower 16 bits for requestCode`.
+- Upgraded the version-catalog Biometric dependency from 1.1.0 to stable 1.4.0. The existing app dependency alias was already declared in `app/build.gradle.kts`; no redundant dependency line or unrelated Gradle/plugin version change was needed.
+- Migrated `MainActivity` to `ComponentActivity` and registered the Biometric 1.4.0 `registerForAuthenticationResult()` launcher unconditionally during Activity initialization. `VaultAccess.kt` now builds an `AuthenticationRequest.Biometric` with strong biometric authentication and device-credential fallback, and launches it through that registered result launcher. Success unlocks the existing in-memory Vault session; terminal errors are diagnosed and shown to the user. The existing process-background auto-lock observer and encrypted Vault storage path remain unchanged.
+- Broadened the microphone permission launch guard to catch runtime exceptions, record a VoiceMemo diagnostic, and retain the existing friendly permission-denied UI state.
+- Reminder cancellation now looks up an existing broadcast PendingIntent with `FLAG_NO_CREATE`; it cancels and logs only when one is found, avoiding repeated autosave cancellation noise.
+- Verification status: source edits only at this point. Do not treat compilation, unit/instrumentation tests, CI, or physical Xiaomi device QA as passed until independently confirmed by the corresponding workflow/device results.
