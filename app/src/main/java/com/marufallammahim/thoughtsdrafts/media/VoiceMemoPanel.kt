@@ -2,6 +2,7 @@ package com.marufallammahim.thoughtsdrafts.media
 
 import android.Manifest
 import android.content.pm.PackageManager
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -152,16 +153,15 @@ fun VoiceMemoPanel(
     val targetLevel by rememberUpdatedState(normalizeVoiceLevel(state.amplitude))
     var animatedLevel by remember { mutableFloatStateOf(.06f) }
     LaunchedEffect(state.recording, state.paused) {
+        if (!state.recording || state.paused) {
+            animatedLevel = .06f
+            return@LaunchedEffect
+        }
         while (true) {
-            val frame = androidx.compose.runtime.withFrameNanos { it }
-            if (state.recording && !state.paused) {
-                val target = targetLevel
-                val factor = if (target > animatedLevel) .45f else .18f
-                animatedLevel += (target - animatedLevel) * factor
-            } else {
-                val phase = frame / 1_000_000_000f
-                animatedLevel = .07f + ((sin(phase * 1.7f) + 1f) * .5f * .035f)
-            }
+            androidx.compose.runtime.withFrameNanos { }
+            val target = targetLevel
+            val factor = if (target > animatedLevel) .45f else .18f
+            animatedLevel += (target - animatedLevel) * factor
         }
     }
 
@@ -250,12 +250,18 @@ fun VoiceMemoPanel(
                 enabled = !isStarting && !state.starting && !state.stopping,
                 modifier = Modifier.size(48.dp)
             ) {
-                Icon(
-                    if (state.recording || state.starting) Icons.Rounded.Stop else Icons.Outlined.Mic,
-                    contentDescription = if (state.recording || state.starting) "Stop and save recording" else "Start a new voice recording",
-                    tint = colors.ink,
-                    modifier = Modifier.size(20.dp).alpha(if (state.recording && !state.paused) pulseAlpha else 1f)
-                )
+                Crossfade(
+                    targetState = state.recording || state.starting,
+                    animationSpec = tween(130),
+                    label = "memo-record-stop-morph"
+                ) { recording ->
+                    Icon(
+                        if (recording) Icons.Rounded.Stop else Icons.Outlined.Mic,
+                        contentDescription = if (recording) "Stop and save recording" else "Start a new voice recording",
+                        tint = colors.ink,
+                        modifier = Modifier.size(20.dp).alpha(if (state.recording && !state.paused) pulseAlpha else 1f)
+                    )
+                }
             }
         }
         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
