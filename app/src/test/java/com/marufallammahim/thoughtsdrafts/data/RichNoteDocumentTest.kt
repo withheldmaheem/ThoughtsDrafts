@@ -20,7 +20,7 @@ class RichNoteDocumentTest {
     @Test fun emptyInlineDelimitersAndLoneTildeDoNotThrowOrEatAdjacentText() {
         val source = "****A____B====C^^^^D~~~~E~F"
         val transformed = RichNoteVisualTransformation.filter(AnnotatedString(source)).text.text
-        assertEquals("ABCDEFG", transformed.filterNot { it == '\u200B' })
+        assertEquals("ABCD~~~~E~F", transformed.filterNot { it == '\u200B' })
     }
 
     @Test fun importsLegacyMarkdownAndKeepsVisibleTextClean() {
