@@ -168,3 +168,13 @@ Format: ID | Date | Branch | File/Component | Error/Mismatch | Root Cause | Exac
 - Replaced the inline Settings Vault list/editor with a dedicated full-screen Vault surface including search, create/edit/delete, lock, and Back navigation.
 - Vault writes continue through `VaultRepository` encryption and IO dispatch. Metadata-only edits preserve the existing encoded rich body.
 - Rich WYSIWYG editing inside the Vault remains a known gap; this screen is not yet considered feature-complete or device-verified.
+
+### Rich editor / performance follow-up
+
+- Added persistent active typing wrappers for bold, italic, underline, highlight, and accent formatting, with cursor-aware toggling and selection formatting.
+- Extended `RichNoteDocument` parsing/serialization and reader presentation for the new inline styles; shared text and character counts use clean plain text.
+- Added IME composition guards, nested checklist continuation, and soft-keyboard Backspace recovery in addition to hardware-keyboard handling.
+- Replaced the Vault's inline settings editor with a full-screen rich private editor, including search, selection formatting, history, checklist handling, and encrypted save.
+- Moved Vault payload parse/encode and Settings storage-size scans off the main thread; removed redundant UI-thread voice memo file-stat checks.
+- Added lifecycle-scoped `FLAG_SECURE` cleanup and asynchronous MediaPlayer preparation.
+- Final CI and physical-device QA are still required; no release-complete claim is made here.
