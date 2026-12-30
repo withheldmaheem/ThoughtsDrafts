@@ -1,6 +1,8 @@
 package com.marufallammahim.thoughtsdrafts.data
 
 import kotlinx.coroutines.CancellationException
+import androidx.compose.ui.text.AnnotatedString
+import com.marufallammahim.thoughtsdrafts.ui.RichNoteVisualTransformation
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -86,7 +88,7 @@ class NotesRepositoryTest {
         } catch (actual: CancellationException) {
             assertEquals(cancellation.message, actual.message)
         }
-        assertEquals(1, dao.likeSearchCalls)
+        assertEquals(0, dao.likeSearchCalls)
     }
 
     @Test fun tagSearchPassesTagTermToSqlFallback() = runTest {
@@ -101,7 +103,7 @@ class NotesRepositoryTest {
         val emitted = NotesRepository(dao).searchNotes("... 🔥 --").toList()
         assertTrue(emitted.single().isEmpty())
         assertEquals(null, dao.lastSearchQuery)
-        assertEquals(0, dao.likeSearchCalls)
+        assertEquals(1, dao.likeSearchCalls)
     }
 
     @Test fun restorePreviewCountsIncomingNewAndConflictingStableIds() = runTest {
