@@ -1003,10 +1003,13 @@ internal object RichNoteVisualTransformation : androidx.compose.ui.text.input.Vi
         val checklist = checklistPattern
         checklist.findAll(source).forEach { match ->
             val markerStart = match.range.first + match.groupValues[1].length
-            val markerLength = match.range.last - markerStart + 1
-            if (markerLength > 0) {
+            if (markerStart <= match.range.last) {
                 output[markerStart] = if (match.groupValues[2].equals("x", true)) '✓' else '☐'
-                for (index in markerStart + 1..match.range.last) output[index] = ' '
+                for (index in markerStart + 1 until match.range.last) output[index] = '\u200B'
+                if (match.range.last > markerStart) {
+                    val trailingIndex = match.range.last
+                    output[trailingIndex] = if (source[trailingIndex].isWhitespace()) ' ' else '\u200B'
+                }
             }
         }
         val bullet = bulletPattern
@@ -1014,7 +1017,11 @@ internal object RichNoteVisualTransformation : androidx.compose.ui.text.input.Vi
             val markerStart = match.range.first + match.groupValues[1].length
             if (markerStart <= match.range.last) {
                 output[markerStart] = '•'
-                for (index in markerStart + 1..match.range.last) output[index] = ' '
+                for (index in markerStart + 1 until match.range.last) output[index] = '\u200B'
+                if (match.range.last > markerStart) {
+                    val trailingIndex = match.range.last
+                    output[trailingIndex] = if (source[trailingIndex].isWhitespace()) ' ' else '\u200B'
+                }
             }
         }
         boldPattern.findAll(source).forEach { match ->
