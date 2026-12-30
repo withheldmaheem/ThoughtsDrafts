@@ -67,11 +67,9 @@ class NotesViewModel private constructor(
                 enabled -> repository.searchNotes(text)
                 else -> repository.searchNotesLike(text)
             }
-            source.catch { error ->
-                if (error is CancellationException) throw error
+            source.recoverNotesFlow { error ->
                 AppDiagnostics.recordError("NotesViewModel", "Active notes flow failed", error)
                 notesStatusState.value = ContentStatus(error = "Notes could not be loaded")
-                emit(emptyList())
             }
         }.onStart { notesStatusState.value = ContentStatus(loading = true) }
         .onEach { notesStatusState.value = ContentStatus(loading = false) }
@@ -84,10 +82,8 @@ class NotesViewModel private constructor(
                 enabled -> repository.searchNotes(text, includeArchived = true).map { notes -> notes.filter { it.archived } }
                 else -> repository.searchNotesLike(text, includeArchived = true).map { notes -> notes.filter { it.archived } }
             }
-            source.catch { error ->
-                if (error is CancellationException) throw error
+            source.recoverNotesFlow { error ->
                 AppDiagnostics.recordError("NotesViewModel", "Archived notes flow failed", error)
-                emit(emptyList())
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
