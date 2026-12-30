@@ -75,22 +75,28 @@ class MainActivity : FragmentActivity() {
                 ActivityResultContracts.CreateDocument("text/markdown")
             ) { uri ->
                 if (uri != null) lifecycleScope.launch {
-                    runCatching {
+                    try {
                         val snapshot = notesViewModel.exportSnapshot()
                         withContext(Dispatchers.IO) { BackupService(SafDocumentStorage(contentResolver)).export(uri.toString(), snapshot, BackupFormat.MARKDOWN) }
-                    }.onSuccess { backupMessage = "Markdown backup saved." }
-                        .onFailure { backupMessage = it.message ?: "Backup export failed." }
+                        backupMessage = "Markdown backup saved."
+                    } catch (error: CancellationException) { throw error } catch (error: Exception) {
+                        AppDiagnostics.recordError("Backup", "Markdown export failed", error)
+                        backupMessage = error.message ?: "Markdown backup export failed."
+                    }
                 }
             }
             val createJson = androidx.activity.compose.rememberLauncherForActivityResult(
                 ActivityResultContracts.CreateDocument("application/json")
             ) { uri ->
                 if (uri != null) lifecycleScope.launch {
-                    runCatching {
+                    try {
                         val snapshot = notesViewModel.exportSnapshot()
                         withContext(Dispatchers.IO) { BackupService(SafDocumentStorage(contentResolver)).export(uri.toString(), snapshot, BackupFormat.JSON) }
-                    }.onSuccess { backupMessage = "JSON backup saved." }
-                        .onFailure { backupMessage = it.message ?: "Backup export failed." }
+                        backupMessage = "JSON backup saved."
+                    } catch (error: CancellationException) { throw error } catch (error: Exception) {
+                        AppDiagnostics.recordError("Backup", "JSON export failed", error)
+                        backupMessage = error.message ?: "JSON backup export failed."
+                    }
                 }
             }
             val createZip = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -229,9 +235,13 @@ class MainActivity : FragmentActivity() {
                     onConfirmRestore = {
                         val snapshot = pendingRestoreSnapshot
                         if (snapshot != null) lifecycleScope.launch {
-                            runCatching { notesViewModel.restoreSnapshot(snapshot) }
-                                .onSuccess { backupMessage = "Restored " + snapshot.notes.size + " notes, " + snapshot.tasks.size + " tasks, " + snapshot.projects.size + " projects, and " + snapshot.transactions.size + " transactions." }
-                                .onFailure { backupMessage = it.message ?: "Backup restore failed." }
+                            try {
+                                notesViewModel.restoreSnapshot(snapshot)
+                                backupMessage = "Restored " + snapshot.notes.size + " notes, " + snapshot.tasks.size + " tasks, " + snapshot.projects.size + " projects, and " + snapshot.transactions.size + " transactions."
+                            } catch (error: CancellationException) { throw error } catch (error: Exception) {
+                                AppDiagnostics.recordError("Backup", "Restore apply failed", error)
+                                backupMessage = error.message ?: "Backup restore failed."
+                            }
                             pendingRestoreSnapshot = null
                             restorePreview = null
                         }
