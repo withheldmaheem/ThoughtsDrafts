@@ -404,7 +404,7 @@ fun NoteReaderEditorScreen(
                 if (actionMode == ReaderMode.VIEW) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         IconButton(onClick = { paletteSheetOpen = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.Palette, contentDescription = "Paper color", tint = colors.ink) }
-                        val shareText = listOf(title.trim(), body.trim()).filter { it.isNotBlank() }.joinToString("\n\n")
+                        val shareText = listOf(title.trim(), RichNoteDocument.toPlainText(body).trim()).filter { it.isNotBlank() }.joinToString("\n\n")
                         val shareEnabled = shareText.isNotBlank()
                         IconButton(enabled = shareEnabled, onClick = {
                             if (!shareEnabled) {
