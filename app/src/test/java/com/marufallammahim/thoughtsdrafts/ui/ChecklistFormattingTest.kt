@@ -41,12 +41,15 @@ class ChecklistFormattingTest {
     }
 
     @Test fun collapsedInlineFormatRemainsActiveAndCanBeToggledOffAfterTyping() {
-        val started = EditorFormatting.apply(TextFieldValue("", TextRange(0)), "==")
-        assertEquals("====", started.text)
-        val typed = TextFieldValue("==marked==", TextRange(8))
-        val toggledOff = EditorFormatting.apply(typed, "==")
-        assertEquals("marked", toggledOff.text)
-        assertEquals(6, toggledOff.selection.start)
+        listOf("**", "//", "_", "__", "==", "^^").forEach { marker ->
+            val started = EditorFormatting.apply(TextFieldValue("", TextRange(0)), marker)
+            assertEquals(marker + marker, started.text)
+            val typedText = marker + "marked" + marker
+            val typed = TextFieldValue(typedText, TextRange(marker.length + "marked".length))
+            val toggledOff = EditorFormatting.apply(typed, marker)
+            assertEquals("marked", toggledOff.text)
+            assertEquals(6, toggledOff.selection.start)
+        }
     }
 
     @Test fun backspaceAwayFromChecklistContentStartDoesNothing() {
