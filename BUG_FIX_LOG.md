@@ -150,3 +150,15 @@ Format: ID | Date | Branch | File/Component | Error/Mismatch | Root Cause | Exac
 - Editor: metadata extraction is asynchronous; playback failures are surfaced as friendly messages; attachment labels no longer expose UUID filenames; note-background text uses the resolved text color.
 - UI: Home-only pull-down search starts collapsed; main-shell header uses deterministic torn-paper rendering; filter tap targets are 48dp.
 - Verification status must be updated only from actual CI/device results. No physical-device behavior is claimed verified by source changes alone.
+
+
+## Stability/editor fixes — 2026-12-31
+
+- Corrected the FTS cancellation regression test to assert propagated `CancellationException` type/message rather than object identity across `flowOn` stack-trace recovery; it also verifies LIKE fallback is not called.
+- Strengthened the punctuation-only search test to verify neither FTS nor LIKE DAO search is invoked when sanitization produces no searchable terms.
+- Added an explicit deprecation suppression only around the legacy pre-API-28 package `versionCode` access.
+- Migrated diagnostics copy from deprecated `LocalClipboardManager` to suspending Compose `LocalClipboard`.
+- Moved diagnostics file load/write/clear persistence to an IO coroutine scope; crash persistence uses a dedicated background writer.
+- Changed voice memo playback from blocking `MediaPlayer.prepare()` to `prepareAsync()`, with prepared/error callbacks and diagnostics.
+- Added a shared cancellation-safe note Flow recovery helper and JVM tests for active and archived error recovery.
+- These changes are not a claim of final CI success or physical-device verification; check the latest workflow for the exact final SHA.
