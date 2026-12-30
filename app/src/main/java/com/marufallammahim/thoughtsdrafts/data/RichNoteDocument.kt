@@ -158,7 +158,7 @@ data class RichNoteDocument(val blocks: List<RichBlock>) {
         }
 
         private fun importInlineMarkdown(block: RichBlock): RichBlock {
-            val token = Regex("\\*\\*(.*?)\\*\\*|__(.*?)__|==(.*?)==|\\^\\^(.*?)\\^\\^|//(.*?)//|(?<!_)_([^_]+)_(?!_)")
+            val token = Regex("\\*\\*(.*?)\\*\\*|__(.*?)__|==(.*?)==|\\^\\^(.*?)\\^\\^|~(.*?)~|(?<!_)_([^_]+)_(?!_)")
             val clean = StringBuilder()
             val spans = mutableListOf<RichSpan>()
             var cursor = 0
