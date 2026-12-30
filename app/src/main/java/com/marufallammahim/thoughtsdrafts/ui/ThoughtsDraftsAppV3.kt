@@ -122,6 +122,7 @@ import com.marufallammahim.thoughtsdrafts.data.TransactionEntity
 import com.marufallammahim.thoughtsdrafts.data.TransactionMath
 import com.marufallammahim.thoughtsdrafts.data.VoiceMemoEntity
 import com.marufallammahim.thoughtsdrafts.security.VaultNoteContent
+import com.marufallammahim.thoughtsdrafts.security.DecryptedVaultNote
 import com.marufallammahim.thoughtsdrafts.security.VaultNotePayload
 import com.marufallammahim.thoughtsdrafts.BuildConfig
 import androidx.compose.ui.platform.LocalContext
@@ -1323,7 +1324,7 @@ private fun V3SettingsContent(
                     OutlinedButton(onClick = {
                         clipboardScope.launch {
                             try {
-                                clipboard.setClip(ClipEntry(ClipData.newPlainText("ThoughtsDrafts diagnostics", diagnosticReport)))
+                                clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("ThoughtsDrafts diagnostics", diagnosticReport)))
                                 Toast.makeText(context, "Diagnostic log copied", Toast.LENGTH_SHORT).show()
                             } catch (error: Exception) {
                                 AppDiagnostics.recordError("Settings", "Could not copy diagnostic report", error)
@@ -1389,7 +1390,7 @@ private fun V3VaultScreen(
     var actionError by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(editingId) { bodyHistory = EditorTextHistory(bodyValue.text) }
     val decodedVaultNotes by produceState(
-        initialValue = emptyList<Triple<VaultNoteContent, VaultNotePayload?, String>>(),
+        initialValue = emptyList<Triple<VaultNoteContent, DecryptedVaultNote?, String>>(),
         key1 = vaultNotes
     ) {
         value = withContext(Dispatchers.Default) {
