@@ -39,6 +39,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
+import android.app.Activity
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
@@ -203,6 +204,7 @@ fun ThoughtsDraftsAppV3(
     var editorSessionId by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
     var editorCategory by rememberSaveable { mutableStateOf("Note") }
     var editorInitialBody by rememberSaveable { mutableStateOf("") }
+    var editorInitialProjectId by rememberSaveable { mutableStateOf<String?>(null) }
     var editorStartAudio by rememberSaveable { mutableStateOf(false) }
     var quickActionsExpanded by rememberSaveable { mutableStateOf(false) }
     var quickAddSignal by rememberSaveable { mutableIntStateOf(0) }
@@ -282,7 +284,33 @@ fun ThoughtsDraftsAppV3(
             upwardSearchPullPx = 0f
         }
     }
-    androidx.activity.compose.BackHandler(selectedNoteIds.isNotEmpty()) { selectedNoteIds = emptySet() }
+    var lastHomeBackAt by remember { mutableLongStateOf(0L) }
+    val activityContext = LocalContext.current
+    androidx.activity.compose.BackHandler {
+        when {
+            editorOpen -> Unit
+            batchColorOpen -> batchColorOpen = false
+            batchProjectOpen -> batchProjectOpen = false
+            templatesOpen -> templatesOpen = false
+            quickActionsExpanded -> quickActionsExpanded = false
+            sortMenuExpanded -> sortMenuExpanded = false
+            selectedNoteIds.isNotEmpty() -> selectedNoteIds = emptySet()
+            pendingNoteDelete != null -> pendingNoteDelete = null
+            pendingBatchDelete.isNotEmpty() -> pendingBatchDelete = emptyList()
+            calendarOpen -> calendarOpen = false
+            openVaultSection -> openVaultSection = false
+            selectedProjectId != null -> selectedProjectId = null
+            activeTab != V3Tab.HOME -> activeTab = V3Tab.HOME
+            else -> {
+                val now = System.currentTimeMillis()
+                if (now - lastHomeBackAt <= 3_000L) (activityContext as? Activity)?.finish()
+                else {
+                    lastHomeBackAt = now
+                    scope.launch { snackbarHostState.showSnackbar("Press back again to exit", withDismissAction = true, duration = SnackbarDuration.Short) }
+                }
+            }
+        }
+    }
     LaunchedEffect(activeTab) { if (activeTab != V3Tab.HOME) selectedNoteIds = emptySet() }
 
     LaunchedEffect(initialNoteId) {
@@ -334,11 +362,12 @@ fun ThoughtsDraftsAppV3(
     val voiceMemosFlow = remember(editorNoteId) { editorNoteId?.let(viewModel::observeVoiceMemos) }
     val voiceMemos = voiceMemosFlow?.collectAsStateWithLifecycle(initialValue = emptyList())?.value ?: emptyList()
 
-    fun openNewNote(category: String = "Note", initialBody: String = "", startAudioPanel: Boolean = false) {
+    fun openNewNote(category: String = "Note", initialBody: String = "", startAudioPanel: Boolean = false, projectId: String? = null) {
         editorNoteId = null
         editorSessionId = UUID.randomUUID().toString()
         editorCategory = category
         editorInitialBody = initialBody
+        editorInitialProjectId = projectId
         editorStartAudio = startAudioPanel
         editorOpen = true
         quickActionsExpanded = false
@@ -452,6 +481,7 @@ fun ThoughtsDraftsAppV3(
                 onDeletePermanently = viewModel::deleteNoteAndWait,
                 onVaultUnlock = onVaultUnlock,
                 initialBody = editorInitialBody,
+                initialProjectId = editorInitialProjectId,
                 startAudioPanel = editorStartAudio,
                 onBack = { editorOpen = false; editorNoteId = null; editorSessionId = UUID.randomUUID().toString() },
                 onTagClick = { tag ->
@@ -778,7 +808,8 @@ fun ThoughtsDraftsAppV3(
                             onOpenVault = { activeTab = V3Tab.SETTINGS; openVaultSection = true },
                             vaultNoteCount = vaultNotes.size,
                             vaultUnlocked = vaultUnlocked,
-                            hidePreviews = preferences.hidePreviews
+                            hidePreviews = preferences.hidePreviews,
+                            onCreateNote = { openNewNote(projectId = selectedProjectId) }
                         )
                         }
                         V3Tab.SETTINGS -> V3SettingsContent(
