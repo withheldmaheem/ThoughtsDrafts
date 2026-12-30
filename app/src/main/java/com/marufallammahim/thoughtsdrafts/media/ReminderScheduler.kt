@@ -31,7 +31,9 @@ class ReminderScheduler(context: Context) {
     fun scheduleReminder(noteId: String, title: String, triggerAtMillis: Long) {
         require(noteId.isNotBlank()) { "A note id is required" }
         require(title.isNotBlank()) { "A reminder title is required" }
-        val pendingIntent = reminderPendingIntent(noteId, title, triggerAtMillis)
+        val pendingIntent = requireNotNull(reminderPendingIntent(noteId, title, triggerAtMillis)) {
+            "Could not create reminder PendingIntent"
+        }
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && alarmManager.canScheduleExactAlarms()) {
                 alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
@@ -47,7 +49,12 @@ class ReminderScheduler(context: Context) {
     fun cancelReminder(noteId: String) {
         if (noteId.isBlank()) return
         try {
-            val pendingIntent = reminderPendingIntent(noteId, "", 0L)
+            val pendingIntent = reminderPendingIntent(
+                noteId,
+                "",
+                0L,
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+            ) ?: return
             alarmManager.cancel(pendingIntent)
             pendingIntent.cancel()
             AppDiagnostics.recordEvent("Reminder", "Cancelled local reminder")
@@ -56,7 +63,12 @@ class ReminderScheduler(context: Context) {
         }
     }
 
-    private fun reminderPendingIntent(noteId: String, title: String, scheduledAt: Long): PendingIntent {
+    private fun reminderPendingIntent(
+        noteId: String,
+        title: String,
+        scheduledAt: Long,
+        flags: Int = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    ): PendingIntent? {
         val intent = Intent(appContext, ReminderReceiver::class.java).apply {
             action = ACTION_SHOW_REMINDER
             putExtra(EXTRA_NOTE_ID, noteId)
@@ -67,7 +79,7 @@ class ReminderScheduler(context: Context) {
             appContext,
             requestCode(appContext, noteId),
             intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            flags
         )
     }
 
