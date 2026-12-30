@@ -80,7 +80,7 @@ fun CalendarDiaryView(
                 listOf("M", "T", "W", "T", "F", "S", "S").forEach { Text(it, Modifier.weight(1f), color = colors.mutedInk, textAlign = androidx.compose.ui.text.style.TextAlign.Center, fontSize = 11.sp) }
             }
             LazyVerticalGrid(columns = GridCells.Fixed(7), modifier = Modifier.fillMaxWidth().heightIn(max = 270.dp), userScrollEnabled = false) {
-                items(days) { date ->
+                items(days, key = { it.toString() }, contentType = { "calendar-day" }) { date ->
                     if (date == null) Spacer(Modifier.size(42.dp))
                     else {
                         val hasContent = date in noteDates || date in transactionDates
