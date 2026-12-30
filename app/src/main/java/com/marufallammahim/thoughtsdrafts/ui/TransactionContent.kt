@@ -140,7 +140,7 @@ fun TransactionContent(
                     item(key = "date-$date") {
                         Text(date, Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 2.dp), color = colors.mutedInk, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                     }
-                    items(entries, key = { it.id }) { transaction ->
+                    items(entries, key = { it.id }, contentType = { "transaction-row" }) { transaction ->
                         TransactionRow(transaction, currencySymbol, Modifier.animateItem(fadeInSpec = tween(160), fadeOutSpec = tween(150)), onDelete = { onDelete(transaction.id) }) { editing = transaction; sheetOpen = true }
                     }
                 }
