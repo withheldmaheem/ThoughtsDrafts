@@ -979,7 +979,7 @@ private object RichNoteVisualTransformation : androidx.compose.ui.text.input.Vis
     private val underlinePattern = Regex("__(.*?)__")
     private val highlightPattern = Regex("==(.*?)==")
     private val accentPattern = Regex("\\^\\^(.*?)\\^\\^")
-    private val italicPattern = Regex("_(.+?)_")
+    private val italicPattern = Regex("(?<!_)_([^_]+)_(?!_)")
     override fun filter(text: androidx.compose.ui.text.AnnotatedString): androidx.compose.ui.text.input.TransformedText {
         val output = text.text.toCharArray()
         val styles = mutableListOf<Triple<Int, Int, androidx.compose.ui.text.SpanStyle>>()
@@ -1014,25 +1014,25 @@ private object RichNoteVisualTransformation : androidx.compose.ui.text.input.Vis
             styles += Triple(match.range.first + 2, match.range.last - 1, androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold))
         }
         underlinePattern.findAll(source).forEach { match ->
-            output[match.range.first] = '\\u200B'
-            output[match.range.first + 1] = '\\u200B'
-            output[match.range.last - 1] = '\\u200B'
-            output[match.range.last] = '\\u200B'
+            output[match.range.first] = '\u200B'
+            output[match.range.first + 1] = '\u200B'
+            output[match.range.last - 1] = '\u200B'
+            output[match.range.last] = '\u200B'
             if (match.groupValues[1].isNotEmpty()) styles += Triple(match.range.first + 2, match.range.last - 1, androidx.compose.ui.text.SpanStyle(textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline))
         }
         highlightPattern.findAll(source).forEach { match ->
-            output[match.range.first] = '\\u200B'
-            output[match.range.first + 1] = '\\u200B'
-            output[match.range.last - 1] = '\\u200B'
-            output[match.range.last] = '\\u200B'
+            output[match.range.first] = '\u200B'
+            output[match.range.first + 1] = '\u200B'
+            output[match.range.last - 1] = '\u200B'
+            output[match.range.last] = '\u200B'
             if (match.groupValues[1].isNotEmpty()) styles += Triple(match.range.first + 2, match.range.last - 1, androidx.compose.ui.text.SpanStyle(background = Color(0x55FFE082)))
         }
         accentPattern.findAll(source).forEach { match ->
-            output[match.range.first] = '\\u200B'
-            output[match.range.first + 1] = '\\u200B'
-            output[match.range.last - 1] = '\\u200B'
-            output[match.range.last] = '\\u200B'
-            if (match.groupValues[1].isNotEmpty()) styles += Triple(match.range.first + 2, match.range.last - 1, androidx.compose.ui.text.SpanStyle(color = colors.ink))
+            output[match.range.first] = '\u200B'
+            output[match.range.first + 1] = '\u200B'
+            output[match.range.last - 1] = '\u200B'
+            output[match.range.last] = '\u200B'
+            if (match.groupValues[1].isNotEmpty()) styles += Triple(match.range.first + 2, match.range.last - 1, androidx.compose.ui.text.SpanStyle(color = Color(0xFFB45309)))
         }
         italicPattern.findAll(source).forEach { match ->
             output[match.range.first] = '\u200B'
