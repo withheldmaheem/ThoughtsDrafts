@@ -40,8 +40,10 @@ object AppDiagnostics {
             } catch (_: Exception) { "unknown" }
             initializationJob = ioScope.launch {
                 synchronized(lock) {
-                    loadLocked()
-                    initialized = true
+                    if (!initialized) {
+                        loadLocked()
+                        initialized = true
+                    }
                 }
             }
             val previous = Thread.getDefaultUncaughtExceptionHandler()
