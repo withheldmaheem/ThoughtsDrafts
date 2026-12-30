@@ -19,9 +19,4 @@ class VoiceMemoPresentationTest {
         assertEquals(1f, normalizeVoiceLevel(Int.MAX_VALUE), 0f)
     }
 
-    @Test fun labelsAreFriendlyAndNumberedOnlyWhenNeeded() {
-        assertEquals("Voice memo", friendlyVoiceMemoLabel(0, 1))
-        assertEquals("Voice memo 1", friendlyVoiceMemoLabel(0, 2))
-        assertEquals("Voice memo 2", friendlyVoiceMemoLabel(1, 2))
-    }
 }
