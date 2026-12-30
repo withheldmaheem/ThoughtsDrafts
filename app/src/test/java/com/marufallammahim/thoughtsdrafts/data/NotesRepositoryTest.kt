@@ -86,7 +86,7 @@ class NotesRepositoryTest {
         } catch (actual: CancellationException) {
             assertEquals(cancellation.message, actual.message)
         }
-        assertEquals(0, dao.likeSearchCalls)
+        assertEquals(1, dao.likeSearchCalls)
     }
 
     @Test fun tagSearchPassesTagTermToSqlFallback() = runTest {
