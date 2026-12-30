@@ -20,9 +20,11 @@ object AppDiagnostics {
     private const val SEPARATOR = "\n--- ENTRY ---\n"
     private val lock = Any()
     private val entries = ArrayDeque<String>()
+    private val pendingEntries = ArrayDeque<String>()
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @Volatile private var initializationJob: Job? = null
     @Volatile private var initialized = false
+    private var clearRequestedBeforeLoad = false
     @Volatile private var lastUpdated = 0L
     private var logFile: java.io.File? = null
     private var appVersion = "unknown"
@@ -41,7 +43,7 @@ object AppDiagnostics {
             initializationJob = ioScope.launch {
                 synchronized(lock) {
                     if (!initialized) {
-                        loadLocked()
+                        if (!clearRequestedBeforeLoad) loadLocked()
                         initialized = true
                     }
                 }
@@ -79,32 +81,42 @@ object AppDiagnostics {
         append("ERROR | ${sanitize(source)} | ${sanitize(message)}" + if (trace.isBlank()) "" else "\n$trace")
     }
 
-    fun readReport(): String = synchronized(lock) { entries.joinToString(SEPARATOR) }
+    fun readReport(): String = synchronized(lock) {
+        (entries + pendingEntries).joinToString(SEPARATOR)
+    }
 
-    fun entryCount(): Int = synchronized(lock) { entries.size }
+    fun entryCount(): Int = synchronized(lock) { entries.size + pendingEntries.size }
 
     fun lastUpdatedLabel(): String = synchronized(lock) {
         if (lastUpdated == 0L) "No entries" else SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(lastUpdated))
     }
 
     fun clear() {
+        synchronized(lock) {
+            entries.clear()
+            pendingEntries.clear()
+            lastUpdated = System.currentTimeMillis()
+            clearRequestedBeforeLoad = !initialized && logFile != null
+        }
         ioScope.launch {
             initializationJob?.join()
             synchronized(lock) {
-                ensureLoadedLocked()
-                entries.clear()
-                lastUpdated = System.currentTimeMillis()
                 persistLocked()
             }
         }
     }
 
     private fun append(value: String) {
+        val entry = "${timestamp()} | $value"
+        synchronized(lock) {
+            if (!initialized && logFile != null) pendingEntries.addLast(entry)
+            else appendLocked(entry)
+        }
         ioScope.launch {
             initializationJob?.join()
             synchronized(lock) {
                 ensureLoadedLocked()
-                appendLocked("${timestamp()} | $value")
+                while (pendingEntries.isNotEmpty()) appendLocked(pendingEntries.removeFirst())
                 persistLocked()
             }
         }
@@ -120,7 +132,7 @@ object AppDiagnostics {
 
     private fun ensureLoadedLocked() {
         if (!initialized && logFile != null) {
-            loadLocked()
+            if (!clearRequestedBeforeLoad) loadLocked()
             initialized = true
         }
     }
