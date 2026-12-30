@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.marufallammahim.thoughtsdrafts.data.NoteEntity
 import com.marufallammahim.thoughtsdrafts.data.TransactionEntity
+import com.marufallammahim.thoughtsdrafts.data.TransactionMath
 import com.marufallammahim.thoughtsdrafts.ui.theme.LocalThoughtsDraftsColors
 import java.time.Instant
 import java.time.LocalDate
@@ -50,6 +51,7 @@ import java.util.Date
 fun CalendarDiaryView(
     notes: List<NoteEntity>,
     transactions: List<TransactionEntity>,
+    currencySymbol: String,
     onOpenNote: (NoteEntity) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -104,7 +106,7 @@ fun CalendarDiaryView(
             dayTransactions.forEach { transaction ->
                 Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(transaction.title, Modifier.weight(1f), color = colors.ink)
-                    Text(transaction.amountMinor.toString(), color = colors.mutedInk, fontSize = 12.sp)
+                    Text(currencySymbol + TransactionMath.formatMinor(transaction.amountMinor), color = colors.mutedInk, fontSize = 12.sp)
                 }
             }
             Spacer(Modifier.height(16.dp))
