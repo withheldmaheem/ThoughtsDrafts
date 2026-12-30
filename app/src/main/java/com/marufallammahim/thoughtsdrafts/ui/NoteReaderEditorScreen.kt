@@ -623,7 +623,10 @@ fun NoteReaderEditorScreen(
                     )
                     BasicTextField(
                         value = bodyValue,
-                        onValueChange = { value -> updateBody(ChecklistFormatting.continueChecklistOnEnter(value)) },
+                        onValueChange = { value ->
+                            val recovered = ChecklistFormatting.recoverBackspaceFromIme(bodyValue, value)
+                            updateBody(recovered ?: ChecklistFormatting.continueChecklistOnEnter(value))
+                        },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 300.dp).background(paperAccent.copy(alpha = .14f * bodyFlash.value), RoundedCornerShape(6.dp)).focusRequester(bodyFocus).onPreviewKeyEvent { event ->
                             if (event.type == KeyEventType.KeyDown && event.key == Key.Backspace) {
                                 val updated = ChecklistFormatting.backspaceAtChecklistStart(bodyValue)
@@ -1041,7 +1044,7 @@ private object RichNoteVisualTransformation : androidx.compose.ui.text.input.Vis
         }
         val builder = androidx.compose.ui.text.AnnotatedString.Builder(String(output))
         styles.forEach { (start, end, style) ->
-            if (start in 0..output.size && end in start..output.size) builder.addStyle(style, start, end)
+            if (end > start && start in 0..output.size && end in start..output.size) builder.addStyle(style, start, end)
         }
         return androidx.compose.ui.text.input.TransformedText(builder.toAnnotatedString(), androidx.compose.ui.text.input.OffsetMapping.Identity)
     }
