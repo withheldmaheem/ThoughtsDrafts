@@ -477,10 +477,10 @@ class AndroidVoicePlayback : VoicePlayback {
                                 player = null
                                 startFailed = true
                                 AppDiagnostics.recordError("VoiceMemo", "Prepared audio could not start", error)
-                                quietlyLogged("VoiceMemo", "Prepared audio release failed", prepared::release)
+                                quietlyLogged("VoiceMemo") { prepared.release() }
                             }
                         } else {
-                            quietlyLogged("VoiceMemo", "Stale prepared audio release failed", prepared::release)
+                            quietlyLogged("VoiceMemo") { prepared.release() }
                         }
                     }
                     if (startFailed) complete()
@@ -493,7 +493,7 @@ class AndroidVoicePlayback : VoicePlayback {
                         "VoiceMemo",
                         "Audio preparation/playback failed (what=$what, extra=$extra)"
                     )
-                    quietlyLogged("VoiceMemo", "Failed audio release failed", failed::release)
+                    quietlyLogged("VoiceMemo") { failed.release() }
                     if (shouldComplete) complete()
                     true
                 }
@@ -501,7 +501,7 @@ class AndroidVoicePlayback : VoicePlayback {
             }
         } catch (error: Exception) {
             synchronized(lock) { if (player === candidate) player = null }
-            quietlyLogged("VoiceMemo", "Playback setup release failed", candidate::release)
+            quietlyLogged("VoiceMemo") { candidate.release() }
             AppDiagnostics.recordError("VoiceMemo", "Playback setup failed", error)
             throw error
         }
