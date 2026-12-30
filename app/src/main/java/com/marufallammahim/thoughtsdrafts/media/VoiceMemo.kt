@@ -467,9 +467,34 @@ class AndroidVoicePlayback : VoicePlayback {
                     quietlyLogged("VoiceMemo") { completed.release() }
                     if (shouldComplete) complete()
                 }
-                candidate.prepare()
-                candidate.start()
                 player = candidate
+                candidate.setOnPreparedListener { prepared ->
+                    synchronized(lock) {
+                        if (player === prepared) {
+                            try {
+                                prepared.start()
+                            } catch (error: Exception) {
+                                player = null
+                                AppDiagnostics.recordError("VoiceMemo", "Prepared audio could not start", error)
+                                quietlyLogged("VoiceMemo", "Prepared audio release failed", prepared::release)
+                            }
+                        } else {
+                            quietlyLogged("VoiceMemo", "Stale prepared audio release failed", prepared::release)
+                        }
+                    }
+                }
+                candidate.setOnErrorListener { failed, what, extra ->
+                    synchronized(lock) {
+                        if (player === failed) player = null
+                    }
+                    AppDiagnostics.recordError(
+                        "VoiceMemo",
+                        "Audio preparation/playback failed (what=$what, extra=$extra)"
+                    )
+                    quietlyLogged("VoiceMemo", "Failed audio release failed", failed::release)
+                    true
+                }
+                candidate.prepareAsync()
             }
         } catch (error: Exception) {
             synchronized(lock) { if (player === candidate) player = null }
