@@ -1363,7 +1363,7 @@ private fun V3VaultScreen(
                 val decoded = note.content?.let { runCatching { VaultNotePayload.decode(it) }.getOrNull() }
                 search.isBlank() || decoded?.title.orEmpty().contains(search, true) ||
                     decoded?.tags.orEmpty().contains(search, true) ||
-                    decoded?.body?.let(RichNoteDocument::toPlainText).orEmpty().contains(search, true)
+                    decoded?.body?.let { RichNoteDocument.toPlainText(it) }.orEmpty().contains(search, true)
             }
         }
     }
@@ -1438,7 +1438,7 @@ private fun V3VaultScreen(
                         ) {
                             Text(decoded?.title?.ifBlank { null } ?: "Private note", color = colors.ink, fontWeight = FontWeight.SemiBold)
                             Text(
-                                decoded?.body?.let(RichNoteDocument::toPlainText) ?: note.error ?: "Encrypted note unavailable",
+                                decoded?.body?.let { RichNoteDocument.toPlainText(it) } ?: note.error ?: "Encrypted note unavailable",
                                 color = colors.mutedInk,
                                 maxLines = 3,
                                 overflow = TextOverflow.Ellipsis
