@@ -271,3 +271,10 @@ Root cause: icon symbol unavailable through the declared Material icons artifact
 - The settings diagnostics copy action uses Compose `LocalClipboard`/suspending clipboard APIs.
 - Current work is not yet a 100% release: complete WYSIWYG behavior, full-screen Vault UI, broader tests, full docs audit, final CI, and physical device QA remain gates. Do not mark them complete without code/log evidence.
 - Excluded features remain excluded: Mind map, Image/Gallery, Doodle.
+
+### Vault UI progress
+
+- The Settings Vault entry opens a dedicated full-screen list with search, create/edit/delete, lock, and explicit back navigation.
+- The private editor submits payloads through `VaultRepository`, which encrypts/decrypts on `Dispatchers.IO`; only ciphertext is stored by the Vault DAO.
+- Existing encoded rich body content is preserved when title/tags are edited without changing the body.
+- The full-screen Vault editor body field is currently plain text. Full rich selection/active typing-style support and device-level `FLAG_SECURE` verification remain incomplete.
