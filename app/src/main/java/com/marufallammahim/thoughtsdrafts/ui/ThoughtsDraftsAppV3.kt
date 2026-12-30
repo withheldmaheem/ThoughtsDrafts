@@ -1377,14 +1377,14 @@ private fun V3VaultScreen(
     var tags by rememberSaveable { mutableStateOf("") }
     var bodyValue by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
     var bodyHistory by remember { mutableStateOf(EditorTextHistory("")) }
+    var originalBodyDocument by rememberSaveable { mutableStateOf("") }
+    var bodyChanged by rememberSaveable { mutableStateOf(false) }
     val body = bodyValue.text
     fun updatePrivateBody(next: TextFieldValue) {
         bodyValue = next
         if (next.composition == null) bodyHistory = bodyHistory.push(next.text)
         bodyChanged = true
     }
-    var originalBodyDocument by rememberSaveable { mutableStateOf("") }
-    var bodyChanged by rememberSaveable { mutableStateOf(false) }
     var deleteId by remember { mutableStateOf<String?>(null) }
     var actionError by remember { mutableStateOf<String?>(null) }
     val filteredNotes by remember(vaultNotes, search) {
@@ -1487,7 +1487,7 @@ private fun V3VaultScreen(
             }
         } else {
             OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Search private notes") })
-            Button(onClick = { editingId = NEW_VAULT_NOTE_ID; title = ""; tags = ""; body = ""; originalBodyDocument = ""; bodyChanged = false; actionError = null }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("New private note") }
+            Button(onClick = { editingId = NEW_VAULT_NOTE_ID; title = ""; tags = ""; bodyValue = TextFieldValue(""); bodyHistory = EditorTextHistory(""); originalBodyDocument = ""; bodyChanged = false; actionError = null }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("New private note") }
             if (vaultNotes.isEmpty()) {
                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { Text("No private notes yet.", color = colors.mutedInk) }
             } else {
@@ -1518,6 +1518,7 @@ private fun V3VaultScreen(
                                     editingId = note.id
                                     title = decoded?.title.orEmpty()
                                     tags = decoded?.tags.orEmpty()
+                                    originalBodyDocument = decoded?.body.orEmpty()
                                     val restoredBody = decoded?.body?.let { RichNoteDocument.toPlainText(it) }.orEmpty()
                                     bodyValue = TextFieldValue(restoredBody, TextRange(restoredBody.length))
                                     bodyHistory = EditorTextHistory(restoredBody)
