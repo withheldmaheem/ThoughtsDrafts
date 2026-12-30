@@ -1355,6 +1355,8 @@ private fun V3VaultScreen(
     var title by rememberSaveable { mutableStateOf("") }
     var tags by rememberSaveable { mutableStateOf("") }
     var body by rememberSaveable { mutableStateOf("") }
+    var originalBodyDocument by rememberSaveable { mutableStateOf("") }
+    var bodyChanged by rememberSaveable { mutableStateOf(false) }
     var deleteId by remember { mutableStateOf<String?>(null) }
     var actionError by remember { mutableStateOf<String?>(null) }
     val filteredNotes by remember(vaultNotes, search) {
@@ -1385,25 +1387,27 @@ private fun V3VaultScreen(
             OutlinedTextField(value = tags, onValueChange = { tags = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Tags") })
             OutlinedTextField(
                 value = body,
-                onValueChange = { body = it },
+                onValueChange = { body = it; bodyChanged = true },
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 label = { Text("Private note") },
                 minLines = 8
             )
             actionError?.let { Text(it, color = colors.coral) }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { editingId = null; title = ""; tags = ""; body = ""; actionError = null }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
+                OutlinedButton(onClick = { editingId = null; title = ""; tags = ""; body = ""; originalBodyDocument = ""; bodyChanged = false; actionError = null }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
                 Button(
                     enabled = body.isNotBlank(),
                     onClick = {
                         scope.launch {
                             try {
-                                val richBody = RichNoteDocument.fromMarkdown(body).encode()
+                                val richBody = if (!bodyChanged && originalBodyDocument.isNotBlank()) originalBodyDocument else RichNoteDocument.fromMarkdown(body).encode()
                                 onSave(VaultNotePayload.encode(title, richBody, tags), editingId?.takeUnless { it == NEW_VAULT_NOTE_ID })
                                 editingId = null
                                 title = ""
                                 tags = ""
                                 body = ""
+                                originalBodyDocument = ""
+                                bodyChanged = false
                                 actionError = null
                             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                                 throw cancelled
@@ -1418,7 +1422,7 @@ private fun V3VaultScreen(
             }
         } else {
             OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Search private notes") })
-            Button(onClick = { editingId = NEW_VAULT_NOTE_ID; title = ""; tags = ""; body = ""; actionError = null }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("New private note") }
+            Button(onClick = { editingId = NEW_VAULT_NOTE_ID; title = ""; tags = ""; body = ""; originalBodyDocument = ""; bodyChanged = false; actionError = null }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("New private note") }
             if (vaultNotes.isEmpty()) {
                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { Text("No private notes yet.", color = colors.mutedInk) }
             } else {
