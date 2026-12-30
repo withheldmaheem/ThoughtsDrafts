@@ -1477,7 +1477,8 @@ private fun V3VaultScreen(
                         scope.launch {
                             try {
                                 val richBody = if (!bodyChanged && originalBodyDocument.isNotBlank()) originalBodyDocument else withContext(Dispatchers.Default) { RichNoteDocument.fromMarkdown(body).encode() }
-                                onSave(VaultNotePayload.encode(title, richBody, tags), editingId?.takeUnless { it == NEW_VAULT_NOTE_ID })
+                                val encryptedPayloadInput = withContext(Dispatchers.Default) { VaultNotePayload.encode(title, richBody, tags) }
+                                onSave(encryptedPayloadInput, editingId?.takeUnless { it == NEW_VAULT_NOTE_ID })
                                 editingId = null
                                 title = ""
                                 tags = ""
