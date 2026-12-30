@@ -61,8 +61,10 @@ class MainActivity : FragmentActivity() {
             val vaultMessage by vaultSession.message.collectAsStateWithLifecycle()
             LaunchedEffect(preferences.autoLockMinutes) { vaultAutoLock.updateAutoLockMinutes(preferences.autoLockMinutes) }
             var backupMessage by remember { mutableStateOf<String?>(null) }
-            var importFormat by rememberSaveable { mutableStateOf(BackupFormat.JSON) }
-            var exportFormat by rememberSaveable { mutableStateOf(BackupFormat.JSON) }
+            var importFormatKey by rememberSaveable { mutableStateOf(BackupFormat.JSON.name) }
+            var exportFormatKey by rememberSaveable { mutableStateOf(BackupFormat.JSON.name) }
+            val importFormat = BackupFormat.values().firstOrNull { it.name == importFormatKey } ?: BackupFormat.JSON
+            val exportFormat = BackupFormat.values().firstOrNull { it.name == exportFormatKey } ?: BackupFormat.JSON
             var importPassphrase by remember { mutableStateOf<CharArray?>(null) }
             var exportPassphrase by remember { mutableStateOf<CharArray?>(null) }
             var pendingRestoreSnapshot by remember { mutableStateOf<BackupSnapshot?>(null) }

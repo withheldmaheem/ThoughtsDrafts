@@ -1,5 +1,10 @@
 package com.marufallammahim.thoughtsdrafts.ui
 
+import android.content.Intent
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import com.marufallammahim.thoughtsdrafts.diagnostics.AppDiagnostics
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.ExitTransition
@@ -1229,7 +1234,54 @@ private fun V3SettingsContent(
                     AnimatedContent(targetState = message, transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(100)) }, label = "backup-status-content") { statusText -> Text(statusText, color = messageColor) }
                 }
             }
+        }        item {
+            var diagnosticReport by remember { mutableStateOf(AppDiagnostics.readReport()) }
+            val clipboard = LocalClipboardManager.current
+            val latestUpdated = AppDiagnostics.lastUpdatedLabel()
+            SettingsCardV3("Diagnostics & Crash Log (Test)") {
+                Text("${AppDiagnostics.entryCount()} entries · Updated $latestUpdated", color = colors.mutedInk, style = MaterialTheme.typography.labelSmall)
+                Box(
+                    Modifier.fillMaxWidth().heightIn(min = 90.dp, max = 190.dp)
+                        .background(colors.paper, RoundedCornerShape(6.dp))
+                        .border(1.dp, colors.border, RoundedCornerShape(6.dp))
+                        .verticalScroll(rememberScrollState()).padding(8.dp)
+                ) {
+                    Text(
+                        diagnosticReport.ifBlank { "No diagnostic entries yet." },
+                        color = colors.ink,
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                        fontSize = 10.sp,
+                        lineHeight = 14.sp
+                    )
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(onClick = { diagnosticReport = AppDiagnostics.readReport() }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Refresh") }
+                    OutlinedButton(onClick = {
+                        clipboard.setText(AnnotatedString(diagnosticReport))
+                        Toast.makeText(context, "Diagnostic log copied", Toast.LENGTH_SHORT).show()
+                    }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Copy Log") }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(onClick = {
+                        try {
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, diagnosticReport)
+                            }
+                            context.startActivity(Intent.createChooser(intent, "Share diagnostic report"))
+                        } catch (error: Exception) {
+                            AppDiagnostics.recordError("Settings", "Could not share diagnostic report", error)
+                            Toast.makeText(context, "Unable to share diagnostic report", Toast.LENGTH_SHORT).show()
+                        }
+                    }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Share Report") }
+                    OutlinedButton(onClick = {
+                        AppDiagnostics.clear()
+                        diagnosticReport = ""
+                    }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Clear Log") }
+                }
+            }
         }
+
     }
 
     vaultDeleteId?.let { id ->
