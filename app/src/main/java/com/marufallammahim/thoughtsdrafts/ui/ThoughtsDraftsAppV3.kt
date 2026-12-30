@@ -662,8 +662,9 @@ fun ThoughtsDraftsAppV3(
                             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                 homeFilters.forEach { item -> V3FilterChip(item, filter == item) { if (item == "Transactions") { activeTab = V3Tab.TRANSACTION } else filter = item } }
                             }
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 IconButton(onClick = { calendarOpen = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.CalendarMonth, contentDescription = "Calendar diary", tint = colors.ink) }
+                                Spacer(Modifier.weight(1f))
                                 TextButton(onClick = { onPreferencesChange { it.copy(viewMode = "GRID") } }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (preferences.viewMode == "GRID") "✓ Grid" else "Grid", color = colors.ink) }
                                 TextButton(onClick = { onPreferencesChange { it.copy(viewMode = "LIST") } }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (preferences.viewMode == "LIST") "✓ List" else "List", color = colors.ink) }
                                 Box {
@@ -906,7 +907,8 @@ private fun HomeNotes(
     onToggleSelection: (String) -> Unit,
     onLongPress: (String) -> Unit,
     onSwipeAction: (NoteEntity, String) -> Unit,
-    onOpen: (NoteEntity) -> Unit
+    onOpen: (NoteEntity) -> Unit,
+    notesLoading: Boolean = false
 ) {
     val colors = LocalThoughtsDraftsColors.current
     val spacing = if (layoutDensity == "COMPACT") 6.dp else 10.dp
@@ -945,7 +947,15 @@ private fun HomeNotes(
             }
         }
     }
-    if (notes.isEmpty()) {
+    if (notes.isEmpty() && notesLoading) {
+        Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            repeat(3) { index ->
+                val pulse = rememberInfiniteTransition(label = "home-skeleton-$index")
+                val alpha by pulse.animateFloat(0.35f, 0.72f, infiniteRepeatable(tween(900, delayMillis = index * 100), RepeatMode.Reverse), label = "home-skeleton-alpha")
+                Box(Modifier.fillMaxWidth().height(if (index == 0) 128.dp else 100.dp).background(colors.paper.copy(alpha = alpha), RoundedCornerShape(8.dp)).border(1.dp, colors.border, RoundedCornerShape(8.dp)))
+            }
+        }
+    } else if (notes.isEmpty() && !notesLoading) {
         val infinite = rememberInfiniteTransition(label = "empty-state-breathe")
         val floatY by infinite.animateFloat(
             initialValue = -4f, targetValue = 4f,
@@ -1021,6 +1031,7 @@ private fun NoteCardV3(note: NoteEntity, list: Boolean, cardTilt: Boolean, layou
             if (selected) Box(Modifier.size(24.dp).background(colors.coral, CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Check, "Selected", tint = Color.White, modifier = Modifier.size(16.dp)) }
         }
         Text(text = if (hidePreviews) androidx.compose.ui.text.AnnotatedString("Preview hidden") else NotePresentation.highlightMatch(NotePresentation.homePreview(note.body), query), color = cardInk, maxLines = if (list) 1 else 4, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
+        if (!list) Spacer(Modifier.weight(1f))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Surface(color = if (colors.isAmoled) colors.surface else PaperPalette.WarmIvory, shape = RoundedCornerShape(50), border = androidx.compose.foundation.BorderStroke(1.dp, colors.border)) {
                 Text(note.category, Modifier.padding(horizontal = 7.dp, vertical = 3.dp), color = cardInk, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
