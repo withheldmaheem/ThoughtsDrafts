@@ -1440,7 +1440,7 @@ private fun V3VaultScreen(
                     bodyValue = TextFieldValue(bodyHistory.current, TextRange(bodyHistory.current.length))
                     bodyChanged = true
                 }, modifier = Modifier.heightIn(min = 44.dp)) { Text("Redo") }
-                listOf("B" to "**", "I" to "//", "U" to "__", "Highlight" to "==", "Accent" to "^^", "Task" to "- [ ] ").forEach { (label, marker) ->
+                listOf("B" to "**", "I" to "~", "U" to "__", "Highlight" to "==", "Accent" to "^^", "Task" to "- [ ] ").forEach { (label, marker) ->
                     TextButton(onClick = { updatePrivateBody(EditorFormatting.apply(bodyValue, marker)) }, modifier = Modifier.heightIn(min = 44.dp)) { Text(label) }
                 }
             }
