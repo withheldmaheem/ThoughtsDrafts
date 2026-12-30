@@ -1191,7 +1191,8 @@ private fun V3SettingsContent(
     restoreInProgress: Boolean = false
 ) {
     val colors = LocalThoughtsDraftsColors.current
-    var backupFormat by rememberSaveable { mutableStateOf(BackupFormat.JSON) }
+    var backupFormatName by rememberSaveable { mutableStateOf(BackupFormat.JSON.name) }
+    val backupFormat = remember(backupFormatName) { runCatching { BackupFormat.valueOf(backupFormatName) }.getOrDefault(BackupFormat.JSON) }
     var exportPassphrase by remember { mutableStateOf("") }
     var importPassphrase by remember { mutableStateOf("") }
     var encryptedExport by rememberSaveable { mutableStateOf(false) }
@@ -1264,7 +1265,7 @@ private fun V3SettingsContent(
         item {
             SettingsCardV3("Offline & Backup") {
                 Text("Your notes, tasks, projects and ledger stay on this device.", color = colors.mutedInk)
-                SettingLineV3("Backup format", listOf("JSON" to "JSON", "MARKDOWN" to "Markdown", "ZIP" to "ZIP"), backupFormat.name) { value -> backupFormat = BackupFormat.valueOf(value) }
+                SettingLineV3("Backup format", listOf("JSON" to "JSON", "MARKDOWN" to "Markdown", "ZIP" to "ZIP"), backupFormat.name) { value -> backupFormatName = value }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { onBackupExport(backupFormat, null) }, modifier = Modifier.weight(1f)) { Text("Export") }
                     OutlinedButton(onClick = { onBackupImport(backupFormat, null) }, modifier = Modifier.weight(1f)) { Text("Restore") }
