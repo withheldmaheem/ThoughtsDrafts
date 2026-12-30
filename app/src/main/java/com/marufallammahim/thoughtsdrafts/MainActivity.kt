@@ -26,6 +26,8 @@ import com.marufallammahim.thoughtsdrafts.data.BackupRestorePreview
 import com.marufallammahim.thoughtsdrafts.data.BackupService
 import com.marufallammahim.thoughtsdrafts.data.SafDocumentStorage
 import com.marufallammahim.thoughtsdrafts.data.UserPreferences
+import com.marufallammahim.thoughtsdrafts.diagnostics.AppDiagnostics
+import kotlinx.coroutines.CancellationException
 import com.marufallammahim.thoughtsdrafts.media.ReminderScheduler
 import com.marufallammahim.thoughtsdrafts.media.StickyNoteWidgetProvider
 import com.marufallammahim.thoughtsdrafts.security.BiometricVaultAuthenticator
@@ -95,11 +97,14 @@ class MainActivity : FragmentActivity() {
                 ActivityResultContracts.CreateDocument("application/zip")
             ) { uri ->
                 if (uri != null) lifecycleScope.launch {
-                    runCatching {
+                    try {
                         val snapshot = notesViewModel.exportSnapshot()
                         withContext(Dispatchers.IO) { BackupService(SafDocumentStorage(contentResolver)).export(uri.toString(), snapshot, BackupFormat.ZIP) }
-                    }.onSuccess { backupMessage = "ZIP backup saved." }
-                        .onFailure { backupMessage = it.message ?: "Backup export failed." }
+                        backupMessage = "ZIP backup saved."
+                    } catch (error: CancellationException) { throw error } catch (error: Exception) {
+                        AppDiagnostics.recordError("Backup", "ZIP export failed", error)
+                        backupMessage = error.message ?: "ZIP backup export failed."
+                    }
                 }
             }
             val createEncryptedBackup = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -119,7 +124,8 @@ class MainActivity : FragmentActivity() {
                             )
                         }
                         backupMessage = "Encrypted backup saved. Keep the passphrase safe; it cannot be recovered."
-                    } catch (error: Exception) {
+                    } catch (error: CancellationException) { throw error } catch (error: Exception) {
+                        AppDiagnostics.recordError("Backup", "Encrypted export failed", error)
                         backupMessage = error.message ?: "Encrypted backup export failed."
                     } finally {
                         passphrase.fill('\u0000')
@@ -144,7 +150,8 @@ class MainActivity : FragmentActivity() {
                         pendingRestoreSnapshot = snapshot
                         restorePreview = notesViewModel.previewRestore(snapshot)
                         backupMessage = "Review the restore summary before applying changes."
-                    } catch (error: Exception) {
+                    } catch (error: CancellationException) { throw error } catch (error: Exception) {
+                        AppDiagnostics.recordError("Backup", "Restore failed", error)
                         backupMessage = error.message ?: "Backup restore failed."
                     } finally {
                         passphrase?.fill('\u0000')
@@ -199,7 +206,7 @@ class MainActivity : FragmentActivity() {
                         } else when (format) {
                             BackupFormat.MARKDOWN -> createMarkdown.launch("ThoughtsDrafts-backup.md")
                             BackupFormat.JSON -> createJson.launch("ThoughtsDrafts-backup.json")
-                            BackupFormat.ZIP -> createZip.launch("ThoughtsDrafts-backup.zip")
+                            BackupFormat.ZIP -> try { createZip.launch("ThoughtsDrafts-backup.zip") } catch (error: Exception) { AppDiagnostics.recordError("Backup", "ZIP SAF picker could not launch", error); backupMessage = "Could not open the ZIP save dialog." }
                         }
                     },
                     onBackupImport = { format, passphrase ->
@@ -212,7 +219,11 @@ class MainActivity : FragmentActivity() {
                             BackupFormat.JSON -> arrayOf("application/json")
                             BackupFormat.ZIP -> arrayOf("application/zip", "application/x-zip-compressed")
                         }
-                        openBackup.launch(mime)
+                        try { openBackup.launch(mime) } catch (error: Exception) {
+                            importPassphrase?.fill('\u0000'); importPassphrase = null
+                            AppDiagnostics.recordError("Backup", "SAF restore picker could not launch", error)
+                            backupMessage = "Could not open the restore dialog. Please try again."
+                        }
                     },
                     restorePreview = restorePreview,
                     onConfirmRestore = {
