@@ -29,27 +29,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Set up JDK
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
         with:
           packages: platform-tools
       - name: Install Android platform
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
       - name: Build, lint and test (debug)
         run: ./gradlew :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin :app:lintDebug :app:assembleDebug
       - name: Assemble release (after debug KSP)
         run: ./gradlew :app:assembleRelease
       - name: Upload debug APK (main, v4 and audit branch)
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/v4-editor-ux-normalize' || github.ref == 'refs/heads/feat/ui-ux-and-audit-fixes' || github.ref == 'refs/heads/fix/v5-master-stability-editor-ux')
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: thoughtsdrafts-debug-apk-${{ github.run_id }}
           path: app/build/outputs/apk/debug/*.apk
