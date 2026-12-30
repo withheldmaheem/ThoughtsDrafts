@@ -29,6 +29,30 @@ class RichNoteDocumentTest {
         assertEquals(doc, RichNoteDocument.fromStored(encoded))
     }
 
+    @Test fun bengaliAndSupplementaryCharactersRoundTripWithoutOffsetLoss() {
+        val original = RichNoteDocument(
+            listOf(
+                RichBlock(
+                    RichBlockType.HEADING_1,
+                    "বাংলা 👩🏽‍💻",
+                    spans = listOf(RichSpan(0, "বাংলা".length, setOf(InlineStyle.BOLD)))
+                ),
+                RichBlock(RichBlockType.CHECKLIST, "পরীক্ষা", checked = true)
+            )
+        )
+        val encoded = original.encode()
+        assertEquals(original, RichNoteDocument.fromStored(encoded))
+        assertEquals("বাংলা 👩🏽‍💻\nপরীক্ষা", RichNoteDocument.toPlainText(encoded))
+    }
+
+    @Test fun importsIndentedNestedChecklistsAndStripsAllMarkers() {
+        val document = RichNoteDocument.fromMarkdown("  - [ ] মূল কাজ\n    - [x] উপকাজ")
+        assertEquals(2, document.blocks.size)
+        assertTrue(document.blocks.all { it.type == RichBlockType.CHECKLIST })
+        assertEquals("মূল কাজ\nউপকাজ", document.plainText())
+        assertEquals("মূল কাজ\nউপকাজ", RichNoteDocument.toPlainText("  - [ ] মূল কাজ\n    - [x] উপকাজ"))
+    }
+
     @Test fun checklistEnterAndBackspaceAtZeroAreSafe() {
         val doc = RichNoteDocument(listOf(RichBlock(RichBlockType.CHECKLIST, "Task")))
         assertEquals(2, doc.continueChecklist(0).blocks.size)
