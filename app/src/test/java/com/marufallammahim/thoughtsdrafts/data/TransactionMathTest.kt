@@ -29,6 +29,11 @@ class TransactionMathTest {
         assertNull(TransactionMath.parseAmountMinor("12.3.4"))
     }
 
+    @Test fun rejectsExcessiveDigitsAndOverflow() {
+        assertEquals(false, TransactionMath.isValidAmountInput("12345678901"))
+        assertNull(TransactionMath.parseAmountMinor("999999999999.99"))
+    }
+
     @Test fun sumsOnlyMatchingMonthRangeAndType() {
         val entries = listOf(
             tx("food", 5_025L, TransactionEntity.TYPE_EXPENSE, 100L),
