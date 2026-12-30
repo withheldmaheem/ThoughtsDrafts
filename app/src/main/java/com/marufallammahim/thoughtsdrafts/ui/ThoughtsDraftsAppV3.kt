@@ -969,7 +969,7 @@ private fun HomeNotes(
     ) { targetMode ->
         if (targetMode == "LIST") {
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(spacing), contentPadding = PaddingValues(bottom = 90.dp)) {
-                items(notes, key = { it.id }) { note ->
+                items(notes, key = { it.id }, contentType = { "note-card" }) { note ->
                     val selected = note.id in selectedIds
                     val dismiss = rememberSwipeToDismissBoxState(positionalThreshold = { distance -> distance * .76f })
                     SwipeToDismissBox(state = dismiss, modifier = Modifier.fillMaxWidth(), enableDismissFromStartToEnd = true, enableDismissFromEndToStart = true, gesturesEnabled = selectedIds.isEmpty(),
@@ -988,7 +988,7 @@ private fun HomeNotes(
                 verticalArrangement = Arrangement.spacedBy(spacing),
                 contentPadding = PaddingValues(bottom = 90.dp)
             ) {
-                gridItems(notes, key = { it.id }) { note ->
+                gridItems(notes, key = { it.id }, contentType = { "note-card" }) { note ->
                     val selected = note.id in selectedIds
                     NoteCardV3(note, false, cardTilt, layoutDensity, hidePreviews, query, { if (selectedIds.isNotEmpty()) onToggleSelection(note.id) else onOpen(note) }, Modifier.animateItem(), selected, { onLongPress(note.id) })
                 }
