@@ -212,13 +212,13 @@ fun NoteReaderEditorScreen(
     val history = EditorTextHistory(historyEntries, historyIndex)
     val paletteSelection = NoteColorPalette.decode(paperColorKey)
     val selectedBackgroundHex = NoteColorPalette.backgroundHex(paletteSelection.backgroundKey)
-    val paperAccent = selectedBackgroundHex?.let { Color(android.graphics.Color.parseColor(it)) } ?: PaperPalette.WarmIvory
+    val paperAccent = selectedBackgroundHex?.let { parseColorOr(it, PaperPalette.WarmIvory) } ?: PaperPalette.WarmIvory
     val rawBg = when {
         paletteSelection.backgroundKey == "DEFAULT" && colors.isAmoled -> colors.canvas
-        selectedBackgroundHex != null -> Color(android.graphics.Color.parseColor(selectedBackgroundHex))
+        selectedBackgroundHex != null -> parseColorOr(selectedBackgroundHex, PaperPalette.WarmIvory)
         else -> PaperPalette.WarmIvory
     }
-    val rawTextColor = if (selectedBackgroundHex != null) Color(android.graphics.Color.parseColor(NoteColorPalette.textHex(paletteSelection.textKey, selectedBackgroundHex))) else colors.ink
+    val rawTextColor = if (selectedBackgroundHex != null) parseColorOr(NoteColorPalette.textHex(paletteSelection.textKey, selectedBackgroundHex), colors.ink) else colors.ink
     val bg by animateColorAsState(rawBg, tween(MotionSpecs.PaperBgMillis), label = "paper-bg-color")
     val animatedAccent by animateColorAsState(paperAccent, tween(MotionSpecs.PaperBgMillis), label = "paper-accent-color")
     val animatedTextColor by animateColorAsState(rawTextColor, tween(250), label = "paper-text-color")
@@ -861,7 +861,7 @@ fun NoteReaderEditorScreen(
                                 paletteSheetOpen = false
                                 scope.launch { onSave(makeNote(paperColorOverride = nextKey)) }
                             }), contentAlignment = Alignment.Center) {
-                                Box(Modifier.size(40.dp).background(Color(android.graphics.Color.parseColor(choice.hex)), CircleShape).border(if (selected) 2.dp else 1.dp, colors.border, CircleShape), contentAlignment = Alignment.Center) {
+                                Box(Modifier.size(40.dp).background(parseColorOr(choice.hex, colors.paper), CircleShape).border(if (selected) 2.dp else 1.dp, colors.border, CircleShape), contentAlignment = Alignment.Center) {
                                     val scale by animateFloatAsState(if (selected) 1f else 0f, MotionSpecs.TactileSpring, label = "palette-bg-check")
                                     if (selected) Icon(Icons.Rounded.Check, contentDescription = "Selected " + choice.label, tint = if (NoteColorPalette.contrastRatio("#1F1F1C", choice.hex) > 4.5) Color(0xFF1F1F1C) else Color(0xFFF4F2EA), modifier = Modifier.size(18.dp).graphicsLayer { scaleX = scale; scaleY = scale })
                                 }
@@ -881,7 +881,7 @@ fun NoteReaderEditorScreen(
                             paletteSheetOpen = false
                             scope.launch { onSave(makeNote(paperColorOverride = nextKey)) }
                         }), contentAlignment = Alignment.Center) {
-                            Box(Modifier.size(36.dp).background(Color(android.graphics.Color.parseColor(swatchHex)), CircleShape).border(if (selected) 2.dp else 1.dp, if (selected) colors.coral else colors.border, CircleShape), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(36.dp).background(parseColorOr(swatchHex, colors.paper), CircleShape).border(if (selected) 2.dp else 1.dp, if (selected) colors.coral else colors.border, CircleShape), contentAlignment = Alignment.Center) {
                                 Text(if (choice.key == "AUTO") "Auto" else "A", color = if (choice.key == "AUTO") Color(0xFF1F1F1C) else Color(android.graphics.Color.parseColor(choice.hex)), fontSize = if (choice.key == "AUTO") 9.sp else 16.sp, fontWeight = FontWeight.Bold)
                             }
                         }
