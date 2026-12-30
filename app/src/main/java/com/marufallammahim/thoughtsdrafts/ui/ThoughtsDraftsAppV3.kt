@@ -92,6 +92,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onSizeChanged
@@ -1367,7 +1375,14 @@ private fun V3VaultScreen(
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     var title by rememberSaveable { mutableStateOf("") }
     var tags by rememberSaveable { mutableStateOf("") }
-    var body by rememberSaveable { mutableStateOf("") }
+    var bodyValue by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
+    var bodyHistory by remember { mutableStateOf(EditorTextHistory("")) }
+    val body = bodyValue.text
+    fun updatePrivateBody(next: TextFieldValue) {
+        bodyValue = next
+        if (next.composition == null) bodyHistory = bodyHistory.push(next.text)
+        bodyChanged = true
+    }
     var originalBodyDocument by rememberSaveable { mutableStateOf("") }
     var bodyChanged by rememberSaveable { mutableStateOf(false) }
     var deleteId by remember { mutableStateOf<String?>(null) }
@@ -1398,16 +1413,52 @@ private fun V3VaultScreen(
             Text(if (editingId == NEW_VAULT_NOTE_ID) "New private note" else "Edit private note", color = colors.ink, fontWeight = FontWeight.SemiBold)
             OutlinedTextField(value = title, onValueChange = { title = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Title") })
             OutlinedTextField(value = tags, onValueChange = { tags = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Tags") })
-            OutlinedTextField(
-                value = body,
-                onValueChange = { body = it; bodyChanged = true },
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                label = { Text("Private note") },
-                minLines = 8
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(enabled = bodyHistory.canUndo, onClick = {
+                    bodyHistory = bodyHistory.undo()
+                    bodyValue = TextFieldValue(bodyHistory.current, TextRange(bodyHistory.current.length))
+                    bodyChanged = true
+                }, modifier = Modifier.heightIn(min = 44.dp)) { Text("Undo") }
+                TextButton(enabled = bodyHistory.canRedo, onClick = {
+                    bodyHistory = bodyHistory.redo()
+                    bodyValue = TextFieldValue(bodyHistory.current, TextRange(bodyHistory.current.length))
+                    bodyChanged = true
+                }, modifier = Modifier.heightIn(min = 44.dp)) { Text("Redo") }
+                listOf("B" to "**", "I" to "_", "U" to "__", "Highlight" to "==", "Accent" to "^^", "Task" to "- [ ] ").forEach { (label, marker) ->
+                    TextButton(onClick = { updatePrivateBody(EditorFormatting.apply(bodyValue, marker)) }, modifier = Modifier.heightIn(min = 44.dp)) { Text(label) }
+                }
+            }
+            BasicTextField(
+                value = bodyValue,
+                onValueChange = { value ->
+                    val recovered = ChecklistFormatting.recoverBackspaceFromIme(bodyValue, value)
+                    updatePrivateBody(recovered ?: ChecklistFormatting.continueChecklistOnEnter(value))
+                },
+                modifier = Modifier.fillMaxWidth().weight(1f)
+                    .background(colors.paper, RoundedCornerShape(8.dp)).padding(12.dp)
+                    .onPreviewKeyEvent { event ->
+                        if (event.type == KeyEventType.KeyDown && event.key == Key.Backspace) {
+                            val updated = ChecklistFormatting.backspaceAtChecklistStart(bodyValue)
+                            if (updated != null) { updatePrivateBody(updated); true } else false
+                        } else false
+                    },
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.ink, lineHeight = 24.sp),
+                cursorBrush = SolidColor(colors.ink),
+                visualTransformation = RichNoteVisualTransformation,
+                decorationBox = { inner ->
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
+                        if (body.isEmpty()) Text("Private note", color = colors.mutedInk)
+                        inner()
+                    }
+                }
             )
             actionError?.let { Text(it, color = colors.coral) }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { editingId = null; title = ""; tags = ""; body = ""; originalBodyDocument = ""; bodyChanged = false; actionError = null }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
+                OutlinedButton(onClick = { editingId = null; title = ""; tags = ""; bodyValue = TextFieldValue(""); bodyHistory = EditorTextHistory(""); originalBodyDocument = ""; bodyChanged = false; actionError = null }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
                 Button(
                     enabled = body.isNotBlank(),
                     onClick = {
@@ -1418,7 +1469,8 @@ private fun V3VaultScreen(
                                 editingId = null
                                 title = ""
                                 tags = ""
-                                body = ""
+                                bodyValue = TextFieldValue("")
+                                bodyHistory = EditorTextHistory("")
                                 originalBodyDocument = ""
                                 bodyChanged = false
                                 actionError = null
@@ -1466,7 +1518,10 @@ private fun V3VaultScreen(
                                     editingId = note.id
                                     title = decoded?.title.orEmpty()
                                     tags = decoded?.tags.orEmpty()
-                                    body = decoded?.body?.let(RichNoteDocument::toPlainText).orEmpty()
+                                    val restoredBody = decoded?.body?.let { RichNoteDocument.toPlainText(it) }.orEmpty()
+                                    bodyValue = TextFieldValue(restoredBody, TextRange(restoredBody.length))
+                                    bodyHistory = EditorTextHistory(restoredBody)
+                                    bodyChanged = false
                                     actionError = null
                                 }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Edit") }
                                 TextButton(onClick = { deleteId = note.id }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Delete", color = colors.coral) }
