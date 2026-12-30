@@ -457,3 +457,28 @@ Implementation and CI checks are marked [x] where verified. Device/instrumentati
 - [x] Confirm feature-branch GitHub Actions run 52521126624 passed and Debug APK artifact 18144157803 was uploaded.
 - [x] Keep R8 minification and resource shrinking disabled; no verified keep-rule set exists yet.
 - [ ] Physical-device checks remain pending until performed; Android-test source compilation does not count as instrumentation execution.
+
+
+## Stability/editor completion gate — 2026-12-31
+
+### Implemented in code (still require CI confirmation on the final SHA)
+- [x] Versioned rich-note document model and plain-text conversion exist.
+- [x] FTS search fallback preserves LIKE fallback behavior; cancellation is rethrown.
+- [x] Active and archived note flows share cancellation-safe recovery and diagnostic callbacks.
+- [x] Transaction amount limits/overflow guards and related JVM tests exist.
+- [x] Diagnostics persistence is dispatched to `Dispatchers.IO`; UI reads use the in-memory snapshot.
+- [x] Voice playback uses asynchronous `MediaPlayer.prepareAsync()` with prepared/error/completion callbacks.
+- [x] Compose diagnostics copy uses the newer suspending `LocalClipboard` API.
+- [x] Protected Room schema, backup codec, vault crypto, and database version constraints remain in force.
+
+### Still required before 100% completion
+- [ ] Finish persistent active typing styles, selection formatting, rich undo/redo, and checklist keyboard behavior in the editor.
+- [ ] Verify Bengali/IME composition and cursor mapping with robust tests and physical devices.
+- [ ] Finish the dedicated full-screen Vault Notes list and private rich editor; verify lifecycle-safe `FLAG_SECURE`.
+- [ ] Complete the inline nameless audio pill and real-amplitude waveform UX.
+- [ ] Complete remaining ViewModel, Vault, transaction, and serialization regression coverage.
+- [ ] Complete performance, animation, accessibility, and static-hygiene audits.
+- [ ] Run all five CI stages green on the final commit and confirm the Debug APK artifact.
+- [ ] Perform Xiaomi/MIUI physical-device QA.
+
+Do not mark any unchecked item complete based on source inspection alone. Do not add Mind map, Image/Gallery, or Doodle.
