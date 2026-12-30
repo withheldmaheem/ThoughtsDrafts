@@ -96,7 +96,7 @@ class NotesRepositoryTest {
         assertEquals("garden", dao.lastTagQuery)
     }
 
-    @Test fun punctuationOnlySearchReturnsEmptyWithoutCallingDao() = runTest {
+    @Test fun punctuationOnlySearchUsesLikeFallbackAndReturnsEmpty() = runTest {
         val dao = RecordingNotesDao()
         val emitted = NotesRepository(dao).searchNotes("... 🔥 --").toList()
         assertTrue(emitted.single().isEmpty())
