@@ -8,6 +8,7 @@ import java.text.DecimalFormat
 object TransactionMath {
     fun isValidAmountInput(text: String): Boolean {
         if (text.isEmpty()) return true
+        if (text.length > 12 || text.count { it.isDigit() } > 10) return false
         if (text.any { !it.isDigit() && it != '.' }) return false
         if (text.count { it == '.' } > 1) return false
         val decimal = text.substringAfter('.', "")
@@ -15,6 +16,7 @@ object TransactionMath {
     }
 
     fun parseAmountMinor(text: String): Long? = runCatching {
+        require(text.length <= 12 && text.count { it.isDigit() } <= 10)
         BigDecimal(text.trim()).movePointRight(2)
             .setScale(0, RoundingMode.UNNECESSARY).longValueExact()
     }.getOrNull()?.takeIf { it > 0L }
