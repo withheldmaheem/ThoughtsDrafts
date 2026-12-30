@@ -620,6 +620,7 @@ fun NoteReaderEditorScreen(
                         modifier = Modifier.fillMaxWidth().heightIn(min = 300.dp).background(paperAccent.copy(alpha = .14f * bodyFlash.value), RoundedCornerShape(6.dp)).focusRequester(bodyFocus),
                         textStyle = MaterialTheme.typography.bodyLarge.copy(color = animatedTextColor, fontSize = 16.sp, lineHeight = 24.sp),
                         cursorBrush = SolidColor(animatedTextColor),
+                        visualTransformation = RichNoteVisualTransformation,
                         decorationBox = { inner -> Box(contentAlignment = Alignment.TopStart) { if (body.isEmpty()) Text("Start typing...", color = animatedTextColor.copy(alpha = .50f), fontSize = 16.sp); inner() } }
                     )
                     Spacer(Modifier.height(70.dp))
@@ -958,4 +959,52 @@ private fun Context.findActivityForVoicePermission(): Activity? {
         current = next
     }
     return current as? Activity
+}
+
+
+private object RichNoteVisualTransformation : androidx.compose.ui.text.input.VisualTransformation {
+    override fun filter(text: androidx.compose.ui.text.AnnotatedString): androidx.compose.ui.text.input.TransformedText {
+        val output = text.text.toCharArray()
+        val styles = mutableListOf<Triple<Int, Int, androidx.compose.ui.text.SpanStyle>>()
+        val source = text.text
+        val heading = Regex("(?m)^(#{1,3})\\s+")
+        heading.findAll(source).forEach { match ->
+            for (index in match.range) output[index] = '\u200B'
+            val size = when (match.groupValues[1].length) { 1 -> 24.sp; 2 -> 20.sp; else -> 18.sp }
+            val end = source.indexOf('\n', match.range.last + 1).let { if (it < 0) source.length else it }
+            styles += Triple(match.range.last + 1, end, androidx.compose.ui.text.SpanStyle(fontSize = size, fontWeight = FontWeight.Bold))
+        }
+        val checklist = Regex("(?m)^(\\s*)-\\s*\\[([ xX])\\]\\s*")
+        checklist.findAll(source).forEach { match ->
+            val markerStart = match.range.first + match.groupValues[1].length
+            val markerLength = match.range.last - markerStart + 1
+            if (markerLength > 0) {
+                output[markerStart] = if (match.groupValues[2].equals("x", true)) '✓' else '☐'
+                for (index in markerStart + 1..match.range.last) output[index] = ' '
+            }
+        }
+        val bullet = Regex("(?m)^(\\s*)[-*]\\s+")
+        bullet.findAll(source).forEach { match ->
+            val markerStart = match.range.first + match.groupValues[1].length
+            if (markerStart <= match.range.last) {
+                output[markerStart] = '•'
+                for (index in markerStart + 1..match.range.last) output[index] = ' '
+            }
+        }
+        Regex("\\*\\*(.+?)\\*\\*").findAll(source).forEach { match ->
+            for (index in match.range.first until match.range.first + 2) output[index] = '\u200B'
+            for (index in match.range.last - 1..match.range.last) output[index] = '\u200B'
+            styles += Triple(match.range.first + 2, match.range.last - 1, androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold))
+        }
+        Regex("_(.+?)_").findAll(source).forEach { match ->
+            output[match.range.first] = '\u200B'
+            output[match.range.last] = '\u200B'
+            styles += Triple(match.range.first + 1, match.range.last, androidx.compose.ui.text.SpanStyle(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic))
+        }
+        val builder = androidx.compose.ui.text.AnnotatedString.Builder(String(output))
+        styles.forEach { (start, end, style) ->
+            if (start in 0..output.size && end in start..output.size) builder.addStyle(style, start, end)
+        }
+        return androidx.compose.ui.text.input.TransformedText(builder.toAnnotatedString(), androidx.compose.ui.text.input.OffsetMapping.Identity)
+    }
 }
