@@ -54,6 +54,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.outlined.Description
@@ -507,11 +508,11 @@ fun BatchBEditorContent(note: NoteEntity?, category: String, sessionKey: String,
                 }
             })
             if (attachments.isNotEmpty()) {
-                Text("Attached voice memos", color = colors.ink, fontWeight = FontWeight.Bold)
-                attachments.forEach { a -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(a.filePath.substringAfterLast('/'), Modifier.weight(1f), color = colors.ink)
-                    VoiceMemoPlaybackRow(a.filePath)
-                    TextButton(onClick = { onDeleteAttachment(a.id) }) { Text("Remove") }
+                attachments.forEach { attachment -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    VoiceMemoPlaybackRow(attachment.filePath)
+                    IconButton(onClick = { onDeleteAttachment(attachment.id) }, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Outlined.Delete, contentDescription = "Delete voice memo", tint = PaperPalette.Ink, modifier = Modifier.size(20.dp))
+                    }
                 } }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
