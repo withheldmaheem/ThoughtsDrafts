@@ -489,3 +489,21 @@ Do not mark any unchecked item complete based on source inspection alone. Do not
 - [x] Vault save/delete actions use the existing encrypted repository path; existing rich body is preserved for metadata-only edits.
 - [ ] Full WYSIWYG rich editor inside Vault (selection styles, persistent typing styles, history, IME/checklist behavior).
 - [ ] Verify `FLAG_SECURE` transitions on real devices and across Activity lifecycle/configuration changes.
+
+### Latest code-level completion update
+
+- [x] Public editor cursor-anchored active formatting for bold/italic/underline/highlight/accent and selection-based formatting.
+- [x] Rich note serialization imports/round-trips the added inline styles; view/share/count paths remove raw markers.
+- [x] Shared undo/redo history is wired in the public and private editor surfaces.
+- [x] Checklist Enter continuation preserves nested indentation; empty-row Enter, hardware Backspace, and soft-keyboard marker deletion are guarded. IME composing text is not rewritten.
+- [x] Dedicated full-screen Vault list and rich private editor with search, create/edit/delete, lock, and Back navigation.
+- [x] `FLAG_SECURE` is applied/cleared through a Compose lifecycle effect; repository encryption and DB operations remain off main.
+- [x] Audio amplitude waveform, nameless attachment playback controls, record/stop morph, keyboard dismissal, and asynchronous playback preparation are wired.
+- [x] Active/archived Flow recovery regression tests and FTS fallback/cancellation tests added.
+- [x] All five root documentation files updated to reflect current implementation and remaining verification.
+
+### Still required before release sign-off
+
+- [ ] Final five-stage GitHub Actions run green on the final commit, with Debug APK artifact confirmed.
+- [ ] Complete animation/reduced-motion/accessibility audit and performance profile on mid-range hardware.
+- [ ] Physical Xiaomi/MIUI QA for Bengali IME composition, checklist soft-keyboard behavior, SAF ZIP, microphone lifecycle/waveform, Vault `FLAG_SECURE`, and Back navigation.
