@@ -209,10 +209,11 @@ fun NoteReaderEditorScreen(
             voicePermissionDenied = false
             try {
                 microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-            } catch (error: IllegalStateException) {
-                AppDiagnostics.recordError("VoiceMemo", "Microphone permission launcher was not ready", error)
+            } catch (error: Exception) {
+                AppDiagnostics.recordError("VoiceMemo", "Microphone permission request could not be launched", error)
                 voicePermissionDenied = true
                 voicePermissionPermanentlyDenied = false
+                showAudioPanel = false
             }
         }
     }
