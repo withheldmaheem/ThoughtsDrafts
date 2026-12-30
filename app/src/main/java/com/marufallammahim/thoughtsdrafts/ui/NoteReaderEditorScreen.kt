@@ -827,9 +827,13 @@ fun NoteReaderEditorScreen(
                     else scope.launch {
                         val source = note ?: makeNote()
                         try {
-                            onVaultSave(VaultNotePayload.encode(title, body, tags), noteId)
+                            val privateBody = withContext(Dispatchers.Default) { RichNoteDocument.fromMarkdown(body).encode() }
+                            val encryptedPayloadInput = withContext(Dispatchers.Default) { VaultNotePayload.encode(title, privateBody, tags) }
+                            onVaultSave(encryptedPayloadInput, noteId)
                             onDeletePermanently(source.id)
                             onBack()
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
                         } catch (error: Exception) {
                             AppDiagnostics.recordError("Vault", "Could not move note into Vault", error)
                             checklistSnackbarHostState.showSnackbar("Could not secure this note. The original note was kept.")
