@@ -9,6 +9,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,8 +48,8 @@ object MotionSpecs {
     const val NavigationScale = 1.06f
 
     val TactileSpring = spring<Float>(
-        dampingRatio = Spring.DampingRatioMediumBouncy,
-        stiffness = Spring.StiffnessMedium
+        dampingRatio = 0.88f,
+        stiffness = Spring.StiffnessHigh
     )
     val SlideSpring = spring<Dp>(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)
 }
@@ -63,10 +64,7 @@ fun Modifier.paperPress(
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
         if (pressed) MotionSpecs.PressScale else 1f,
-        animationSpec = if (pressed) tween(MotionSpecs.PressMillis) else spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
+        animationSpec = if (pressed) tween(MotionSpecs.PressMillis) else MotionSpecs.TactileSpring,
         label = "paper-press"
     )
     val haptics = LocalHapticFeedback.current
@@ -79,7 +77,7 @@ fun Modifier.paperPress(
     }
     return graphicsLayer { scaleX = scale; scaleY = scale }.clickable(
         interactionSource = interaction,
-        indication = null,
+        indication = ripple(),
         onClick = onClick
     )
 }
@@ -98,10 +96,7 @@ fun Modifier.calmSelectionPop(selected: Boolean): Modifier {
 fun Modifier.navSelectionScale(selected: Boolean): Modifier {
     val scale by animateFloatAsState(
         if (selected) MotionSpecs.NavigationScale else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
+        animationSpec = spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessHigh),
         label = "nav-selection-scale"
     )
     return graphicsLayer { scaleX = scale; scaleY = scale }
