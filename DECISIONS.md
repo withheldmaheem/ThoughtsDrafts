@@ -273,3 +273,16 @@ Format: Date | Branch Name | Base | Purpose | Status | Key Files Touched
 6. **Reminder identity:** Each alarm carries its exact scheduled timestamp. The receiver rejects missing, stale, archived, cleared and implausibly early reminder intents.
 7. **Voice recorder lifecycle:** Recorder state transitions are serialized under one lock; blocking MediaRecorder operations run on IO. Audio-focus loss pauses recording; amplitude read failures produce a zero meter sample without terminating the recording.
 8. **Project delete:** Note detachment and project deletion execute inside one Room database transaction.
+
+
+## Stability/editor decisions — 2026-12-31
+
+- Continue implementation only on `fix/v5-master-stability-editor-ux`; preserve `main`.
+- Keep Room database version at 5 and do not alter schema snapshots `1.json`–`5.json`, `data/BackupCodec.kt`, or `security/VaultCrypto.kt`.
+- Keep rich-note serialization versioned behind the `RichNoteDocument` model; use plain-text conversion for previews, sharing, and counts so raw Markdown markers are not exposed.
+- FTS cancellation is control flow, not a search failure: propagate `CancellationException`; only non-cancellation FTS failures may trigger LIKE fallback.
+- Active and archived note flows use the same recovery policy: log non-cancellation failures and emit an empty list rather than terminating collection.
+- Diagnostics persistence belongs on `Dispatchers.IO`; UI report reads are memory-only. Crash logs use a background writer while preserving the process uncaught-exception chain.
+- `MediaPlayer` instances are thread-confined. Use `prepareAsync()` with callbacks rather than blocking the UI thread in `prepare()`.
+- Use Compose `LocalClipboard` and its suspending clipboard API for diagnostic copy actions.
+- Mind map, Image/Gallery, and Doodle are explicitly out of scope.
