@@ -822,9 +822,14 @@ fun NoteReaderEditorScreen(
                     if (!vaultUnlocked) onVaultUnlock()
                     else scope.launch {
                         val source = note ?: makeNote()
-                        onVaultSave(VaultNotePayload.encode(title, body, tags), noteId)
-                        onDeletePermanently(source.id)
-                        onBack()
+                        try {
+                            onVaultSave(VaultNotePayload.encode(title, body, tags), noteId)
+                            onDeletePermanently(source.id)
+                            onBack()
+                        } catch (error: Exception) {
+                            AppDiagnostics.recordError("Vault", "Could not move note into Vault", error)
+                            checklistSnackbarHostState.showSnackbar("Could not secure this note. The original note was kept.")
+                        }
                     }
                 }) { Text(if (vaultUnlocked) "Encrypt and hide" else "Unlock Vault") }
             },
