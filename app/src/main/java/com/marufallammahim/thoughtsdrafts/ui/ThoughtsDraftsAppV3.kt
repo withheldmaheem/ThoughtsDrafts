@@ -1234,7 +1234,8 @@ private fun V3SettingsContent(
                     AnimatedContent(targetState = message, transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(100)) }, label = "backup-status-content") { statusText -> Text(statusText, color = messageColor) }
                 }
             }
-        }        item {
+        }
+        item {
             var diagnosticReport by remember { mutableStateOf(AppDiagnostics.readReport()) }
             val clipboard = LocalClipboardManager.current
             val latestUpdated = AppDiagnostics.lastUpdatedLabel()

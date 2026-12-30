@@ -192,7 +192,7 @@ class MainActivity : FragmentActivity() {
                     backupMessage = backupMessage,
                     onBackupExport = { format, passphrase ->
                         if (passphrase != null) {
-                            exportFormat = format
+                            exportFormatKey = format.name
                             exportPassphrase?.fill('\u0000')
                             exportPassphrase = passphrase.toCharArray()
                             createEncryptedBackup.launch("ThoughtsDrafts-encrypted-backup.tdbk")
@@ -203,7 +203,7 @@ class MainActivity : FragmentActivity() {
                         }
                     },
                     onBackupImport = { format, passphrase ->
-                        importFormat = format
+                        importFormatKey = format.name
                         importPassphrase?.fill('\u0000')
                         importPassphrase = passphrase?.toCharArray()
                         val mime = if (passphrase != null) arrayOf("application/octet-stream", "application/x-binary")
