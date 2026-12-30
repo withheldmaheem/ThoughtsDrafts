@@ -468,12 +468,14 @@ class AndroidVoicePlayback : VoicePlayback {
                 }
                 player = candidate
                 candidate.setOnPreparedListener { prepared ->
+                    var startFailed = false
                     synchronized(lock) {
                         if (player === prepared) {
                             try {
                                 prepared.start()
                             } catch (error: Exception) {
                                 player = null
+                                startFailed = true
                                 AppDiagnostics.recordError("VoiceMemo", "Prepared audio could not start", error)
                                 quietlyLogged("VoiceMemo", "Prepared audio release failed", prepared::release)
                             }
@@ -481,23 +483,26 @@ class AndroidVoicePlayback : VoicePlayback {
                             quietlyLogged("VoiceMemo", "Stale prepared audio release failed", prepared::release)
                         }
                     }
+                    if (startFailed) complete()
                 }
                 candidate.setOnErrorListener { failed, what, extra ->
-                    synchronized(lock) {
-                        if (player === failed) player = null
+                    val shouldComplete = synchronized(lock) {
+                        if (player === failed) { player = null; true } else false
                     }
                     AppDiagnostics.recordError(
                         "VoiceMemo",
                         "Audio preparation/playback failed (what=$what, extra=$extra)"
                     )
                     quietlyLogged("VoiceMemo", "Failed audio release failed", failed::release)
+                    if (shouldComplete) complete()
                     true
                 }
                 candidate.prepareAsync()
             }
         } catch (error: Exception) {
             synchronized(lock) { if (player === candidate) player = null }
-            quietly { candidate.release() }
+            quietlyLogged("VoiceMemo", "Playback setup release failed", candidate::release)
+            AppDiagnostics.recordError("VoiceMemo", "Playback setup failed", error)
             throw error
         }
     }
