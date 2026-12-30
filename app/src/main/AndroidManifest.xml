@@ -5,7 +5,7 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
-    <application android:allowBackup="false" android:fullBackupContent="false"
+    <application android:name=".ThoughtsDraftsApplication" android:allowBackup="false" android:fullBackupContent="false"
         android:label="ThoughtsDrafts" android:supportsRtl="true" android:usesCleartextTraffic="false"
         android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"
         android:theme="@style/Theme.ThoughtsDrafts">

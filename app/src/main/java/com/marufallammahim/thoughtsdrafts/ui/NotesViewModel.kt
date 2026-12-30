@@ -13,6 +13,7 @@ import com.marufallammahim.thoughtsdrafts.data.ProjectRepository
 import com.marufallammahim.thoughtsdrafts.data.TaskEntity
 import com.marufallammahim.thoughtsdrafts.data.TransactionEntity
 import com.marufallammahim.thoughtsdrafts.data.VoiceMemoEntity
+import com.marufallammahim.thoughtsdrafts.diagnostics.AppDiagnostics
 import com.marufallammahim.thoughtsdrafts.media.ReminderScheduler
 import com.marufallammahim.thoughtsdrafts.media.StickyNoteWidgetProvider
 import com.marufallammahim.thoughtsdrafts.security.VaultCrypto
@@ -61,22 +62,32 @@ class NotesViewModel private constructor(
 
     val notes = combine(query, ftsEnabled) { text, enabled -> text to enabled }
         .flatMapLatest { (text, enabled) ->
-            when {
+            val source = when {
                 text.isBlank() -> repository.observeNotes()
                 enabled -> repository.searchNotes(text)
                 else -> repository.searchNotesLike(text)
             }
+            source.catch { error ->
+                if (error is CancellationException) throw error
+                AppDiagnostics.recordError("NotesViewModel", "Active notes flow failed", error)
+                notesStatusState.value = ContentStatus(error = "Notes could not be loaded")
+                emit(emptyList())
+            }
         }.onStart { notesStatusState.value = ContentStatus(loading = true) }
         .onEach { notesStatusState.value = ContentStatus(loading = false) }
-        .catch { notesStatusState.value = ContentStatus(error = it.message ?: "Notes could not be loaded") }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val archivedNotes = combine(query, ftsEnabled) { text, enabled -> text to enabled }
         .flatMapLatest { (text, enabled) ->
-            when {
+            val source = when {
                 text.isBlank() -> repository.observeArchivedNotes()
                 enabled -> repository.searchNotes(text, includeArchived = true).map { notes -> notes.filter { it.archived } }
                 else -> repository.searchNotesLike(text, includeArchived = true).map { notes -> notes.filter { it.archived } }
+            }
+            source.catch { error ->
+                if (error is CancellationException) throw error
+                AppDiagnostics.recordError("NotesViewModel", "Archived notes flow failed", error)
+                emit(emptyList())
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
