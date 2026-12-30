@@ -82,7 +82,7 @@ object ChecklistFormatting {
     private val checklistLine = Regex("^(\\s*)- \\[(?: |x|X)\\] (.*)$")
 
     fun continueChecklistOnEnter(value: TextFieldValue): TextFieldValue {
-        if (!value.selection.collapsed) return value
+        if (value.composition != null || !value.selection.collapsed) return value
         val cursor = value.selection.end.coerceIn(0, value.text.length)
         if (cursor == 0 || value.text.getOrNull(cursor - 1) != '\n') return value
         val lineStart = value.text.lastIndexOf('\n', (cursor - 2).coerceAtLeast(0)).let { if (it < 0) 0 else it + 1 }
@@ -97,6 +97,21 @@ object ChecklistFormatting {
             val updated = value.text.substring(0, cursor) + prefix + value.text.substring(cursor)
             value.copy(text = updated, selection = TextRange(cursor + prefix.length), composition = null)
         }
+    }
+
+    /** Detects the soft-keyboard deletion of the marker's trailing space before it can corrupt the checklist prefix. */
+    fun recoverBackspaceFromIme(previous: TextFieldValue, current: TextFieldValue): TextFieldValue? {
+        if (previous.composition != null || current.composition != null || !previous.selection.collapsed) return null
+        val cursor = previous.selection.start.coerceIn(0, previous.text.length)
+        if (cursor == 0 || current.text != previous.text.removeRange(cursor - 1, cursor)) return null
+        val lineStart = previous.text.lastIndexOf('\n', (cursor - 1).coerceAtLeast(0)).let { if (it < 0) 0 else it + 1 }
+        val lineEnd = previous.text.indexOf('\n', cursor).let { if (it < 0) previous.text.length else it }
+        val line = previous.text.substring(lineStart, lineEnd)
+        val match = checklistLine.matchEntire(line) ?: return null
+        val contentStart = lineStart + match.groupValues[1].length + 6
+        if (cursor != contentStart) return null
+        val updated = previous.text.removeRange(lineStart, contentStart)
+        return current.copy(text = updated, selection = TextRange(lineStart), composition = null)
     }
 
     /** Convert a checklist item to a paragraph when Backspace is pressed at its content start. */
