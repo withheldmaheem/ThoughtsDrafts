@@ -932,16 +932,13 @@ private fun VoiceMemoPlaybackRowV3(path: String) {
             if (playing) { playback.stop(); playing = false }
             else {
                 val file = File(path)
-                if (!file.isFile || file.length() <= 0L) {
-                    android.widget.Toast.makeText(context, "Voice memo is missing or empty", android.widget.Toast.LENGTH_SHORT).show()
-                } else {
-                    try {
-                        playback.play(file) { playing = false }
-                        playing = true
-                    } catch (_: Exception) {
-                        playing = false
-                        android.widget.Toast.makeText(context, "Could not play this voice memo", android.widget.Toast.LENGTH_SHORT).show()
-                    }
+                try {
+                    playback.play(file) { playing = false }
+                    playing = true
+                } catch (error: Exception) {
+                    AppDiagnostics.recordError("VoiceMemo", "Voice memo playback could not start", error)
+                    playing = false
+                    android.widget.Toast.makeText(context, "Could not play this voice memo", android.widget.Toast.LENGTH_SHORT).show()
                 }
             }
         }, modifier = Modifier.size(48.dp)) {
