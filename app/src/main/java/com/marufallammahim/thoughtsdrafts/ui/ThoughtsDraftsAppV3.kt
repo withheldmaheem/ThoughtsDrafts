@@ -822,6 +822,7 @@ fun ThoughtsDraftsAppV3(
                             vaultUnlocked = vaultUnlocked,
                             vaultMessage = vaultMessage,
                             onVaultUnlock = onVaultUnlock,
+                            onOpenVault = { activeTab = V3Tab.SETTINGS; openVaultSection = true },
                             onVaultLock = viewModel::lockVault,
                             vaultNotes = vaultNotes,
                             onVaultSave = viewModel::saveVaultNote,
@@ -1166,6 +1167,7 @@ private fun V3SettingsContent(
     vaultUnlocked: Boolean,
     vaultMessage: String?,
     onVaultUnlock: () -> Unit,
+    onOpenVault: () -> Unit,
     onVaultLock: () -> Unit,
     vaultNotes: List<VaultNoteContent>,
     onVaultSave: suspend (String, String?) -> Unit,
@@ -1183,11 +1185,6 @@ private fun V3SettingsContent(
     var importPassphrase by remember { mutableStateOf("") }
     var encryptedExport by rememberSaveable { mutableStateOf(false) }
     var encryptedImport by rememberSaveable { mutableStateOf(false) }
-    var vaultDraft by rememberSaveable { mutableStateOf("") }
-    var vaultEditId by remember { mutableStateOf<String?>(null) }
-    var vaultEditTitle by remember { mutableStateOf("") }
-    var vaultEditTags by remember { mutableStateOf("") }
-    var vaultDeleteId by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val databaseBytes = remember { context.getDatabasePath("thoughtsdrafts.db").length() }
     val voiceMemoBytes = remember { context.filesDir.walkTopDown().filter { it.isFile && (it.path.contains("voice", true) || it.path.contains("memo", true)) }.sumOf { it.length() } }
@@ -1232,37 +1229,12 @@ private fun V3SettingsContent(
             SettingsCardV3("Privacy & Vault") {
                 ToggleLineV3("Biometric lock", preferences.biometricLock) { checked -> onChange { it.copy(biometricLock = checked) } }
                 ToggleLineV3("Hide previews", preferences.hidePreviews) { checked -> onChange { it.copy(hidePreviews = checked) } }
-                if (!vaultUnlocked) Button(onClick = onVaultUnlock, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Unlock Vault") }
-                AnimatedVisibility(visible = vaultUnlocked, enter = fadeIn(tween(MotionSpecs.VaultRevealMillis)) + expandVertically(tween(MotionSpecs.VaultRevealMillis)), exit = ExitTransition.None) {
-                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                if (!vaultUnlocked) {
+                    Button(onClick = onVaultUnlock, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Unlock Vault") }
+                } else {
                     Text("Vault unlocked · " + vaultNotes.size + " encrypted notes", color = colors.mutedInk)
-                    TextButton(onClick = onVaultLock) { Text("Lock Vault") }
-                    if (vaultEditId != null) {
-                        BasicTextField(vaultEditTitle, { vaultEditTitle = it }, Modifier.fillMaxWidth().background(colors.paper, RoundedCornerShape(8.dp)).padding(10.dp), singleLine = true, textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.ink), decorationBox = { inner -> Box { if (vaultEditTitle.isEmpty()) Text("Title", color = colors.mutedInk); inner() } })
-                        BasicTextField(vaultEditTags, { vaultEditTags = it }, Modifier.fillMaxWidth().background(colors.paper, RoundedCornerShape(8.dp)).padding(10.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall.copy(color = colors.ink), decorationBox = { inner -> Box { if (vaultEditTags.isEmpty()) Text("Tags", color = colors.mutedInk); inner() } })
-                    }
-                    BasicTextField(vaultDraft, { vaultDraft = it }, Modifier.fillMaxWidth().background(colors.paper, RoundedCornerShape(8.dp)).padding(10.dp), textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.ink), decorationBox = { inner -> Box { if (vaultDraft.isEmpty()) Text(if (vaultEditId == null) "Private note" else "Edit private note body", color = colors.mutedInk); inner() } })
-                    Button(enabled = vaultDraft.isNotBlank(), onClick = {
-                        val value = VaultNotePayload.encode(vaultEditTitle, vaultDraft, vaultEditTags)
-                        scope.launch { onVaultSave(value, vaultEditId); vaultDraft = ""; vaultEditId = null; vaultEditTitle = ""; vaultEditTags = "" }
-                    }) { Text(if (vaultEditId == null) "Save to Vault" else "Update Vault note") }
-                    vaultNotes.forEach { vault ->
-                        val decoded = vault.content?.let(VaultNotePayload::decode)
-                        Column(Modifier.fillMaxWidth().background(colors.paper, RoundedCornerShape(8.dp)).padding(10.dp)) {
-                            Text(decoded?.title?.takeIf { it.isNotBlank() } ?: if (decoded?.legacy == true) "Private note" else "Untitled", color = colors.ink, fontWeight = FontWeight.SemiBold)
-                            Text(decoded?.body ?: vault.error ?: "Encrypted note unavailable", color = colors.ink, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                            Row {
-                                TextButton(enabled = vault.content != null, onClick = {
-                                    vaultEditId = vault.id
-                                    vaultEditTitle = decoded?.title.orEmpty()
-                                    vaultEditTags = decoded?.tags.orEmpty()
-                                    vaultDraft = decoded?.body.orEmpty()
-                                }) { Text("Edit") }
-                                TextButton(onClick = { vaultDeleteId = vault.id }) { Text("Delete", color = colors.coral) }
-                            }
-                        }
-                    }
-                    }
+                    Button(onClick = onOpenVault, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Open Vault Notes") }
+                    TextButton(onClick = onVaultLock, modifier = Modifier.heightIn(min = 48.dp)) { Text("Lock Vault") }
                 }
                 vaultMessage?.let { Text(it, color = colors.mutedInk) }
             }
@@ -1361,16 +1333,6 @@ private fun V3SettingsContent(
         }
 
     }
-    }
-
-    vaultDeleteId?.let { id ->
-        AlertDialog(
-            onDismissRequest = { vaultDeleteId = null },
-            title = { Text("Delete Vault note?") },
-            text = { Text("This permanently deletes the encrypted note.") },
-            confirmButton = { TextButton(onClick = { vaultDeleteId = null; scope.launch { onVaultDelete(id) } }) { Text("Delete", color = colors.coral) } },
-            dismissButton = { TextButton(onClick = { vaultDeleteId = null }) { Text("Cancel") } }
-        )
     }
 
 }
