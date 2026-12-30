@@ -162,3 +162,9 @@ Format: ID | Date | Branch | File/Component | Error/Mismatch | Root Cause | Exac
 - Changed voice memo playback from blocking `MediaPlayer.prepare()` to `prepareAsync()`, with prepared/error callbacks and diagnostics.
 - Added a shared cancellation-safe note Flow recovery helper and JVM tests for active and archived error recovery.
 - These changes are not a claim of final CI success or physical-device verification; check the latest workflow for the exact final SHA.
+
+### Vault screen progress
+
+- Replaced the inline Settings Vault list/editor with a dedicated full-screen Vault surface including search, create/edit/delete, lock, and Back navigation.
+- Vault writes continue through `VaultRepository` encryption and IO dispatch. Metadata-only edits preserve the existing encoded rich body.
+- Rich WYSIWYG editing inside the Vault remains a known gap; this screen is not yet considered feature-complete or device-verified.
