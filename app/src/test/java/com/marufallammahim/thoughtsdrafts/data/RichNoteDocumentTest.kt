@@ -1,10 +1,22 @@
 package com.marufallammahim.thoughtsdrafts.data
 
+import androidx.compose.ui.text.AnnotatedString
+import com.marufallammahim.thoughtsdrafts.ui.RichNoteVisualTransformation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RichNoteDocumentTest {
+    @Test fun singleTildeItalicKeepsEveryAsciiCharacter() {
+        val transformed = RichNoteVisualTransformation.filter(AnnotatedString("~abc~")).text.text
+        assertEquals("abc", transformed.filterNot { it == '\\u200B' })
+    }
+
+    @Test fun singleTildeItalicKeepsEveryBengaliCharacter() {
+        val transformed = RichNoteVisualTransformation.filter(AnnotatedString("~বাংলা~")).text.text
+        assertEquals("বাংলা", transformed.filterNot { it == '\\u200B' })
+    }
+
     @Test fun importsLegacyMarkdownAndKeepsVisibleTextClean() {
         val doc = RichNoteDocument.fromStored("# Heading\n  - [ ] Task\n**bold** _italic_")
         assertEquals("Heading\nTask\nbold italic", doc.plainText())
