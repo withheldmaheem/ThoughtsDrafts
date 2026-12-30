@@ -36,11 +36,12 @@ object AppDiagnostics {
             Thread.setDefaultUncaughtExceptionHandler { thread, error ->
                 try {
                     val trace = StringWriter().also { error.printStackTrace(PrintWriter(it)) }.toString()
-                    appendLocked(
-                        "${timestamp()} | CRASH | version=$appVersion | api=${Build.VERSION.SDK_INT} | " +
-                            "device=${Build.MANUFACTURER}/${Build.MODEL} | thread=${thread.name} | " +
-                            "exception=${error.javaClass.name}: ${error.message ?: "(no message)"}\n$trace"
-                    )
+                    synchronized(lock) {
+                        appendLocked(
+                            "${timestamp()} | CRASH | version=$appVersion | api=${Build.VERSION.SDK_INT} | " +
+                                "device=${Build.MANUFACTURER}/${Build.MODEL} | thread=${thread.name} | " +
+                                "exception=${error.javaClass.name}: ${error.message ?: "(no message)"}\n$trace"
+                        )
                     }
                 } catch (persistenceError: Exception) {
                     android.util.Log.e("ThoughtsDraftsDiagnostics", "Could not persist crash report", persistenceError)
