@@ -1135,7 +1135,7 @@ private fun V3FilterChip(label: String, selected: Boolean, onClick: () -> Unit) 
             horizontalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Text(label, color = colors.ink, fontSize = 12.sp, maxLines = 1)
-            if (label == "Transactions") Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = colors.ink, modifier = Modifier.size(14.dp).graphicsLayer { translationX = arrowNudge.value.dp.toPx() })
+            if (label == "Transactions") Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = colors.ink, modifier = Modifier.size(14.dp).graphicsLayer { translationX = arrowNudge.value.dp.toPx() })
         }
     }
 }
