@@ -7,16 +7,18 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
+import com.marufallammahim.thoughtsdrafts.data.RichNoteDocument
+import com.marufallammahim.thoughtsdrafts.data.RichBlockType
 
 data class ChecklistLine(val lineIndex: Int, val text: String, val checked: Boolean)
 
 object NotePresentation {
     private val headingPrefix = Regex("^#{1,3}\\s+")
-    private val checklistPrefix = Regex("^- \\[([ xX])\\]\\s+")
+    private val checklistPrefix = Regex("^\\s*-\\s+\\[([ xX])\\]\\s+")
     private val bulletPrefix = Regex("^-\\s+")
 
     fun cleanMarkdownLine(line: String): String {
-        val withoutHeading = line.replaceFirst(headingPrefix, "")
+        val withoutHeading = line.trimStart().replaceFirst(headingPrefix, "")
         val withoutTask = withoutHeading.replaceFirst(checklistPrefix, "")
         val withoutBullet = withoutTask.replaceFirst(bulletPrefix, "")
         return withoutBullet.replace("**", "").replace("__", "")
@@ -26,11 +28,11 @@ object NotePresentation {
 
     fun homeCardTitle(title: String, body: String): String {
         if (title.isNotBlank()) return title.trim()
-        val firstLine = body.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty()
+        val firstLine = RichNoteDocument.toPlainText(body).lineSequence().firstOrNull { it.isNotBlank() }.orEmpty()
         return cleanMarkdownLine(firstLine).ifBlank { "Untitled" }
     }
 
-    fun homePreview(body: String): String = body.lineSequence()
+    fun homePreview(body: String): String = RichNoteDocument.toPlainText(body).lineSequence()
         .map(::cleanMarkdownLine).filter { it.isNotBlank() }.joinToString(" ")
         .ifBlank { "No additional text" }
 
