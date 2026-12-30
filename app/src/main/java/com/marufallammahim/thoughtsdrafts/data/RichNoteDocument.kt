@@ -158,16 +158,23 @@ data class RichNoteDocument(val blocks: List<RichBlock>) {
         }
 
         private fun importInlineMarkdown(block: RichBlock): RichBlock {
-            val token = Regex("\\*\\*(.+?)\\*\\*|_([^_]+)_")
+            val token = Regex("\\*\\*(.*?)\\*\\*|__(.*?)__|==(.*?)==|\\^\\^(.*?)\\^\\^|_([^_]+)_")
             val clean = StringBuilder()
             val spans = mutableListOf<RichSpan>()
             var cursor = 0
             token.findAll(block.text).forEach { match ->
                 clean.append(block.text.substring(cursor, match.range.first))
-                val value = match.groups[1]?.value ?: match.groups[2]?.value.orEmpty()
+                val value = (1..5).firstNotNullOfOrNull { match.groups[it]?.value }.orEmpty()
+                val style = when {
+                    match.groups[1] != null -> InlineStyle.BOLD
+                    match.groups[2] != null -> InlineStyle.UNDERLINE
+                    match.groups[3] != null -> InlineStyle.HIGHLIGHT
+                    match.groups[4] != null -> InlineStyle.ACCENT
+                    else -> InlineStyle.ITALIC
+                }
                 val start = clean.length
                 clean.append(value)
-                spans += RichSpan(start, clean.length, setOf(if (match.groups[1] != null) InlineStyle.BOLD else InlineStyle.ITALIC))
+                if (value.isNotEmpty()) spans += RichSpan(start, clean.length, setOf(style))
                 cursor = match.range.last + 1
             }
             clean.append(block.text.substring(cursor))
@@ -183,7 +190,7 @@ data class RichNoteDocument(val blocks: List<RichBlock>) {
 }
 
 enum class RichBlockType { PARAGRAPH, HEADING_1, HEADING_2, HEADING_3, CHECKLIST }
-enum class InlineStyle { BOLD, ITALIC, UNDERLINE }
+enum class InlineStyle { BOLD, ITALIC, UNDERLINE, HIGHLIGHT, ACCENT }
 data class RichSpan(val start: Int, val end: Int, val styles: Set<InlineStyle>)
 data class RichBlock(
     val type: RichBlockType = RichBlockType.PARAGRAPH,
