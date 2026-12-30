@@ -741,6 +741,7 @@ fun ThoughtsDraftsAppV3(
                                 CalendarDiaryView(
                                     notes = notes,
                                     transactions = currentTransactions,
+                                    currencySymbol = preferences.currencySymbol,
                                     onOpenNote = { note ->
                                         if (!NoteBatchActions.isPendingDelete(note.id, pendingDeleteId, pendingBatchDeleteIds)) {
                                             editorNoteId = note.id
