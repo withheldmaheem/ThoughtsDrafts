@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -244,7 +245,7 @@ fun BatchBProjectContent(
     status: ContentStatus, onCreate: (String) -> Unit, onRename: (String, String) -> Unit,
     onArchive: (String) -> Unit, onUnarchive: (String) -> Unit, onDelete: (String) -> Unit,
     onSelectProject: (String) -> Unit, onClearProject: () -> Unit, onOpen: (NoteEntity) -> Unit, onOpenVault: () -> Unit,
-    vaultNoteCount: Int, vaultUnlocked: Boolean, hidePreviews: Boolean = false
+    vaultNoteCount: Int, vaultUnlocked: Boolean, hidePreviews: Boolean = false, onCreateNote: () -> Unit = {}
 ) {
     val colors = LocalThoughtsDraftsColors.current
     var name by rememberSaveable { mutableStateOf("") }
@@ -285,6 +286,7 @@ fun BatchBProjectContent(
                             .background(folderColor, FolderTabShape)
                             .border(1.dp, folderBorder, FolderTabShape)
                             .then(if (colors.isAmoled) Modifier else Modifier.maskingTape(widthFraction = .22f, angleDegrees = 12f))
+                            .clipToBounds()
                             .paperPress(onPressState = { folderPressed = it }, onClick = { onSelectProject(p.id) }).padding(start = 9.dp, top = 19.dp, end = 7.dp, bottom = 7.dp)) {
                             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -345,11 +347,19 @@ fun BatchBProjectContent(
                 ) { showingNotes ->
                     if (showingNotes) {
                         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            val selectedProject = projects.firstOrNull { it.id == selectedProjectId }
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text("Project notes", Modifier.weight(1f), color = colors.ink, fontWeight = FontWeight.Bold)
-                                TextButton(onClick = onClearProject, modifier = Modifier.heightIn(min = 48.dp)) { Text("All projects") }
+                                Text(selectedProject?.name ?: "Project", Modifier.weight(1f), color = colors.ink, fontWeight = FontWeight.Bold)
+                                TextButton(onClick = onClearProject, modifier = Modifier.heightIn(min = 48.dp)) { Text("← Back") }
                             }
-                            if (projectNotes.isEmpty()) Text("No notes in this project.", color = colors.mutedInk)
+                            if (projectNotes.isEmpty()) {
+                                Box(Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Text("No notes in this project", color = colors.mutedInk)
+                                        Button(onClick = onCreateNote, modifier = Modifier.heightIn(min = 48.dp)) { Text("Add note") }
+                                    }
+                                }
+                            }
                             projectNotes.forEach { note ->
                                 TextButton(onClick = { onOpen(note) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                                     Text(if (hidePreviews) "Private note" else note.title.ifBlank { "Untitled" }, Modifier.fillMaxWidth(), color = colors.ink)
@@ -361,9 +371,9 @@ fun BatchBProjectContent(
                     }
                 }
             }
-            item { Text("Recent Files", color = colors.ink, fontWeight = FontWeight.Bold) }
-            if (recent.isEmpty()) item { Text("No recent notes.", color = colors.mutedInk) }
-            items(recent, key = { "recent-" + it.id }) { note ->
+            if (selectedProjectId == null) item { Text("Recent Files", color = colors.ink, fontWeight = FontWeight.Bold) }
+            if (selectedProjectId == null && recent.isEmpty()) item { Text("No recent notes.", color = colors.mutedInk) }
+            if (selectedProjectId == null) items(recent, key = { "recent-" + it.id }) { note ->
                 Row(Modifier.fillMaxWidth().paperPress(onClick = { onOpen(note) })
                     .background(if (colors.isAmoled) colors.surface else Color(0xFFEFECE4), RoundedCornerShape(8.dp))
                     .padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -374,7 +384,7 @@ fun BatchBProjectContent(
                     }
                 }
             }
-            item {
+            if (selectedProjectId == null) item {
                 Row(Modifier.fillMaxWidth().height(48.dp).tornPaperHeader(paper = colors.vault, ink = colors.ink)
                     .then(if (colors.isAmoled) Modifier else Modifier.maskingTape(widthFraction = .13f, angleDegrees = -30f, anchor = TapeAnchor.TopStart).maskingTape(widthFraction = .13f, angleDegrees = 30f, anchor = TapeAnchor.TopEnd))
                     .paperPress(onClick = onOpenVault).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
