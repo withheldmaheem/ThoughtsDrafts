@@ -164,9 +164,17 @@ class MainActivity : FragmentActivity() {
                     }
                 }
             }
-            LaunchedEffect(preferences.hidePreviews, vaultUnlocked) {
-                if (preferences.hidePreviews || vaultUnlocked) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            DisposableEffect(window, preferences.hidePreviews, vaultUnlocked) {
+                if (preferences.hidePreviews || vaultUnlocked) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
+                onDispose {
+                    if (!preferences.hidePreviews) {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    }
+                }
             }
             val theme = runCatching { PaperTheme.valueOf(preferences.theme.uppercase()) }.getOrDefault(PaperTheme.PAPER)
             val useDarkSystemBarIcons = theme != PaperTheme.AMOLED
