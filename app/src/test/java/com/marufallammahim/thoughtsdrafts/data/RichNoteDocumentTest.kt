@@ -15,7 +15,15 @@ class RichNoteDocumentTest {
     }
 
     @Test fun encodeDecodePreservesCombinedStyles() {
-        val doc = RichNoteDocument(listOf(RichBlock(RichBlockType.HEADING_2, "Title", spans = listOf(RichSpan(0, 5, setOf(InlineStyle.BOLD, InlineStyle.UNDERLINE)))))
+        val doc = RichNoteDocument(
+            listOf(
+                RichBlock(
+                    type = RichBlockType.HEADING_2,
+                    text = "Title",
+                    spans = listOf(RichSpan(0, 5, setOf(InlineStyle.BOLD, InlineStyle.UNDERLINE)))
+                )
+            )
+        )
         val encoded = doc.encode()
         assertTrue(encoded.startsWith(RichNoteDocument.PREFIX))
         assertEquals(doc, RichNoteDocument.fromStored(encoded))
