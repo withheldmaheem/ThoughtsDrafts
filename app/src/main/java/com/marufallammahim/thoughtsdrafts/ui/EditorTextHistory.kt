@@ -89,7 +89,6 @@ object ChecklistFormatting {
         val previousLine = value.text.substring(lineStart, cursor - 1)
         val match = checklistLine.matchEntire(previousLine) ?: return value
         val indent = match.groupValues[1]
-        val prefixLength = indent.length + 6
         return if (match.groupValues[2].isBlank()) {
             val updated = value.text.removeRange(lineStart, cursor - 1)
             value.copy(text = updated, selection = TextRange((lineStart + 1).coerceAtMost(updated.length)), composition = null)
