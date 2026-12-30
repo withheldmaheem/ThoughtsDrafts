@@ -2,8 +2,9 @@ package com.marufallammahim.thoughtsdrafts.ui
 
 import android.content.Intent
 import android.widget.Toast
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
+import android.content.ClipData
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import com.marufallammahim.thoughtsdrafts.diagnostics.AppDiagnostics
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
@@ -1293,7 +1294,8 @@ private fun V3SettingsContent(
         }
         item {
             var diagnosticReport by remember { mutableStateOf(AppDiagnostics.readReport()) }
-            val clipboard = LocalClipboardManager.current
+            val clipboard = LocalClipboard.current
+            val clipboardScope = rememberCoroutineScope()
             val latestUpdated = AppDiagnostics.lastUpdatedLabel()
             SettingsCardV3("Diagnostics & Crash Log (Test)") {
                 Text("${AppDiagnostics.entryCount()} entries · Updated $latestUpdated", color = colors.mutedInk, style = MaterialTheme.typography.labelSmall)
@@ -1314,8 +1316,15 @@ private fun V3SettingsContent(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     OutlinedButton(onClick = { diagnosticReport = AppDiagnostics.readReport() }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Refresh") }
                     OutlinedButton(onClick = {
-                        clipboard.setText(AnnotatedString(diagnosticReport))
-                        Toast.makeText(context, "Diagnostic log copied", Toast.LENGTH_SHORT).show()
+                        clipboardScope.launch {
+                            try {
+                                clipboard.setClip(ClipEntry(ClipData.newPlainText("ThoughtsDrafts diagnostics", diagnosticReport)))
+                                Toast.makeText(context, "Diagnostic log copied", Toast.LENGTH_SHORT).show()
+                            } catch (error: Exception) {
+                                AppDiagnostics.recordError("Settings", "Could not copy diagnostic report", error)
+                                Toast.makeText(context, "Unable to copy diagnostic log", Toast.LENGTH_SHORT).show()
+                            }
+                        }
                     }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Copy Log") }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
