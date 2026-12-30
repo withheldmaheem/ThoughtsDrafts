@@ -14,6 +14,7 @@ on:
       - feat/ui-ux-and-audit-fixes
       - verify/batch-b-room-v3
       - fix/v1-stability-and-feature-completion
+      - fix/v5-master-stability-editor-ux
   workflow_dispatch:
 
 permissions:

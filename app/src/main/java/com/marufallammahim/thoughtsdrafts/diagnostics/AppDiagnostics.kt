@@ -41,8 +41,9 @@ object AppDiagnostics {
                             "device=${Build.MANUFACTURER}/${Build.MODEL} | thread=${thread.name} | " +
                             "exception=${error.javaClass.name}: ${error.message ?: "(no message)"}\n$trace"
                     )
-                } catch (_: Exception) {
-                    // Never prevent delegation to the platform's previous handler.
+                    }
+                } catch (persistenceError: Exception) {
+                    android.util.Log.e("ThoughtsDraftsDiagnostics", "Could not persist crash report", persistenceError)
                 }
                 previous?.uncaughtException(thread, error)
             }
@@ -108,8 +109,8 @@ object AppDiagnostics {
         try {
             file.parentFile?.mkdirs()
             file.writeText(entries.joinToString(SEPARATOR), Charsets.UTF_8)
-        } catch (_: Exception) {
-            // Diagnostics are best-effort and must never crash the app.
+        } catch (persistenceError: Exception) {
+            android.util.Log.w("ThoughtsDraftsDiagnostics", "Could not persist diagnostics", persistenceError)
         }
     }
 
