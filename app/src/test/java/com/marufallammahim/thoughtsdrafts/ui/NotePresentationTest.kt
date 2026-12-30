@@ -22,6 +22,12 @@ class NotePresentationTest {
         assertEquals(5, annotated.spanStyles.first().end)
     }
 
+    @Test fun renderedRichTextHidesEveryInlineFormattingMarker() {
+        val source = "**bold** __under__ ==marked== ^^accent^^ //italic//"
+        assertEquals("bold under marked accent italic", NotePresentation.markdownAnnotatedLine(source).text)
+        assertEquals("bold under marked accent italic", NotePresentation.cleanMarkdownLine(source))
+    }
+
     @Test fun nestedChecklistTogglePreservesIndentationAndSiblingRows() {
         val body = "Parent\n  - [ ] Nested task\n  - [x] Done"
         assertEquals("Parent\n  - [x] Nested task\n  - [x] Done", NotePresentation.toggleChecklistLine(body, 1, true))
