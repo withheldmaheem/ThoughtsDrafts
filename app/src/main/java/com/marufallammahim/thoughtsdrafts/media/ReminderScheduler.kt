@@ -173,10 +173,6 @@ class ReminderReceiver : BroadcastReceiver() {
                 throw cancelled
             } catch (error: Exception) {
                 AppDiagnostics.recordError("ReminderReceiver", "Could not deliver local reminder", error)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                AppDiagnostics.recordError("ReminderBootReceiver", "Could not restore reminder alarms", error)
             } finally {
                 pendingResult.finish()
             }
@@ -198,6 +194,10 @@ class ReminderBootReceiver : BroadcastReceiver() {
                     val trigger = note.reminderAt ?: return@forEach
                     scheduler.scheduleReminder(note.id, note.title.ifBlank { "Note reminder" }, trigger)
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                AppDiagnostics.recordError("ReminderBootReceiver", "Could not restore reminder alarms", error)
             } finally {
                 pendingResult.finish()
             }
