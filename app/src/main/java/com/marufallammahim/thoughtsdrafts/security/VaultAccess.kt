@@ -88,7 +88,7 @@ class BiometricVaultAuthenticator(
             Biometric.Fallback.DeviceCredential
         ) {
             setSubtitle("Use biometrics or your device screen lock")
-            setMinStrength(Biometric.Strength.Class3)
+            setMinStrength(Biometric.Strength.Class3())
         }
 
         runCatching { launcher.launch(request) }
