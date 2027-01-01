@@ -1441,7 +1441,13 @@ private fun V3VaultScreen(
             Text("Your private notes are encrypted and hidden while the Vault is locked.", color = colors.mutedInk)
             Button(elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp), onClick = onUnlock, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Unlock Vault") }
             vaultMessage?.let { Text(it, color = colors.mutedInk) }
-        } else if (editingId != null || editingId == NEW_VAULT_NOTE_ID) {
+        }
+        AnimatedVisibility(
+            visible = vaultUnlocked,
+            enter = fadeIn(tween(MotionSpecs.VaultRevealMillis)),
+            exit = fadeOut(tween(MotionSpecs.SecurityHideMillis))
+        ) {
+        if (editingId != null || editingId == NEW_VAULT_NOTE_ID) {
             Text(if (editingId == NEW_VAULT_NOTE_ID) "New private note" else "Edit private note", color = colors.ink, fontWeight = FontWeight.SemiBold)
             OutlinedTextField(value = title, onValueChange = { title = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Title") })
             OutlinedTextField(value = tags, onValueChange = { tags = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Tags") })
@@ -1568,6 +1574,7 @@ private fun V3VaultScreen(
             }
             vaultMessage?.let { Text(it, color = colors.mutedInk) }
             actionError?.let { Text(it, color = colors.coral) }
+        }
         }
     }
 
