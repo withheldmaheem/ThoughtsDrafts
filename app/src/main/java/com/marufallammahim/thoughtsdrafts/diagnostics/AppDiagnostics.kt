@@ -284,6 +284,7 @@ object AppDiagnostics {
         val boundary = state == "ON_STOP" || state == "ON_PAUSE"
         if (boundary) flushRecompositionBatch()
         record(DiagnosticsCategory.LIFE, "App", safeLabel(state), "OBSERVED", immediate = boundary)
+        if (state == "ON_RESUME") ioScope.launch { recordSystemSnapshot() }
         if (boundary) flushNow()
     }
 
@@ -306,6 +307,7 @@ object AppDiagnostics {
 
     fun recordTrimMemory(level: Int) {
         record(DiagnosticsCategory.MEM, "App", "trim_memory", "LEVEL", details = "level=$level", immediate = level >= 10)
+        if (level >= 10) ioScope.launch { recordMemorySnapshot("trim_memory_$level") }
     }
 
     fun recordSearchMetrics(path: String, resultCount: Int, durationMs: Long) {
@@ -494,7 +496,9 @@ object AppDiagnostics {
         val file = logFile ?: return
         if (!file.isFile) return
         runCatching {
-            val loaded = file.readLines(Charsets.UTF_8).mapNotNull(::decode).takeLast(MAX_ENTRIES)
+            val lines = file.readLines(Charsets.UTF_8)
+            val loaded = lines.mapNotNull(::decode).takeLast(MAX_ENTRIES)
+            val requiresTrim = lines.size > MAX_ENTRIES || file.length() > MAX_BYTES
             synchronized(lock) {
                 val earlyEvents = entries.toList()
                 entries.clear()
@@ -504,7 +508,7 @@ object AppDiagnostics {
                     val removed = entries.removeFirst()
                     ringEncodedBytes -= encode(removed).toByteArray(Charsets.UTF_8).size + 1
                 }
-                lastPersistedId = loaded.maxOfOrNull { it.id } ?: 0L
+                lastPersistedId = if (requiresTrim) 0L else loaded.maxOfOrNull { it.id } ?: 0L
                 sequence.set(maxOf(sequence.get(), lastPersistedId))
                 lastPersistedAt = file.lastModified()
                 publishLocked()
