@@ -188,6 +188,15 @@ fun ThoughtsDraftsAppV3(
     val projects by viewModel.projects.collectAsStateWithLifecycle()
     val archivedProjects by viewModel.archivedProjects.collectAsStateWithLifecycle()
     val notesStatus by viewModel.notesStatus.collectAsStateWithLifecycle()
+    var diagnosticsNotesReady by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(notesStatus.loading) {
+        if (!notesStatus.loading && !diagnosticsNotesReady) {
+            diagnosticsNotesReady = true
+            AppDiagnostics.recordColdStartStage("first_notes_list_ready")
+        }
+    }
+    val imeVisible = WindowInsets.isImeVisible
+    LaunchedEffect(imeVisible) { AppDiagnostics.recordImeState(imeVisible) }
     val tasksStatus by viewModel.tasksStatus.collectAsStateWithLifecycle()
     val projectsStatus by viewModel.projectsStatus.collectAsStateWithLifecycle()
     val vaultNotes by viewModel.vaultNotes.collectAsStateWithLifecycle()
@@ -215,6 +224,9 @@ fun ThoughtsDraftsAppV3(
     var templatesOpen by rememberSaveable { mutableStateOf(false) }
     var filter by rememberSaveable { mutableStateOf("All") }
     var editorOpen by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(editorOpen) {
+        if (editorOpen) AppDiagnostics.recordMemorySnapshot("editor_open")
+    }
     var editorNoteId by rememberSaveable { mutableStateOf<String?>(null) }
     var editorSessionIsNew by rememberSaveable { mutableStateOf(true) }
     var editorSessionId by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
