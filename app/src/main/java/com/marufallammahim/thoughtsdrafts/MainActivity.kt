@@ -1,6 +1,11 @@
 package com.marufallammahim.thoughtsdrafts
 
 import android.os.Bundle
+import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
+import android.view.FrameMetrics
+import android.view.Window
 import android.content.Intent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -46,6 +51,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
+    private var frameMetricsThread: HandlerThread? = null
+    private var frameMetricsListener: Window.OnFrameMetricsAvailableListener? = null
     private val notesViewModel: NotesViewModel by viewModels()
     private lateinit var userPreferences: UserPreferences
     private var reminderNoteId by mutableStateOf<String?>(null)
@@ -85,6 +92,21 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AppDiagnostics.recordColdStartStage("activity_on_create")
+        AppDiagnostics.recordMemorySnapshot("main_activity_create")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            val metricsThread = HandlerThread("thoughtsdrafts-frame-metrics").apply { start() }
+            val listener = Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
+                val frameCopy = FrameMetrics(metrics)
+                AppDiagnostics.recordFrameDuration(frameCopy.getMetric(FrameMetrics.TOTAL_DURATION))
+                if (frameCopy.getMetric(FrameMetrics.FIRST_DRAW_FRAME) == 1L) {
+                    AppDiagnostics.recordColdStartStage("first_frame_drawn")
+                }
+            }
+            frameMetricsThread = metricsThread
+            frameMetricsListener = listener
+            window.addOnFrameMetricsAvailableListener(listener, Handler(metricsThread.looper))
+        }
         reminderNoteId = intent.getStringExtra(ReminderScheduler.EXTRA_NOTE_ID)
         widgetAction = intent.getStringExtra(EXTRA_WIDGET_ACTION)
         ReminderScheduler.ensureNotificationChannel(this)
@@ -305,7 +327,23 @@ class MainActivity : ComponentActivity() {
         widgetAction = intent.getStringExtra(EXTRA_WIDGET_ACTION)
     }
 
+    override fun onPause() {
+        AppDiagnostics.recordLifecycle("ON_PAUSE")
+        super.onPause()
+    }
+
+    override fun onStop() {
+        AppDiagnostics.recordLifecycle("ON_STOP")
+        super.onStop()
+    }
+
     override fun onDestroy() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            frameMetricsListener?.let(window::removeOnFrameMetricsAvailableListener)
+        }
+        frameMetricsListener = null
+        frameMetricsThread?.quitSafely()
+        frameMetricsThread = null
         ProcessLifecycleOwner.get().lifecycle.removeObserver(vaultAutoLock)
         vaultAutoLock.dispose()
         super.onDestroy()
