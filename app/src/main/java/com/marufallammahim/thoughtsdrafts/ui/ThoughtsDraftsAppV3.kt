@@ -1030,6 +1030,7 @@ private fun HomeNotes(
     notesLoading: Boolean = false
 ) {
     val colors = LocalThoughtsDraftsColors.current
+    SideEffect { AppDiagnostics.recordRecompose("HomeNotes") }
     val spacing = if (layoutDensity == "COMPACT") 6.dp else 10.dp
     val swipeScope = rememberCoroutineScope()
     Box(Modifier.fillMaxSize()) {
@@ -1095,6 +1096,7 @@ private fun HomeNotes(
 @Composable
 private fun NoteCardV3(note: NoteEntity, list: Boolean, cardTilt: Boolean, layoutDensity: String, hidePreviews: Boolean, query: String, onOpen: (NoteEntity) -> Unit, itemModifier: Modifier = Modifier, selected: Boolean = false, onLongPress: () -> Unit = {}) {
     val colors = LocalThoughtsDraftsColors.current
+    SideEffect { AppDiagnostics.recordRecompose("NoteCardV3") }
     var isPressed by remember(note.id) { mutableStateOf(false) }
     val baseTilt = if (cardTilt && !list) (Math.floorMod(note.id.hashCode(), 3) - 1) * .25f else 0f
     val tilt by animateFloatAsState(if (isPressed) 0f else baseTilt, if (isPressed) tween(100) else MotionSpecs.TactileSpring, label = "card-tilt")
