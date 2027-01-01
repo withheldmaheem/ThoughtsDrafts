@@ -7,6 +7,7 @@ import android.os.PowerManager
 import android.os.StatFs
 import android.os.SystemClock
 import android.provider.Settings
+import com.marufallammahim.thoughtsdrafts.BuildConfig
 import java.io.File
 import java.io.FileOutputStream
 import java.io.PrintWriter
@@ -215,8 +216,12 @@ object AppDiagnostics {
     }
 
     fun recordRecompose(componentName: String) {
+        if (!BuildConfig.DEBUG) return
         synchronized(lock) {
-            val key = safeLabel(componentName)
+            val key = when (componentName) {
+                "HomeNotes", "NoteCardV3", "NoteReaderEditorScreen", "VoiceMemoPanel" -> componentName
+                else -> "Other"
+            }
             recomposeCounts[key] = (recomposeCounts[key] ?: 0L) + 1L
             val now = elapsedMillisSource()
             if (now - lastRecomposeFlushAt < 2_000L) return
