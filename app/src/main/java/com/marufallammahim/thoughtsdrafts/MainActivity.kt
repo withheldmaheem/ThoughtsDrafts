@@ -349,6 +349,16 @@ class MainActivity : ComponentActivity() {
         widgetAction = intent.getStringExtra(EXTRA_WIDGET_ACTION)
     }
 
+    override fun onStart() {
+        super.onStart()
+        AppDiagnostics.recordLifecycle("ON_START")
+    }
+
+    override fun onResume() {
+        super.onResume()
+        AppDiagnostics.recordLifecycle("ON_RESUME")
+    }
+
     override fun onPause() {
         AppDiagnostics.recordLifecycle("ON_PAUSE")
         super.onPause()
