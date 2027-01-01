@@ -52,6 +52,7 @@ import com.marufallammahim.thoughtsdrafts.data.TransactionEntity
 import com.marufallammahim.thoughtsdrafts.data.TransactionMath
 import com.marufallammahim.thoughtsdrafts.ui.theme.LocalThoughtsDraftsColors
 import com.marufallammahim.thoughtsdrafts.ui.components.MotionSpecs
+import com.marufallammahim.thoughtsdrafts.ui.components.SkeletonRows
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -69,7 +70,8 @@ fun CalendarDiaryView(
     transactions: List<TransactionEntity>,
     currencySymbol: String,
     onOpenNote: (NoteEntity) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    loading: Boolean = false
 ) {
     val colors = LocalThoughtsDraftsColors.current
     val locale = LocalLocale.current.platformLocale
@@ -123,7 +125,9 @@ fun CalendarDiaryView(
                     }
                 }
             }
-            AnimatedContent(
+            if (loading) {
+                SkeletonRows(count = 3, modifier = Modifier.fillMaxWidth())
+            } else AnimatedContent(
                 targetState = selectedDate,
                 transitionSpec = {
                     (fadeIn(tween(160)) + slideInHorizontally(tween(180)) { it / 8 }) togetherWith
