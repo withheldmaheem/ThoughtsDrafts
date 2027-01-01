@@ -52,6 +52,7 @@ import com.marufallammahim.thoughtsdrafts.data.TransactionEntity
 import com.marufallammahim.thoughtsdrafts.data.TransactionMath
 import com.marufallammahim.thoughtsdrafts.ui.theme.LocalThoughtsDraftsColors
 import com.marufallammahim.thoughtsdrafts.ui.components.MotionSpecs
+import com.marufallammahim.thoughtsdrafts.diagnostics.AppDiagnostics
 import com.marufallammahim.thoughtsdrafts.ui.components.SkeletonRows
 import java.time.Instant
 import java.time.LocalDate
@@ -78,6 +79,10 @@ fun CalendarDiaryView(
     var month by remember { mutableStateOf(YearMonth.now()) }
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
     var monthDirection by remember { mutableStateOf(1) }
+    LaunchedEffect(month) {
+        delay(180)
+        AppDiagnostics.recordAnim("CalendarDiary", "month_slide", 180L)
+    }
     val zone = remember { ZoneId.systemDefault() }
     fun dateOf(millis: Long): LocalDate = Instant.ofEpochMilli(millis).atZone(zone).toLocalDate()
     val noteDates = remember(notes, zone) { notes.map { dateOf(it.updatedAt) }.toSet() }
