@@ -1307,79 +1307,117 @@ private fun V3SettingsContent(
             }
         }
         item {
-            var diagnosticReport by remember { mutableStateOf(AppDiagnostics.readReport()) }
             var diagnosticsExpanded by rememberSaveable { mutableStateOf(false) }
             var diagnosticsCopied by remember { mutableStateOf(false) }
+            var selectedDiagnosticFilter by rememberSaveable { mutableStateOf("ALL") }
+            val diagnosticSnapshot by AppDiagnostics.snapshot.collectAsStateWithLifecycle()
             val clipboard = LocalClipboard.current
             val clipboardScope = rememberCoroutineScope()
-            val latestUpdated = AppDiagnostics.lastUpdatedLabel()
-            SettingsCardV3("Diagnostics & Crash Log (Test)") {
-                Text("${AppDiagnostics.entryCount()} entries · Updated $latestUpdated", color = colors.mutedInk, style = MaterialTheme.typography.labelSmall)
+            val filterCategories = listOf("ALL", "CRASH", "ERROR", "SLOW", "TAP", "NAV", "ANIM", "PERF", "MEM")
+            val visibleEntries = remember(diagnosticSnapshot.entries, selectedDiagnosticFilter) {
+                if (selectedDiagnosticFilter == "ALL") diagnosticSnapshot.entries
+                else diagnosticSnapshot.entries.filter { it.category.name == selectedDiagnosticFilter }
+            }
+            SettingsCardV3("Live Diagnostics") {
+                Text(
+                    "${diagnosticSnapshot.totalEvents} events · ${diagnosticSnapshot.errorCount} errors/crashes · ${diagnosticSnapshot.slowCount} slow actions",
+                    color = colors.mutedInk,
+                    style = MaterialTheme.typography.labelSmall
+                )
+                Text(
+                    "Avg action: ${diagnosticSnapshot.averageActionLatencyMs} ms · RAM: ${diagnosticSnapshot.memoryUsedMb}/${diagnosticSnapshot.memoryMaxMb} MB",
+                    color = colors.mutedInk,
+                    style = MaterialTheme.typography.labelSmall
+                )
+                Text(
+                    "Disk: ${if (diagnosticSnapshot.pendingWrites == 0) "Saved" else "${diagnosticSnapshot.pendingWrites} pending"} · Last saved: ${AppDiagnostics.lastUpdatedLabel()}",
+                    color = colors.mutedInk,
+                    style = MaterialTheme.typography.labelSmall
+                )
+                diagnosticSnapshot.persistenceError?.let { Text("Disk write failed: $it", color = colors.coral) }
                 TextButton(onClick = { diagnosticsExpanded = !diagnosticsExpanded }, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
                     Text(if (diagnosticsExpanded) "Hide diagnostics" else "Show diagnostics", color = colors.ink)
                 }
-                AnimatedVisibility(visible = diagnosticsExpanded, enter = expandVertically(tween(180)) + fadeIn(tween(160)), exit = shrinkVertically(tween(140)) + fadeOut(tween(120))) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(
-                    Modifier.fillMaxWidth().heightIn(min = 90.dp, max = 190.dp)
-                        .background(colors.paper, RoundedCornerShape(6.dp))
-                        .border(1.dp, colors.border, RoundedCornerShape(6.dp))
-                        .verticalScroll(rememberScrollState()).padding(8.dp)
+                AnimatedVisibility(
+                    visible = diagnosticsExpanded,
+                    enter = expandVertically(tween(180)) + fadeIn(tween(160)),
+                    exit = shrinkVertically(tween(140)) + fadeOut(tween(120))
                 ) {
-                    Text(
-                        diagnosticReport.ifBlank { "No diagnostic entries yet." },
-                        color = colors.ink,
-                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                        fontSize = 10.sp,
-                        lineHeight = 14.sp
-                    )
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedButton(onClick = { diagnosticReport = AppDiagnostics.readReport() }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Refresh") }
-                    OutlinedButton(onClick = {
-                        clipboardScope.launch {
-                            try {
-                                clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("ThoughtsDrafts diagnostics", diagnosticReport)))
-                                diagnosticsCopied = true
-                                clipboardScope.launch { delay(1_400); diagnosticsCopied = false }
-                                Toast.makeText(context, "Diagnostic log copied", Toast.LENGTH_SHORT).show()
-                            } catch (error: Exception) {
-                                AppDiagnostics.recordError("Settings", "Could not copy diagnostic report", error)
-                                Toast.makeText(context, "Unable to copy diagnostic log", Toast.LENGTH_SHORT).show()
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            filterCategories.forEach { category ->
+                                val selected = selectedDiagnosticFilter == category
+                                TextButton(
+                                    onClick = { selectedDiagnosticFilter = category },
+                                    modifier = Modifier.background(
+                                        if (selected) colors.mustard.copy(alpha = .45f) else colors.surface,
+                                        RoundedCornerShape(8.dp)
+                                    ).border(1.dp, if (selected) colors.ink else colors.border, RoundedCornerShape(8.dp))
+                                ) { Text(category, color = colors.ink, style = MaterialTheme.typography.labelSmall) }
                             }
                         }
-                    }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                        AnimatedContent(targetState = diagnosticsCopied, transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(100)) }, label = "diagnostics-copy-feedback") { copied ->
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Icon(if (copied) Icons.Rounded.Check else Icons.Outlined.ContentCopy, contentDescription = null)
-                                Text(if (copied) "Copied" else "Copy Log")
+                        if (visibleEntries.isEmpty()) {
+                            Text("No events in this filter.", color = colors.mutedInk)
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp, max = 250.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                contentPadding = PaddingValues(6.dp)
+                            ) {
+                                items(visibleEntries, key = { it.id }, contentType = { it.category.name }) { entry ->
+                                    Text(
+                                        entry.format(),
+                                        color = if (entry.category == com.marufallammahim.thoughtsdrafts.diagnostics.DiagnosticsCategory.ERROR ||
+                                            entry.category == com.marufallammahim.thoughtsdrafts.diagnostics.DiagnosticsCategory.CRASH) colors.coral else colors.ink,
+                                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                        fontSize = 10.sp,
+                                        lineHeight = 14.sp
+                                    )
+                                }
                             }
                         }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            OutlinedButton(
+                                onClick = {
+                                    clipboardScope.launch {
+                                        try {
+                                            AppDiagnostics.flushNowAndAwait()
+                                            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("ThoughtsDrafts diagnostics", AppDiagnostics.report())))
+                                            diagnosticsCopied = true
+                                            delay(1_400)
+                                            diagnosticsCopied = false
+                                            Toast.makeText(context, "Diagnostic report copied", Toast.LENGTH_SHORT).show()
+                                        } catch (error: Exception) {
+                                            AppDiagnostics.recordError("Settings", "Could not copy diagnostic report", error)
+                                            Toast.makeText(context, "Unable to copy diagnostic report", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            ) {
+                                AnimatedContent(targetState = diagnosticsCopied, transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(100)) }, label = "diagnostics-copy-feedback") { copied ->
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Icon(if (copied) Icons.Rounded.Check else Icons.Outlined.ContentCopy, contentDescription = null)
+                                        Text(if (copied) "Copied" else "Copy Report")
+                                    }
+                                }
+                            }
+                            OutlinedButton(
+                                onClick = { AppDiagnostics.flushNow() },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            ) { Text("Flush Now") }
+                        }
+                        OutlinedButton(
+                            onClick = { AppDiagnostics.clear() },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        ) { Text("Clear Log") }
                     }
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedButton(onClick = {
-                        try {
-                            val intent = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, diagnosticReport)
-                            }
-                            context.startActivity(Intent.createChooser(intent, "Share diagnostic report"))
-                        } catch (error: Exception) {
-                            AppDiagnostics.recordError("Settings", "Could not share diagnostic report", error)
-                            Toast.makeText(context, "Unable to share diagnostic report", Toast.LENGTH_SHORT).show()
-                        }
-                    }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Share Report") }
-                    OutlinedButton(onClick = {
-                        AppDiagnostics.clear()
-                        diagnosticReport = ""
-                    }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Clear Log") }
-                }
-                }
                 }
             }
         }
-
     }
     }
 
