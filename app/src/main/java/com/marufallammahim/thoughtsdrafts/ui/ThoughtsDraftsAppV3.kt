@@ -914,6 +914,7 @@ fun ThoughtsDraftsAppV3(
                             onOpenVault = { AppDiagnostics.recordTap("Vault", "open"); activeTab = V3Tab.SETTINGS; openVaultSection = true },
                             onVaultLock = viewModel::lockVault,
                             vaultNotes = vaultNotes,
+                            vaultLoading = vaultStatus.loading,
                             onVaultSave = viewModel::saveVaultNote,
                             onVaultDelete = viewModel::deleteVaultNote,
                             openVaultSection = openVaultSection,
@@ -1261,6 +1262,7 @@ private fun V3SettingsContent(
     onOpenVault: () -> Unit,
     onVaultLock: () -> Unit,
     vaultNotes: List<VaultNoteContent>,
+    vaultLoading: Boolean = false,
     onVaultSave: suspend (String, String?) -> Unit,
     onVaultDelete: suspend (String) -> Unit,
     openVaultSection: Boolean,
@@ -1298,6 +1300,7 @@ private fun V3SettingsContent(
             vaultUnlocked = vaultUnlocked,
             vaultMessage = vaultMessage,
             vaultNotes = vaultNotes,
+            vaultLoading = vaultLoading,
             onUnlock = onVaultUnlock,
             onLock = onVaultLock,
             onSave = onVaultSave,
@@ -1505,6 +1508,7 @@ private fun V3VaultScreen(
     vaultUnlocked: Boolean,
     vaultMessage: String?,
     vaultNotes: List<VaultNoteContent>,
+    vaultLoading: Boolean = false,
     onUnlock: () -> Unit,
     onLock: () -> Unit,
     onSave: suspend (String, String?) -> Unit,
@@ -1546,7 +1550,7 @@ private fun V3VaultScreen(
             }
         }
     }
-    val vaultDecoding = vaultNotes.isNotEmpty() && decodedVaultNotes.isEmpty()
+    val vaultDecoding = vaultLoading || (vaultNotes.isNotEmpty() && decodedVaultNotes.isEmpty())
     val filteredNotes by remember(decodedVaultNotes, search) {
         derivedStateOf {
             decodedVaultNotes.filter { (note, decoded, plainBody) ->
