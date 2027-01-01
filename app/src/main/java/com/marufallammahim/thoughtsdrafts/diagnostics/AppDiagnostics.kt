@@ -27,6 +27,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -111,7 +112,7 @@ object AppDiagnostics {
             appContext = context.applicationContext
             appStartNanos = SystemClock.elapsedRealtimeNanos()
             logFile = File(File(context.applicationContext.filesDir, "diagnostics"), "activity_diagnostics.log")
-            deviceHeader = buildDeviceHeader(context.applicationContext)
+            deviceHeader = "Collecting device context"
             initialized = true
             publishLocked()
         }
@@ -125,6 +126,11 @@ object AppDiagnostics {
             crashHandlerInstalled = true
         }
         ioScope.launch {
+            val header = buildDeviceHeader(context.applicationContext)
+            synchronized(lock) {
+                deviceHeader = header
+                publishLocked()
+            }
             loadExisting()
             record(DiagnosticsCategory.APP, "App", "session_started", "OK", details = "session=$sessionId", immediate = true)
             recordMemorySnapshot("app_start")
@@ -420,9 +426,9 @@ object AppDiagnostics {
         }
     }
 
-    private suspend fun persistSnapshot() {
+    private suspend fun persistSnapshot() = withContext(Dispatchers.IO) {
         writeMutex.withLock {
-            val file = logFile ?: return
+            val file = logFile ?: return@withLock
             val batch = synchronized(lock) { entries.toList() }
             try {
                 file.parentFile?.mkdirs()
