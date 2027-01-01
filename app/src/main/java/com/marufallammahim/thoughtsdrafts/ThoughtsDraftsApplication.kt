@@ -1,7 +1,6 @@
 package com.marufallammahim.thoughtsdrafts
 
 import android.app.Application
-import android.content.ComponentCallbacks2
 import com.marufallammahim.thoughtsdrafts.diagnostics.AppDiagnostics
 
 class ThoughtsDraftsApplication : Application() {
