@@ -168,7 +168,7 @@ object AppDiagnostics {
     }
 
     suspend fun <T> measureActionSuspend(screen: String, actionName: String, block: suspend () -> T): T {
-        val start = SystemClock.elapsedRealtimeNanos()
+        val start = nanoTimeSource()
         try {
             val result = block()
             recordMeasured(screen, actionName, "SUCCESS", elapsedMs(start))
@@ -203,7 +203,7 @@ object AppDiagnostics {
         synchronized(lock) {
             val key = safeLabel(componentName)
             recomposeCounts[key] = (recomposeCounts[key] ?: 0L) + 1L
-            val now = SystemClock.elapsedRealtime()
+            val now = elapsedMillisSource()
             if (now - lastRecomposeFlushAt < 2_000L) return
             lastRecomposeFlushAt = now
             val batch = recomposeCounts.toMap()
