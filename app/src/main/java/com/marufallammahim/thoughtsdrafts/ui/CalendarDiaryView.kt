@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -42,9 +42,14 @@ import com.marufallammahim.thoughtsdrafts.ui.theme.LocalThoughtsDraftsColors
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.TextStyle
 import java.util.Date
+
+
+internal fun calendarDayCellKey(month: YearMonth, index: Int, date: LocalDate?): String =
+    date?.toString() ?: "blank-$month-$index"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -80,7 +85,11 @@ fun CalendarDiaryView(
                 listOf("M", "T", "W", "T", "F", "S", "S").forEach { Text(it, Modifier.weight(1f), color = colors.mutedInk, textAlign = androidx.compose.ui.text.style.TextAlign.Center, fontSize = 11.sp) }
             }
             LazyVerticalGrid(columns = GridCells.Fixed(7), modifier = Modifier.fillMaxWidth().heightIn(max = 270.dp), userScrollEnabled = false) {
-                items(days, key = { it.toString() }, contentType = { "calendar-day" }) { date ->
+                itemsIndexed(
+                    items = days,
+                    key = { index, date -> calendarDayCellKey(month, index, date) },
+                    contentType = { _, date -> if (date == null) "calendar-blank" else "calendar-day" }
+                ) { _, date ->
                     if (date == null) Spacer(Modifier.size(42.dp))
                     else {
                         val hasContent = date in noteDates || date in transactionDates
