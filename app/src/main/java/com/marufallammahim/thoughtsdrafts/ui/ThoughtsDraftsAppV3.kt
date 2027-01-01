@@ -226,7 +226,12 @@ fun ThoughtsDraftsAppV3(
     var templatesOpen by rememberSaveable { mutableStateOf(false) }
     var filter by rememberSaveable { mutableStateOf("All") }
     var editorOpen by rememberSaveable { mutableStateOf(false) }
+    var editorNavigationInitialized by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(editorOpen) {
+        if (editorNavigationInitialized) {
+            if (editorOpen) AppDiagnostics.recordNav(activeTab.name, "Editor")
+            else AppDiagnostics.recordNav("Editor", activeTab.name)
+        } else editorNavigationInitialized = true
         if (editorOpen) AppDiagnostics.recordMemorySnapshot("editor_open")
     }
     var editorNoteId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -308,6 +313,20 @@ fun ThoughtsDraftsAppV3(
         }
     }
     var lastDiagnosticsTab by rememberSaveable { mutableStateOf("HOME") }
+    var calendarNavigationInitialized by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(calendarOpen) {
+        if (calendarNavigationInitialized) {
+            if (calendarOpen) AppDiagnostics.recordNav("Home", "CalendarDiary")
+            else AppDiagnostics.recordNav("CalendarDiary", "Home")
+        } else calendarNavigationInitialized = true
+    }
+    var vaultNavigationInitialized by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(openVaultSection) {
+        if (vaultNavigationInitialized) {
+            if (openVaultSection) AppDiagnostics.recordNav("Settings", "Vault")
+            else AppDiagnostics.recordNav("Vault", "Settings")
+        } else vaultNavigationInitialized = true
+    }
     LaunchedEffect(activeTab) {
         val nextScreen = activeTab.name
         if (nextScreen != lastDiagnosticsTab) {
@@ -751,15 +770,15 @@ fun ThoughtsDraftsAppV3(
                                 homeFilters.forEach { item -> V3FilterChip(item, filter == item) { if (item == "Transactions") { activeTab = V3Tab.TRANSACTION } else filter = item } }
                             }
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(onClick = { calendarOpen = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.CalendarMonth, contentDescription = "Calendar diary", tint = colors.ink) }
+                                IconButton(onClick = { AppDiagnostics.recordTap("Home", "open_calendar"); calendarOpen = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.CalendarMonth, contentDescription = "Calendar diary", tint = colors.ink) }
                                 Spacer(Modifier.weight(1f))
-                                TextButton(onClick = { onPreferencesChange { it.copy(viewMode = "GRID") } }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (preferences.viewMode == "GRID") "✓ Grid" else "Grid", color = colors.ink) }
-                                TextButton(onClick = { onPreferencesChange { it.copy(viewMode = "LIST") } }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (preferences.viewMode == "LIST") "✓ List" else "List", color = colors.ink) }
+                                TextButton(onClick = { AppDiagnostics.recordTap("Home", "view_grid"); onPreferencesChange { it.copy(viewMode = "GRID") } }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (preferences.viewMode == "GRID") "✓ Grid" else "Grid", color = colors.ink) }
+                                TextButton(onClick = { AppDiagnostics.recordTap("Home", "view_list"); onPreferencesChange { it.copy(viewMode = "LIST") } }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (preferences.viewMode == "LIST") "✓ List" else "List", color = colors.ink) }
                                 Box {
-                                    TextButton(onClick = { sortMenuExpanded = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Sort: " + when (preferences.sortMode) { "CREATED" -> "Created"; "TITLE" -> "Title"; "COLOR" -> "Color"; else -> "Updated" }, color = colors.ink) }
+                                    TextButton(onClick = { AppDiagnostics.recordTap("Home", "open_sort"); sortMenuExpanded = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Sort: " + when (preferences.sortMode) { "CREATED" -> "Created"; "TITLE" -> "Title"; "COLOR" -> "Color"; else -> "Updated" }, color = colors.ink) }
                                     DropdownMenu(expanded = sortMenuExpanded, onDismissRequest = { sortMenuExpanded = false }) {
                                         listOf("UPDATED" to "Updated", "CREATED" to "Created", "TITLE" to "Title", "COLOR" to "Color").forEach { (key, label) ->
-                                            DropdownMenuItem(text = { Text(label) }, onClick = { onPreferencesChange { it.copy(sortMode = key) }; sortMenuExpanded = false })
+                                            DropdownMenuItem(text = { Text(label) }, onClick = { AppDiagnostics.recordTap("Home", "sort_${key.lowercase()}"); onPreferencesChange { it.copy(sortMode = key) }; sortMenuExpanded = false })
                                         }
                                     }
                                 }
@@ -781,9 +800,9 @@ fun ThoughtsDraftsAppV3(
                                 onToggleSelection = { id -> selectedNoteIds = if (id in selectedNoteIds) selectedNoteIds - id else selectedNoteIds + id },
                                 onLongPress = { id -> hapticTick(); selectedNoteIds = selectedNoteIds + id },
                                 onSwipeAction = { note, action ->
-                                    if (action == "DELETE") beginNoteDelete(note)
-                                    else if (action == "ARCHIVE") scope.launch { viewModel.saveNotesBatch(listOf(note.copy(archived = true, updatedAt = System.currentTimeMillis()))); val result = coroutineScope { val pending = async { snackbarHostState.showSnackbar("Note archived", "Undo", true, SnackbarDuration.Indefinite) }; delay(5_000); snackbarHostState.currentSnackbarData?.dismiss(); pending.await() }; if (result == SnackbarResult.ActionPerformed) viewModel.saveNotesBatch(listOf(note)) }
-                                    else viewModel.updateNoteFlags(note.id, !note.pinned, false)
+                                    if (action == "DELETE") { AppDiagnostics.recordTap("Home", "delete_note"); beginNoteDelete(note) }
+                                    else if (action == "ARCHIVE") { AppDiagnostics.recordTap("Home", "archive_note"); scope.launch { viewModel.saveNotesBatch(listOf(note.copy(archived = true, updatedAt = System.currentTimeMillis()))); val result = coroutineScope { val pending = async { snackbarHostState.showSnackbar("Note archived", "Undo", true, SnackbarDuration.Indefinite) }; delay(5_000); snackbarHostState.currentSnackbarData?.dismiss(); pending.await() }; if (result == SnackbarResult.ActionPerformed) viewModel.saveNotesBatch(listOf(note)) } }
+                                    else { AppDiagnostics.recordTap("Home", "pin_note"); viewModel.updateNoteFlags(note.id, !note.pinned, false) }
                                 },
                                 onOpen = { note ->
                                     if (!NoteBatchActions.isPendingDelete(note.id, pendingDeleteId, pendingBatchDeleteIds)) {
@@ -849,7 +868,7 @@ fun ThoughtsDraftsAppV3(
                         V3Tab.PROJECT -> Column(Modifier.fillMaxSize()) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Spacer(Modifier.weight(1f))
-                                IconButton(onClick = { activeTab = V3Tab.HOME; calendarOpen = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.CalendarMonth, "Calendar diary", tint = colors.ink) }
+                                IconButton(onClick = { AppDiagnostics.recordTap("Projects", "open_calendar"); activeTab = V3Tab.HOME; calendarOpen = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.CalendarMonth, "Calendar diary", tint = colors.ink) }
                             }
                             BatchBProjectContent(
                             projects = projects,
@@ -1081,7 +1100,7 @@ private fun HomeNotes(
                 Icon(Icons.Outlined.Description, contentDescription = null, tint = colors.mutedInk, modifier = Modifier.size(36.dp).graphicsLayer { translationY = floatY.dp.toPx() })
                 Text("Nothing here yet.", color = colors.mutedInk)
                 Text("Tap + to capture a thought.", color = colors.mutedInk)
-                Button(elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp), onClick = onCreate, modifier = Modifier.graphicsLayer { scaleX = ctaScale; scaleY = ctaScale }) { Text("Create a note") }
+                Button(elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp), onClick = { AppDiagnostics.recordTap("Home", "create_note_empty_state"); onCreate() }, modifier = Modifier.graphicsLayer { scaleX = ctaScale; scaleY = ctaScale }) { Text("Create a note") }
             }
         }
     }
@@ -1122,7 +1141,7 @@ private fun NoteCardV3(note: NoteEntity, list: Boolean, cardTilt: Boolean, layou
             .then(if (colors.isAmoled) Modifier else Modifier.halftoneOverlay())
             .border(if (selected) 2.dp else 1.dp, if (selected) colors.coral else colors.border.copy(alpha = .6f), RoundedCornerShape(5.dp))
             .graphicsLayer { rotationZ = tilt }
-            .combinedClickable(onClick = { onOpen(note) }, onLongClick = onLongPress)
+            .combinedClickable(onClick = { AppDiagnostics.recordTap("Home", "open_note"); onOpen(note) }, onLongClick = { AppDiagnostics.recordTap("Home", "select_note"); onLongPress() })
              .padding(if (layoutDensity == "COMPACT") 8.dp else 12.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
