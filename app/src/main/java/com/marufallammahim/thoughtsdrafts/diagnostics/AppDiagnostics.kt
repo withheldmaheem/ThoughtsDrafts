@@ -427,7 +427,7 @@ object AppDiagnostics {
             action = safeLabel(action),
             status = safeLabel(status),
             durationMs = durationMs?.coerceAtLeast(0L),
-            details = (if ('\\n' in details || '\\r' in details) details.replace('\\n', ' ').replace('\\r', ' ') else details).take(2_000)
+            details = (if ('\n' in details || '\r' in details) details.replace('\n', ' ').replace('\r', ' ') else details).take(2_000)
         )
         entries.addLast(entry)
         ringEncodedBytes += encode(entry).toByteArray(Charsets.UTF_8).size + 1
