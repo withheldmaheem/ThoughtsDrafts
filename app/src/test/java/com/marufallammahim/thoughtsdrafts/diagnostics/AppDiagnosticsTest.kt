@@ -103,6 +103,8 @@ class AppDiagnosticsTest {
     fun legacyEventMessageIsRedactedFromReport() {
         prepare()
         AppDiagnostics.recordEvent("Editor", "private note title and body")
+        AppDiagnostics.recordMetric(DiagnosticsCategory.PERF, "Home", "test_metric", "OK", details = "secret search phrase")
+        AppDiagnostics.recordSearchMetrics("FTS", 3, 12L)
         val report = AppDiagnostics.readReport()
         assertFalse(report.contains("private note title"))
         assertFalse(report.contains("private note title and body"))
