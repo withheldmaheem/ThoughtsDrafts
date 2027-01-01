@@ -742,7 +742,7 @@ fun ThoughtsDraftsAppV3(
                         if (searchFocused && query.isBlank() && preferences.recentSearches.isNotEmpty()) {
                             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 preferences.recentSearches.take(6).forEach { recent ->
-                                    AssistChip(onClick = { query = recent }, label = { Text(recent, maxLines = 1) }, modifier = Modifier.heightIn(min = 48.dp))
+                                    AssistChip(onClick = { query = recent }, label = { Text(recent, maxLines = 1, overflow = TextOverflow.Ellipsis) }, modifier = Modifier.heightIn(min = 48.dp))
                                 }
                                 TextButton(onClick = { onPreferencesChange { it.copy(recentSearches = emptyList()) } }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Clear", color = colors.mutedInk) }
                             }
@@ -1010,7 +1010,7 @@ private fun V3BottomNavigation(selected: V3Tab, haptics: Boolean, onSelect: (V3T
                             }
                             Icon(icon, contentDescription = tab.label, tint = if (selectedIcon) colors.ink else colors.mutedInk, modifier = Modifier.size(24.dp).navSelectionScale(active))
                         }
-                        Text(tab.label, color = if (active) colors.ink else colors.mutedInk, fontSize = 11.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+                        Text(tab.label, color = if (active) colors.ink else colors.mutedInk, fontSize = 11.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -1228,7 +1228,7 @@ private fun V3FilterChip(label: String, selected: Boolean, onClick: () -> Unit) 
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(3.dp)
         ) {
-            Text(label, color = colors.ink, fontSize = 12.sp, maxLines = 1)
+            Text(label, color = colors.ink, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (label == "Transactions") Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = colors.ink, modifier = Modifier.size(14.dp).graphicsLayer { translationX = arrowNudge.value.dp.toPx() })
         }
     }
@@ -1769,7 +1769,7 @@ private fun SettingLineV3(title: String, options: List<Pair<String, String>>, se
             Row(Modifier.fillMaxSize()) {
                 options.forEach { (value, label) ->
                     Box(Modifier.weight(1f).fillMaxHeight().paperPress(onClick = { onSelect(value) }), contentAlignment = Alignment.Center) {
-                        Text(label, color = colors.ink, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                        Text(label, color = colors.ink, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
