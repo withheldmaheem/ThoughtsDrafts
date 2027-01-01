@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import com.marufallammahim.thoughtsdrafts.ui.components.FolderTabShape
 import com.marufallammahim.thoughtsdrafts.ui.components.MotionSpecs
+import com.marufallammahim.thoughtsdrafts.ui.components.SkeletonRows
 import com.marufallammahim.thoughtsdrafts.ui.components.maskingTape
 import com.marufallammahim.thoughtsdrafts.ui.components.TapeAnchor
 import com.marufallammahim.thoughtsdrafts.ui.components.PaperPillToggle
@@ -92,7 +93,7 @@ import java.text.SimpleDateFormat
 @Composable
 fun BatchBStatus(status: ContentStatus) {
     val colors = LocalThoughtsDraftsColors.current
-    if (status.loading) Text("Loading…", Modifier.fillMaxWidth().background(colors.surface).padding(8.dp), color = colors.mutedInk)
+    if (status.loading) SkeletonRows(count = 2, modifier = Modifier.fillMaxWidth().background(colors.surface).padding(8.dp))
     status.error?.let { Text(it, Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer).padding(8.dp), color = MaterialTheme.colorScheme.onErrorContainer) }
 }
 
