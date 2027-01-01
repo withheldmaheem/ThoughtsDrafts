@@ -16,6 +16,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.expandVertically
@@ -338,10 +339,8 @@ fun NoteReaderEditorScreen(
     LaunchedEffect(title, tags, body, paperColorKey, reminderAt, pinned, projectId, attachments.size, dirty) {
         val hasContent = title.isNotBlank() || body.isNotBlank() || tags.isNotBlank() || attachments.isNotEmpty()
         if (!dirty || (note == null && !hasContent)) return@LaunchedEffect
-        saveStatus = "Saving…"
         kotlinx.coroutines.delay(700)
         onSave(makeNote())
-        saveStatus = "Saved"
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -377,9 +376,7 @@ fun NoteReaderEditorScreen(
         val observer = LifecycleEventObserver { _, event ->
             if ((event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) && currentDirty.value && currentHasContent.value) {
                 scope.launch {
-                    saveStatus = "Saving…"
                     onSave(currentMakeNote.value())
-                    saveStatus = "Saved"
                 }
             }
         }
@@ -459,8 +456,10 @@ fun NoteReaderEditorScreen(
                         }
                         Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp), contentAlignment = Alignment.Center) {
                             Row(Modifier.heightIn(min = 40.dp).background(colors.coral, RoundedCornerShape(20.dp)).paperPress(onClick = ::saveAndView).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                                Text("Save", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp).graphicsLayer { scaleX = savePulse.value; scaleY = savePulse.value })
+                                AnimatedContent(targetState = saveCompleted, transitionSpec = { fadeIn(tween(100)) togetherWith fadeOut(tween(80)) }, label = "save-confirmation-label") { completed ->
+                                    Text(if (completed) "Saved" else "Save", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                }
                             }
                         }
                     }
@@ -501,7 +500,7 @@ fun NoteReaderEditorScreen(
                         }
                     }
                     if (tags.isNotBlank()) {
-                        Row(Modifier.padding(top = 10.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(Modifier.padding(top = 10.dp).animateContentSize(MotionSpecs.SlideSpring).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             tags.split(',').map { it.trim() }.filter { it.isNotBlank() }.forEach { tag ->
                                 Surface(modifier = Modifier.clickable { onTagClick(tag) }, color = if (colors.isAmoled) colors.surface else PaperPalette.WarmIvory, shape = RoundedCornerShape(50)) {
                                     Text("#" + tag, Modifier.padding(horizontal = 8.dp, vertical = 4.dp), color = colors.ink, fontSize = 12.sp)
