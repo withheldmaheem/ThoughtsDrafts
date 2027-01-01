@@ -427,7 +427,7 @@ object AppDiagnostics {
             action = safeLabel(action),
             status = safeLabel(status),
             durationMs = durationMs?.coerceAtLeast(0L),
-            details = details.replace(Regex("[\\r\\n]+"), " ").take(2_000)
+            details = (if ('\\n' in details || '\\r' in details) details.replace('\\n', ' ').replace('\\r', ' ') else details).take(2_000)
         )
         entries.addLast(entry)
         ringEncodedBytes += encode(entry).toByteArray(Charsets.UTF_8).size + 1
@@ -584,8 +584,21 @@ object AppDiagnostics {
         return "Device: ${Build.MANUFACTURER} ${Build.MODEL} | Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) | App $version | RAM ${memoryUsedMb}/${memoryMaxMb} MB | Free internal storage ${freeStorage} MB"
     }
 
-    private fun safeLabel(value: String): String =
-        value.replace(Regex("[^A-Za-z0-9_.:/ -]"), "_").replace(Regex("\\s+"), "_").take(80).ifBlank { "unknown" }
+    private fun safeLabel(value: String): String {
+        val output = StringBuilder(minOf(value.length, 80))
+        var previousUnderscore = false
+        for (character in value) {
+            val allowed = character in 'A'..'Z' || character in 'a'..'z' ||
+                character in '0'..'9' || character == '.' || character == '_' ||
+                character == ':' || character == '/' || character == '-'
+            val normalized = if (allowed) character else '_'
+            if (normalized == '_' && previousUnderscore) continue
+            output.append(normalized)
+            previousUnderscore = normalized == '_'
+            if (output.length == 80) break
+        }
+        return output.toString().ifBlank { "unknown" }
+    }
 
     private fun elapsedMs(startNanos: Long): Long =
         ((nanoTimeSource() - startNanos).coerceAtLeast(0L) / 1_000_000L)
