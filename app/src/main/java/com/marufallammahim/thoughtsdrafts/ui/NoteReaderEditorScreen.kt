@@ -500,7 +500,7 @@ fun NoteReaderEditorScreen(
                         }
                     }
                     if (tags.isNotBlank()) {
-                        Row(Modifier.padding(top = 10.dp).animateContentSize(MotionSpecs.SlideSpring).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(Modifier.padding(top = 10.dp).animateContentSize(MotionSpecs.ContentSpring).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             tags.split(',').map { it.trim() }.filter { it.isNotBlank() }.forEach { tag ->
                                 Surface(modifier = Modifier.clickable { onTagClick(tag) }, color = if (colors.isAmoled) colors.surface else PaperPalette.WarmIvory, shape = RoundedCornerShape(50)) {
                                     Text("#" + tag, Modifier.padding(horizontal = 8.dp, vertical = 4.dp), color = colors.ink, fontSize = 12.sp)
@@ -671,7 +671,7 @@ fun NoteReaderEditorScreen(
                         }
                     }
                 }
-                AnimatedVisibility(visible = showAudioPanel, modifier = Modifier.animateContentSize(MotionSpecs.SlideSpring), enter = expandVertically(tween(180)) + fadeIn(tween(160)), exit = shrinkVertically(tween(140)) + fadeOut(tween(110))) {
+                AnimatedVisibility(visible = showAudioPanel, modifier = Modifier.animateContentSize(MotionSpecs.ContentSpring), enter = expandVertically(tween(180)) + fadeIn(tween(160)), exit = shrinkVertically(tween(140)) + fadeOut(tween(110))) {
                     VoiceMemoPanel(autoStart = showAudioPanel, onRequestPermission = ::requestVoicePanel, onRecordingStateChanged = { recording -> audioRecordingActive = recording; if (recording) keyboard?.hide() }, onSaved = { path ->
                         val draft = makeNote().copy(title = title.trim().ifBlank { "Voice Note" })
                         onSave(draft)
@@ -680,7 +680,7 @@ fun NoteReaderEditorScreen(
                     })
                 }
                 AnimatedVisibility(visible = showFormatStrip, enter = expandVertically(tween(160)) + fadeIn(tween(140)), exit = shrinkVertically(tween(120)) + fadeOut(tween(100))) {
-                    Row(Modifier.fillMaxWidth().animateContentSize(MotionSpecs.SlideSpring).horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.fillMaxWidth().animateContentSize(MotionSpecs.ContentSpring).horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("Bold" to "**", "Italic" to "~", "Underline" to "__", "Highlight" to "==", "Accent" to "^^", "Heading" to "### ", "Bullet" to "- ", "Code" to "CODE").forEach { pair ->
                             TextButton(onClick = { updateBody(EditorFormatting.apply(bodyValue, pair.second)) }, modifier = Modifier.sizeIn(minWidth = 44.dp, minHeight = 44.dp)) { Text(pair.first, color = colors.ink) }
                         }
