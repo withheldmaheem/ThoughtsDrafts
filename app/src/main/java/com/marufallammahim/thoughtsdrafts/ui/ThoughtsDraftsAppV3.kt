@@ -575,6 +575,11 @@ fun ThoughtsDraftsAppV3(
         NoteBatchActions.excludePendingDeletes(notes, pendingDeleteId, pendingBatchDeleteIds)
             .sortedByDescending { it.updatedAt }.take(8)
     }
+    LaunchedEffect(notes.size, archivedNotes.size, vaultNotes.size, tasks.size, projects.size, transactions.size, query) {
+        if (query.isBlank()) {
+            AppDiagnostics.recordDatabaseCounts(notes.size, archivedNotes.size, vaultNotes.size, tasks.size, projects.size, transactions.size)
+        }
+    }
     val showSearchBar = activeTab == V3Tab.HOME && selectedNoteIds.isEmpty() &&
         HomeSearchBehavior.isVisible(searchRevealed, searchFocused, query)
 
