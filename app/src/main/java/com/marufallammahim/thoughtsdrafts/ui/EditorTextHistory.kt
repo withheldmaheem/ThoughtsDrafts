@@ -20,6 +20,35 @@ data class EditorTextHistory(val entries: List<String>, val index: Int) {
 
 object EditorFormatting {
     private val inlineMarkers = setOf("**", "~", "_", "__", "==", "^^")
+    fun activeFormats(v: TextFieldValue): Set<String> {
+        val text = v.text
+        val start = v.selection.min.coerceIn(0, text.length)
+        val end = v.selection.max.coerceIn(start, text.length)
+        val active = linkedSetOf<String>()
+        fun has(marker: String): Boolean {
+            val escaped = Regex.escape(marker)
+            return Regex("$escaped([^\\n]*?)$escaped").findAll(text).any { m ->
+                val a = m.range.first + marker.length
+                val b = m.range.last + 1 - marker.length
+                if (start == end) start in a..b else start >= a && end <= b
+            }
+        }
+        if (has("**")) active += "Bold"
+        if (has("~") || Regex("(?<![\\w_])_([^_\\n]+)_(?![\\w_])").findAll(text).any { m ->
+            if (start == end) start in (m.range.first + 1)..m.range.last else start >= m.range.first + 1 && end <= m.range.last
+        }) active += "Italic"
+        if (has("__")) active += "Underline"
+        if (has("==")) active += "Highlight"
+        if (has("^^")) active += "Accent"
+        val ls = text.lastIndexOf('\n', (start - 1).coerceAtLeast(0)).let { if (start == 0 || it < 0) 0 else it + 1 }
+        val le = text.indexOf('\n', start).let { if (it < 0) text.length else it }
+        val line = text.substring(ls, le)
+        val prefix = text.substring(ls, minOf(start, le))
+        if (has("`") || line.startsWith("    ")) active += "Code"
+        if (prefix.startsWith("#") && Regex("^#{1,3}\\s").containsMatchIn(line)) active += "Heading"
+        if (prefix.startsWith("- ") || prefix.startsWith("* ")) active += "Bullet"
+        return active
+    }
     fun apply(body: String, marker: String): String =
         apply(TextFieldValue(body, TextRange(0, body.length)), marker).text
 
@@ -36,6 +65,14 @@ object EditorFormatting {
                     val result = text.removeRange(closing, closing + marker.length)
                         .removeRange(opening, opening + marker.length)
                     return value.copy(text = result, selection = TextRange((start - marker.length).coerceAtLeast(opening)), composition = null)
+                }
+            } else {
+                val opening = text.lastIndexOf(marker, (start - marker.length).coerceAtLeast(0))
+                val closing = text.indexOf(marker, end)
+                if (opening >= 0 && opening + marker.length <= start && closing >= end) {
+                    val result = text.removeRange(closing, closing + marker.length)
+                        .removeRange(opening, opening + marker.length)
+                    return value.copy(text = result, selection = TextRange(start - marker.length, end - marker.length), composition = null)
                 }
             }
             val wrappedOutsideSelection = start >= marker.length && end + marker.length <= text.length &&

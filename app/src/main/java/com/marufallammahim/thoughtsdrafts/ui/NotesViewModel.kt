@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -74,9 +75,13 @@ class NotesViewModel private constructor(
                 enabled -> repository.searchNotes(text)
                 else -> repository.searchNotesLike(text)
             }
-            source.onEach { results ->
-                val elapsedMs = (SystemClock.elapsedRealtimeNanos() - startedAt).coerceAtLeast(0L) / 1_000_000L
-                AppDiagnostics.recordSearchMetrics(searchPath, results.size, elapsedMs)
+            var firstQueryResult = true
+            source.distinctUntilChanged().onEach { results ->
+                if (text.isNotBlank() && firstQueryResult) {
+                    firstQueryResult = false
+                    val elapsedMs = (SystemClock.elapsedRealtimeNanos() - startedAt).coerceAtLeast(0L) / 1_000_000L
+                    AppDiagnostics.recordSearchMetrics(searchPath, results.size, elapsedMs)
+                }
             }.recoverNotesFlow { error ->
                 AppDiagnostics.recordError("NotesViewModel", "Active notes flow failed", error)
                 notesStatusState.value = ContentStatus(error = "Notes could not be loaded")

@@ -69,8 +69,12 @@ class MainActivity : ComponentActivity() {
         object : AuthenticationResultCallback {
             override fun onAuthResult(result: AuthenticationResult) {
                 when (result) {
-                    is AuthenticationResult.Success -> vaultSession.unlock()
+                    is AuthenticationResult.Success -> {
+                        AppDiagnostics.recordEvent("Vault", "unlock", "SUCCESS")
+                        vaultSession.unlock()
+                    }
                     is AuthenticationResult.Error -> {
+                        AppDiagnostics.recordEvent("Vault", "unlock", if (result.errorCode == androidx.biometric.BiometricPrompt.ERROR_USER_CANCELED) "CANCELED" else "ERROR")
                         val message = result.errString.toString().ifBlank {
                             "Vault authentication was not completed."
                         }
@@ -82,12 +86,14 @@ class MainActivity : ComponentActivity() {
                         vaultSession.report(message)
                     }
                     is AuthenticationResult.CustomFallbackSelected -> {
+                        AppDiagnostics.recordEvent("Vault", "unlock", "CANCELED")
                         vaultSession.report("Vault authentication was cancelled.")
                     }
                 }
             }
 
             override fun onAuthAttemptFailed() {
+                AppDiagnostics.recordEvent("Vault", "unlock", "FAILED")
                 // The system prompt already presents its own retry feedback.
             }
         }

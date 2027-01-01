@@ -90,6 +90,15 @@ class AppDiagnosticsTest {
     }
 
     @Test
+    fun vaultUnlockOutcomesAreRecordedWithoutSensitiveDetails() {
+        prepare()
+        AppDiagnostics.recordEvent("Vault", "unlock", "SUCCESS")
+        AppDiagnostics.recordEvent("Vault", "unlock", "CANCELED")
+        val entries = AppDiagnostics.entries(DiagnosticsCategory.VAULT)
+        assertEquals(listOf("SUCCESS", "CANCELED"), entries.map { it.status })
+        assertTrue(entries.all { it.details.contains("outcome=") })
+    }
+    @Test
     fun snapshotUpdatesImmediatelyWhenEventIsRecorded() {
         prepare()
         val before = AppDiagnostics.snapshot.value.totalEvents

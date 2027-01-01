@@ -92,7 +92,9 @@ fun TransactionContent(
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
     var editing by remember { mutableStateOf<TransactionEntity?>(null) }
     var monthDirection by remember { mutableIntStateOf(1) }
+    var filterAnimationInitialized by remember { mutableStateOf(false) }
     LaunchedEffect(filter) {
+        if (!filterAnimationInitialized) { filterAnimationInitialized = true; return@LaunchedEffect }
         delay(MotionSpecs.ChipMillis.toLong())
         AppDiagnostics.recordAnim("Transactions", "filter_pill", MotionSpecs.ChipMillis.toLong())
     }

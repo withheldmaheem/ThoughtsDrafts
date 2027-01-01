@@ -1,6 +1,7 @@
 package com.marufallammahim.thoughtsdrafts.ui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NotePresentationTest {
@@ -28,6 +29,25 @@ class NotePresentationTest {
         assertEquals("bold under marked accent italic", NotePresentation.cleanMarkdownLine(source))
     }
 
+    @Test fun viewModeRendersAllInlineFormatsAndNestedCombinations() {
+        val source = "**bold** ~italic~ __underlined__ ==highlight== ^^accent^^ `code` **~bold italic~** **__bold underline__** ==**bold highlight**=="
+        val rendered = NotePresentation.markdownAnnotatedLine(source)
+        assertEquals("bold italic underlined highlight accent code bold italic bold underline bold highlight", rendered.text)
+        assertTrue(rendered.spanStyles.size >= 10)
+        assertEquals(rendered.text, NotePresentation.cleanMarkdownLine(source))
+    }
+    @Test fun checklistLabelsUseTheSameMarkdownRenderer() {
+        val item = NotePresentation.checklist("- [ ] **bold** task").single()
+        assertEquals("bold task", NotePresentation.markdownAnnotatedLine(item.text).text)
+    }
+    @Test fun emptyAndDanglingMarkersAreStrippedWithoutLosingText() {
+        assertEquals("", NotePresentation.markdownAnnotatedLine("****").text)
+        assertEquals("", NotePresentation.cleanMarkdownLine("****"))
+        assertEquals("", NotePresentation.markdownAnnotatedLine("~~").text)
+        assertEquals("~~~~E~F", NotePresentation.markdownAnnotatedLine("~~~~E~F").text)
+        assertEquals("keep this text", NotePresentation.markdownAnnotatedLine("**keep this text").text)
+        assertEquals("keep this text", NotePresentation.cleanMarkdownLine("keep this text__"))
+    }
     @Test fun nestedChecklistTogglePreservesIndentationAndSiblingRows() {
         val body = "Parent\n  - [ ] Nested task\n  - [x] Done"
         assertEquals("Parent\n  - [x] Nested task\n  - [x] Done", NotePresentation.toggleChecklistLine(body, 1, true))

@@ -17,16 +17,12 @@ object NotePresentation {
     private val checklistTogglePrefix = Regex("^(\\s*-\\s+\\[)([ xX])(\\]\\s+)")
     private val bulletPrefix = Regex("^-\\s+")
     private val headingLine = Regex("^(#{1,3})\\s+")
-    private val italicCleanToken = Regex("(?<!\\w)_([^_]+)_(?!\\w)")
-    private val tildeCleanToken = Regex("~(.*?)~")
-    private val inlineMarkdownToken = Regex("\\*\\*(.*?)\\*\\*|__(.*?)__|==(.*?)==|\\^\\^(.*?)\\^\\^|~(.*?)~|(?<!_)_([^_]+)_(?!_)|\\x60([^\\x60]+)\\x60")
-
+    private data class InlineFrame(val marker: String, val outputStart: Int)
     fun cleanMarkdownLine(line: String): String {
         val withoutHeading = line.trimStart().replaceFirst(headingPrefix, "")
         val withoutTask = withoutHeading.replaceFirst(checklistPrefix, "")
         val withoutBullet = withoutTask.replaceFirst(bulletPrefix, "")
-        return withoutBullet.replace("**", "").replace("__", "").replace("==", "").replace("^^", "").replace(tildeCleanToken, "$1")
-            .replace("\u0060", "").replace(italicCleanToken, "$1").trim()
+        return markdownAnnotatedLine(withoutBullet).text.trim()
     }
 
     fun homeCardTitle(title: String, body: String): String {
@@ -62,28 +58,80 @@ object NotePresentation {
     }.joinToString("\n").trimEnd()
     fun headingLevel(line: String): Int = headingLine.find(line)?.groupValues?.get(1)?.length ?: 0
 
-    fun markdownAnnotatedLine(line: String): AnnotatedString = buildAnnotatedString {
-        var source = line
-        val heading = headingLine.find(source)
-        if (heading != null) source = source.removeRange(heading.range)
-        val isBullet = source.startsWith("- ")
-        if (isBullet) source = source.removePrefix("- ")
-        if (isBullet) append("•  ")
-        var cursor = 0
-        inlineMarkdownToken.findAll(source).forEach { match ->
-            append(source.substring(cursor, match.range.first))
-            when {
-                match.groups[1] != null -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(match.groupValues[1]) }
-                match.groups[2] != null -> withStyle(SpanStyle(textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline)) { append(match.groupValues[2]) }
-                match.groups[3] != null -> withStyle(SpanStyle(background = Color(0x55FFE082))) { append(match.groupValues[3]) }
-                match.groups[4] != null -> withStyle(SpanStyle(color = Color(0xFFB45309))) { append(match.groupValues[4]) }
-                match.groups[5] != null -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(match.groupValues[5]) }
-                match.groups[6] != null -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(match.groupValues[6]) }
-                else -> withStyle(SpanStyle(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)) { append(match.groupValues[7]) }
-            }
-            cursor = match.range.last + 1
+    private fun markerAt(source: String, index: Int): String? {
+        val marker = listOf("**", "__", "==", "^^", "`").firstOrNull { source.startsWith(it, index) }
+        if (marker != null) return marker
+        if (source[index] == '_') {
+            val previous = source.getOrNull(index - 1)
+            val next = source.getOrNull(index + 1)
+            if ((previous?.isLetterOrDigit() == true || previous == '_') && (next?.isLetterOrDigit() == true || next == '_')) return null
+            return "_"
         }
-        append(source.substring(cursor))
+        return null
+    }
+    private fun inlineStyle(marker: String): SpanStyle = when (marker) {
+        "**" -> SpanStyle(fontWeight = FontWeight.Bold)
+        "~", "_" -> SpanStyle(fontStyle = FontStyle.Italic)
+        "__" -> SpanStyle(textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline)
+        "==" -> SpanStyle(background = Color(0x55FFE082))
+        "^^" -> SpanStyle(color = Color(0xFFB45309))
+        else -> SpanStyle(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+    }
+    fun markdownAnnotatedLine(line: String): AnnotatedString {
+        var source = line
+        headingLine.find(source)?.let { source = source.removeRange(it.range) }
+        val bullet = source.startsWith("- ")
+        if (bullet) source = source.removePrefix("- ")
+        val output = StringBuilder()
+        val spans = mutableListOf<Triple<Int, Int, SpanStyle>>()
+        val stack = mutableListOf<InlineFrame>()
+        var i = 0
+        while (i < source.length) {
+            if (source[i] == '~') {
+                var runEnd = i
+                while (runEnd < source.length && source[runEnd] == '~') runEnd++
+                val runLength = runEnd - i
+                if (runLength == 2) { i = runEnd; continue }
+                if (runLength > 1) { output.append(source, i, runEnd); i = runEnd; continue }
+                val closing = stack.indexOfLast { it.marker == "~" } >= 0
+                val hasPair = source.indexOf('~', i + 1).let { it > i + 1 && source.getOrNull(it - 1) != '~' && source.getOrNull(it + 1) != '~' }
+                if (!closing && !hasPair) { output.append('~'); i++; continue }
+                val marker = "~"
+                val open = stack.indexOfLast { it.marker == marker }
+                if (open >= 0) {
+                    while (stack.lastIndex > open) stack.removeAt(stack.lastIndex)
+                    val frame = stack.removeAt(stack.lastIndex)
+                    if (output.length > frame.outputStart) spans += Triple(frame.outputStart, output.length, inlineStyle(marker))
+                } else stack += InlineFrame(marker, output.length)
+                i++
+                continue
+            }
+            if (source[i] == '`') {
+                val close = source.indexOf('`', i + 1)
+                if (close >= 0) {
+                    val start = output.length
+                    output.append(source, i + 1, close)
+                    if (output.length > start) spans += Triple(start, output.length, inlineStyle("`"))
+                    i = close + 1
+                } else i++
+                continue
+            }
+            val marker = markerAt(source, i)
+            if (marker == null) { output.append(source[i]); i++; continue }
+            val open = stack.indexOfLast { it.marker == marker }
+            if (open >= 0) {
+                while (stack.lastIndex > open) stack.removeAt(stack.lastIndex)
+                val frame = stack.removeAt(stack.lastIndex)
+                if (output.length > frame.outputStart) spans += Triple(frame.outputStart, output.length, inlineStyle(marker))
+            } else stack += InlineFrame(marker, output.length)
+            i += marker.length
+        }
+        return buildAnnotatedString {
+            if (bullet) append("•  ")
+            val offset = if (bullet) 3 else 0
+            append(output.toString())
+            spans.forEach { (start, end, style) -> if (end > start) addStyle(style, start + offset, end + offset) }
+        }
     }
 
     fun highlightMatch(value: String, query: String): AnnotatedString = buildAnnotatedString {

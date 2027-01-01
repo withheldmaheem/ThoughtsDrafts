@@ -199,7 +199,6 @@ fun ThoughtsDraftsAppV3(
     }
     val density = LocalDensity.current
     val imeVisible = WindowInsets.ime.getBottom(density) > 0
-    LaunchedEffect(imeVisible) { AppDiagnostics.recordImeState(imeVisible) }
     val tasksStatus by viewModel.tasksStatus.collectAsStateWithLifecycle()
     val projectsStatus by viewModel.projectsStatus.collectAsStateWithLifecycle()
     val vaultStatus by viewModel.vaultStatus.collectAsStateWithLifecycle()
@@ -227,6 +226,8 @@ fun ThoughtsDraftsAppV3(
     var templatesOpen by rememberSaveable { mutableStateOf(false) }
     var filter by rememberSaveable { mutableStateOf("All") }
     var editorOpen by rememberSaveable { mutableStateOf(false) }
+    val imeScreen = if (editorOpen) "Editor" else activeTab.name
+    LaunchedEffect(imeVisible, imeScreen) { AppDiagnostics.recordImeState(imeScreen, imeVisible) }
     var editorNavigationInitialized by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(editorOpen) {
         if (editorNavigationInitialized) {
@@ -336,6 +337,7 @@ fun ThoughtsDraftsAppV3(
             lastDiagnosticsTab = nextScreen
         }
         if (activeTab != V3Tab.HOME) {
+            focusManager.clearFocus(force = true)
             searchRevealed = false
             downwardSearchPullPx = 0f
             upwardSearchPullPx = 0f
@@ -530,10 +532,8 @@ fun ThoughtsDraftsAppV3(
                 attachments = voiceMemos,
                 vaultUnlocked = vaultUnlocked,
                 onSave = { note ->
-                    AppDiagnostics.measureActionSuspend("Editor", "save_note") {
-                        viewModel.saveNoteAndWait(note)
-                        editorNoteId = note.id
-                    }
+                    viewModel.saveNoteAndWait(note)
+                    editorNoteId = note.id
                 },
                 onDelete = ::beginNoteDelete,
                 onAttach = { id, path -> viewModel.saveVoiceMemoAndWait(id, path) },
@@ -594,9 +594,10 @@ fun ThoughtsDraftsAppV3(
         NoteBatchActions.excludePendingDeletes(notes, pendingDeleteId, pendingBatchDeleteIds)
             .sortedByDescending { it.updatedAt }.take(8)
     }
-    LaunchedEffect(notes.size, archivedNotes.size, vaultNotes.size, tasks.size, projects.size, transactions.size, query) {
-        if (query.isBlank()) {
-            AppDiagnostics.recordDatabaseCounts(notes.size, archivedNotes.size, vaultNotes.size, tasks.size, projects.size, transactions.size)
+    LaunchedEffect(notes.size, archivedNotes.size, vaultNotes.size, tasks.size, projects.size, transactions.size, query, activeTab, editorOpen) {
+        if (query.isBlank() && !editorOpen) {
+            delay(MotionSpecs.PageMillis.toLong())
+            withContext(Dispatchers.IO) { AppDiagnostics.recordDatabaseCounts(notes.size, archivedNotes.size, vaultNotes.size, tasks.size, projects.size, transactions.size) }
         }
     }
     val showSearchBar = activeTab == V3Tab.HOME && selectedNoteIds.isEmpty() &&
@@ -1057,11 +1058,15 @@ private fun HomeNotes(
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(spacing), contentPadding = PaddingValues(bottom = 90.dp)) {
                 items(notes, key = { it.id }, contentType = { "note-card" }) { note ->
                     val selected = note.id in selectedIds
+                    val openCard: (NoteEntity) -> Unit = remember(note.id, selectedIds, onToggleSelection, onOpen) {
+                        { item -> if (selectedIds.isNotEmpty()) onToggleSelection(item.id) else onOpen(item) }
+                    }
+                    val longPressCard: () -> Unit = remember(note.id, onLongPress) { { onLongPress(note.id) } }
                     val dismiss = rememberSwipeToDismissBoxState(positionalThreshold = { distance -> distance * .76f })
                     SwipeToDismissBox(state = dismiss, modifier = Modifier.fillMaxWidth(), enableDismissFromStartToEnd = true, enableDismissFromEndToStart = true, gesturesEnabled = selectedIds.isEmpty(),
                         backgroundContent = { Row(Modifier.fillMaxSize().background(if (note.pinned) colors.mustard else colors.teal, RoundedCornerShape(8.dp)).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) { Icon(if (note.pinned) Icons.Outlined.Archive else Icons.Outlined.PushPin, null, tint = colors.ink); Text(if (note.pinned) "Archive" else "Pin", Modifier.padding(start = 7.dp), color = colors.ink, fontWeight = FontWeight.SemiBold) } },
                         onDismiss = { direction -> swipeScope.launch { if (direction == SwipeToDismissBoxValue.StartToEnd) onSwipeAction(note, if (note.pinned) "ARCHIVE" else "PIN") else onSwipeAction(note, "DELETE"); dismiss.reset() } }) {
-                        NoteCardV3(note, true, cardTilt, layoutDensity, hidePreviews, query, { if (selectedIds.isNotEmpty()) onToggleSelection(note.id) else onOpen(note) }, Modifier.animateItem(), selected, { onLongPress(note.id) })
+                        NoteCardV3(note, true, cardTilt, layoutDensity, hidePreviews, query, openCard, Modifier.animateItem(), selected, longPressCard)
                     }
                 }
             }
@@ -1076,7 +1081,11 @@ private fun HomeNotes(
             ) {
                 gridItems(notes, key = { it.id }, contentType = { "note-card" }) { note ->
                     val selected = note.id in selectedIds
-                    NoteCardV3(note, false, cardTilt, layoutDensity, hidePreviews, query, { if (selectedIds.isNotEmpty()) onToggleSelection(note.id) else onOpen(note) }, Modifier.animateItem(), selected, { onLongPress(note.id) })
+                    val openCard: (NoteEntity) -> Unit = remember(note.id, selectedIds, onToggleSelection, onOpen) {
+                        { item -> if (selectedIds.isNotEmpty()) onToggleSelection(item.id) else onOpen(item) }
+                    }
+                    val longPressCard: () -> Unit = remember(note.id, onLongPress) { { onLongPress(note.id) } }
+                    NoteCardV3(note, false, cardTilt, layoutDensity, hidePreviews, query, openCard, Modifier.animateItem(), selected, longPressCard)
                 }
             }
         }
@@ -1129,6 +1138,12 @@ private fun NoteCardV3(note: NoteEntity, list: Boolean, cardTilt: Boolean, layou
         wasPinned = note.pinned
     }
     val dateLabel = remember(note.updatedAt) { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(note.updatedAt)) }
+    val displayTitle = remember(note.title, note.body, hidePreviews, query) {
+        if (hidePreviews) androidx.compose.ui.text.AnnotatedString("Private note") else NotePresentation.highlightMatch(NotePresentation.homeCardTitle(note.title, note.body), query)
+    }
+    val displayPreview = remember(note.body, hidePreviews, query) {
+        if (hidePreviews) androidx.compose.ui.text.AnnotatedString("Preview hidden") else NotePresentation.highlightMatch(NotePresentation.homePreview(note.body), query)
+    }
     val notePalette = NoteColorPalette.decode(note.paperColorKey)
     val noteBackgroundHex = NoteColorPalette.backgroundHex(notePalette.backgroundKey)
     val card = noteBackgroundHex?.let { parseColorOr(it, PaperPalette.WarmIvory) } ?: PaperPalette.WarmIvory
@@ -1147,7 +1162,7 @@ private fun NoteCardV3(note: NoteEntity, list: Boolean, cardTilt: Boolean, layou
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = if (hidePreviews) androidx.compose.ui.text.AnnotatedString("Private note") else NotePresentation.highlightMatch(NotePresentation.homeCardTitle(note.title, note.body), query),
+                text = displayTitle,
                 Modifier.weight(1f),
                 color = cardInk,
                 fontWeight = FontWeight.Bold,
@@ -1159,7 +1174,7 @@ private fun NoteCardV3(note: NoteEntity, list: Boolean, cardTilt: Boolean, layou
             if (note.reminderAt != null) Icon(Icons.Outlined.Alarm, contentDescription = "Reminder set", tint = colors.ink, modifier = Modifier.size(16.dp))
             if (selected) Box(Modifier.size(24.dp).background(colors.coral, CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Check, "Selected", tint = Color.White, modifier = Modifier.size(16.dp)) }
         }
-        Text(text = if (hidePreviews) androidx.compose.ui.text.AnnotatedString("Preview hidden") else NotePresentation.highlightMatch(NotePresentation.homePreview(note.body), query), color = cardInk, maxLines = if (list) 1 else 4, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
+        Text(text = displayPreview, color = cardInk, maxLines = if (list) 1 else 4, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
         if (!list) Spacer(Modifier.weight(1f))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Surface(color = if (colors.isAmoled) colors.surface else PaperPalette.WarmIvory, shape = RoundedCornerShape(50), border = androidx.compose.foundation.BorderStroke(1.dp, colors.border)) {

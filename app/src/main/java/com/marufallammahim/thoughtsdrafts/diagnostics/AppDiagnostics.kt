@@ -161,8 +161,10 @@ object AppDiagnostics {
 
     @Suppress("UNUSED_PARAMETER")
     fun recordEvent(source: String, message: String) {
-        // Legacy call sites may pass user-controlled text. Keep only a fixed marker.
         record(DiagnosticsCategory.APP, safeLabel(source), "legacy_event", "RECORDED", details = "legacy_message_redacted")
+    }
+    fun recordEvent(source: String, action: String, outcome: String) {
+        record(DiagnosticsCategory.VAULT, safeLabel(source), safeLabel(action), safeLabel(outcome), details = "outcome=${safeLabel(outcome)}")
     }
 
     @Suppress("UNUSED_PARAMETER")
@@ -336,8 +338,8 @@ object AppDiagnostics {
         )
     }
 
-    fun recordImeState(visible: Boolean, transitionDurationMs: Long? = null) {
-        record(DiagnosticsCategory.LIFE, "Editor", if (visible) "ime_open" else "ime_closed", "OBSERVED", transitionDurationMs, "visible=$visible")
+    fun recordImeState(screen: String, visible: Boolean, transitionDurationMs: Long? = null) {
+        record(DiagnosticsCategory.LIFE, safeLabel(screen), if (visible) "ime_open" else "ime_closed", "OBSERVED", transitionDurationMs, "visible=$visible")
     }
 
     @Suppress("UNUSED_PARAMETER")

@@ -67,6 +67,14 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.FormatBold
+import androidx.compose.material.icons.rounded.FormatItalic
+import androidx.compose.material.icons.rounded.FormatUnderlined
+import androidx.compose.material.icons.rounded.Highlight
+import androidx.compose.material.icons.rounded.FormatColorText
+import androidx.compose.material.icons.rounded.Title
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -76,6 +84,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
@@ -241,6 +251,9 @@ fun NoteReaderEditorScreen(
     val titleFocus = remember { FocusRequester() }
     val bodyFocus = remember { FocusRequester() }
     val body = bodyValue.text
+    val bodyPlainText = remember(body) { RichNoteDocument.toPlainText(body) }
+    val bodyCharacterCount = remember(bodyPlainText) { bodyPlainText.length }
+    val metadataLabel = remember(note?.updatedAt) { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(note?.updatedAt ?: System.currentTimeMillis())) }
     val history = EditorTextHistory(historyEntries, historyIndex)
     val paletteSelection = NoteColorPalette.decode(paperColorKey)
     val selectedBackgroundHex = NoteColorPalette.backgroundHex(paletteSelection.backgroundKey)
@@ -502,9 +515,9 @@ fun NoteReaderEditorScreen(
                     Text(NotePresentation.homeCardTitle(title, body), color = animatedTextColor, fontSize = 24.sp, fontWeight = FontWeight.Bold, textDecoration = if (NotePresentation.allChecklistItemsChecked(body)) androidx.compose.ui.text.style.TextDecoration.LineThrough else androidx.compose.ui.text.style.TextDecoration.None,
                         modifier = Modifier.fillMaxWidth().clickable { mode = ReaderMode.EDIT; scope.launch { titleFocus.requestFocus() } })
                     Spacer(Modifier.height(6.dp))
-                    val metadata = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(note?.updatedAt ?: System.currentTimeMillis()))
+                    val metadata = metadataLabel
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(metadata + " • " + RichNoteDocument.toPlainText(body).length + " chars • " + saveStatus, color = animatedTextColor.copy(alpha = .68f), fontSize = 11.sp)
+                        Text(metadata + " • " + bodyCharacterCount.toString() + " chars • " + saveStatus, color = animatedTextColor.copy(alpha = .68f), fontSize = 11.sp)
                         AnimatedVisibility(visible = reminderAt != null, enter = fadeIn(tween(160)) + scaleIn(tween(160)), exit = fadeOut(tween(120))) {
                             reminderAt?.let {
                             Surface(color = if (colors.isAmoled) colors.surface else PaperPalette.WarmIvory, shape = RoundedCornerShape(50)) {
@@ -562,7 +575,7 @@ fun NoteReaderEditorScreen(
                                     })
                                     val strikeProgress by animateFloatAsState(if (checked) 1f else 0f, tween(MotionSpecs.CheckboxMillis), label = "check-strike")
                                     val textAlpha by animateFloatAsState(if (checked) .5f else 1f, tween(MotionSpecs.CheckboxMillis), label = "check-alpha")
-                                    Text(label, Modifier.weight(1f).drawWithContent {
+                                    Text(NotePresentation.markdownAnnotatedLine(label), Modifier.weight(1f).drawWithContent {
                                         drawContent()
                                         if (strikeProgress > 0f) drawLine(animatedTextColor.copy(alpha = .65f), androidx.compose.ui.geometry.Offset(0f, size.height / 2f), androidx.compose.ui.geometry.Offset(size.width * strikeProgress, size.height / 2f), 1.5.dp.toPx())
                                     }.graphicsLayer { alpha = textAlpha }.clickable { mode = ReaderMode.EDIT; scope.launch { bodyFocus.requestFocus(); bodyFlash.snapTo(1f); bodyFlash.animateTo(0f, tween(240)) } }, color = animatedTextColor, fontSize = 16.sp)
@@ -623,7 +636,7 @@ fun NoteReaderEditorScreen(
                                             updateBody(TextFieldValue(updated, TextRange(updated.length)))
                                             scope.launch { onSave(makeNote(bodyOverride = updated)) }
                                         })
-                                        Text(item.text, Modifier.weight(1f), color = animatedTextColor.copy(alpha = .55f), textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough, fontSize = 15.sp)
+                                        Text(NotePresentation.markdownAnnotatedLine(item.text), Modifier.weight(1f), color = animatedTextColor.copy(alpha = .55f), textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough, fontSize = 15.sp)
                                     }
                                 }
                             }
@@ -641,7 +654,7 @@ fun NoteReaderEditorScreen(
                         cursorBrush = SolidColor(animatedTextColor),
                         decorationBox = { inner -> Box { if (title.isEmpty()) Text("Title", color = animatedTextColor.copy(alpha = .50f), fontSize = 24.sp, fontWeight = FontWeight.Bold); inner() } }
                     )
-                    Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(note?.updatedAt ?: System.currentTimeMillis())) + " • " + RichNoteDocument.toPlainText(body).length + " chars • " + saveStatus, color = animatedTextColor.copy(alpha = .68f), fontSize = 11.sp)
+                    Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(note?.updatedAt ?: System.currentTimeMillis())) + " • " + bodyCharacterCount.toString() + " chars • " + saveStatus, color = animatedTextColor.copy(alpha = .68f), fontSize = 11.sp)
                     BasicTextField(
                         value = tags,
                         onValueChange = { tags = it },
@@ -712,11 +725,27 @@ fun NoteReaderEditorScreen(
                 }
                 AnimatedVisibility(visible = showFormatStrip, enter = expandVertically(tween(160)) + fadeIn(tween(140)), exit = shrinkVertically(tween(120)) + fadeOut(tween(100))) {
                     Row(Modifier.fillMaxWidth().animateContentSize(MotionSpecs.ContentSpring).horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("Bold" to "**", "Italic" to "~", "Underline" to "__", "Highlight" to "==", "Accent" to "^^", "Heading" to "### ", "Bullet" to "- ", "Code" to "CODE").forEach { pair ->
-                            TextButton(onClick = {
-                                AppDiagnostics.recordTap("Editor", "format_${pair.first.lowercase()}")
-                                updateBody(EditorFormatting.apply(bodyValue, pair.second))
-                            }, modifier = Modifier.sizeIn(minWidth = 44.dp, minHeight = 44.dp)) { Text(pair.first, color = colors.ink) }
+                        val formats = listOf(
+                            Triple("Bold", "**", Icons.Rounded.FormatBold), Triple("Italic", "~", Icons.Rounded.FormatItalic),
+                            Triple("Underline", "__", Icons.Rounded.FormatUnderlined), Triple("Highlight", "==", Icons.Rounded.Highlight),
+                            Triple("Accent", "^^", Icons.Rounded.FormatColorText), Triple("Heading", "### ", Icons.Rounded.Title),
+                            Triple("Bullet", "- ", Icons.AutoMirrored.Rounded.FormatListBulleted), Triple("Code", "CODE", Icons.Rounded.Code)
+                        )
+                        val activeFormats = EditorFormatting.activeFormats(bodyValue)
+                        formats.forEach { (label, marker, icon) ->
+                            val active = label in activeFormats
+                            val fillTarget = if (active) { if (colors.isAmoled) colors.mustard.copy(alpha = .24f) else colors.mustard } else colors.surface
+                            val borderTarget = if (active) { if (colors.isAmoled) colors.mustard else colors.ink } else colors.border
+                            val fill by animateColorAsState(fillTarget, tween(150), label = "format-${label.lowercase()}-fill")
+                            val borderColor by animateColorAsState(borderTarget, tween(150), label = "format-${label.lowercase()}-border")
+                            Box(Modifier.sizeIn(minWidth = 44.dp, minHeight = 44.dp).background(fill, RoundedCornerShape(10.dp))
+                                .border(if (active) 1.5.dp else 1.dp, borderColor, RoundedCornerShape(10.dp))
+                                .semantics { selected = active }
+                                .clickable {
+                                    AppDiagnostics.recordTap("Editor", "format_${label.lowercase()}")
+                                    updateBody(EditorFormatting.apply(bodyValue, marker))
+                                }, contentAlignment = Alignment.Center
+                            ) { Icon(icon, contentDescription = label, tint = if (active) colors.ink else colors.mutedInk, modifier = Modifier.size(20.dp)) }
                         }
                     }
                 }
@@ -730,7 +759,11 @@ fun NoteReaderEditorScreen(
                     }
                     IconButton(onClick = { updateBody(EditorFormatting.apply(bodyValue, "- [ ] ")) }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.CheckBox, contentDescription = "Checklist", tint = colors.ink) }
                     IconButton(onClick = { paletteSheetOpen = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.Palette, contentDescription = "Color", tint = colors.ink) }
-                    TextButton(onClick = { showFormatStrip = !showFormatStrip }, modifier = Modifier.size(48.dp)) { Text("T", color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 20.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif) }
+                    val tFill by animateColorAsState(if (showFormatStrip) { if (colors.isAmoled) colors.mustard.copy(alpha = .24f) else colors.mustard } else colors.surface, tween(150), label = "format-t-fill")
+                    val tBorder by animateColorAsState(if (showFormatStrip) { if (colors.isAmoled) colors.mustard else colors.ink } else colors.border, tween(150), label = "format-t-border")
+                    Box(Modifier.size(48.dp).background(tFill, RoundedCornerShape(10.dp)).border(if (showFormatStrip) 1.5.dp else 1.dp, tBorder, RoundedCornerShape(10.dp)).semantics { selected = showFormatStrip }.clickable { showFormatStrip = !showFormatStrip }, contentAlignment = Alignment.Center) {
+                        Text("T", color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 20.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif)
+                    }
                 }
             }
         }
@@ -1032,7 +1065,10 @@ internal object RichNoteVisualTransformation : androidx.compose.ui.text.input.Vi
     private val highlightPattern = Regex("==(.*?)==")
     private val accentPattern = Regex("\\^\\^(.*?)\\^\\^")
     private val tildeItalicPattern = Regex("(?<!~)~([^~]+)~(?!~)")
-    private val italicPattern = Regex("(?<!_)_([^_]+)_(?!_)")
+    private val italicPattern = Regex("(?<![\\w_])_([^_\\n]+)_(?![\\w_])")
+    private val codePattern = Regex("`([^`]+)`")
+    private val emptyTildePattern = Regex("(?<!~)~~(?!~)")
+    private val danglingMarkers = Regex("\\*\\*|__|==|\\^\\^|`|(?<![A-Za-z0-9])_|_(?![A-Za-z0-9])")
     override fun filter(text: androidx.compose.ui.text.AnnotatedString): androidx.compose.ui.text.input.TransformedText {
         val output = text.text.toCharArray()
         val styles = mutableListOf<Triple<Int, Int, androidx.compose.ui.text.SpanStyle>>()
@@ -1106,6 +1142,13 @@ internal object RichNoteVisualTransformation : androidx.compose.ui.text.input.Vi
             output[match.range.last] = '\u200B'
             styles += Triple(match.range.first + 1, match.range.last, androidx.compose.ui.text.SpanStyle(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic))
         }
+        codePattern.findAll(source).forEach { match ->
+            output[match.range.first] = '\u200B'
+            output[match.range.last] = '\u200B'
+            styles += Triple(match.range.first + 1, match.range.last, androidx.compose.ui.text.SpanStyle(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace))
+        }
+        emptyTildePattern.findAll(source).forEach { match -> for (index in match.range) output[index] = '\u200B' }
+        danglingMarkers.findAll(source).forEach { match -> for (index in match.range) output[index] = '\u200B' }
         val builder = androidx.compose.ui.text.AnnotatedString.Builder(String(output))
         styles.forEach { (start, end, style) ->
             if (end > start && start in 0..output.size && end in start..output.size) builder.addStyle(style, start, end)
