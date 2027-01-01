@@ -197,10 +197,12 @@ fun ThoughtsDraftsAppV3(
             AppDiagnostics.recordColdStartStage("first_notes_list_ready")
         }
     }
-    val imeVisible = WindowInsets.isImeVisible
+    val density = LocalDensity.current
+    val imeVisible = WindowInsets.ime.getBottom(density) > 0
     LaunchedEffect(imeVisible) { AppDiagnostics.recordImeState(imeVisible) }
     val tasksStatus by viewModel.tasksStatus.collectAsStateWithLifecycle()
     val projectsStatus by viewModel.projectsStatus.collectAsStateWithLifecycle()
+    val vaultStatus by viewModel.vaultStatus.collectAsStateWithLifecycle()
     val vaultNotes by viewModel.vaultNotes.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val homeListState = rememberLazyListState()
