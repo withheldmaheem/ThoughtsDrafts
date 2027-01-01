@@ -52,6 +52,8 @@ import androidx.compose.ui.unit.sp
 import com.marufallammahim.thoughtsdrafts.data.TransactionEntity
 import com.marufallammahim.thoughtsdrafts.ui.components.maskingTape
 import com.marufallammahim.thoughtsdrafts.ui.components.MotionSpecs
+import com.marufallammahim.thoughtsdrafts.ui.components.SkeletonBlock
+import com.marufallammahim.thoughtsdrafts.ui.components.SkeletonRows
 import com.marufallammahim.thoughtsdrafts.ui.components.calmSelectionPop
 import com.marufallammahim.thoughtsdrafts.ui.components.subtleShake
 import com.marufallammahim.thoughtsdrafts.ui.components.paperPress
@@ -78,7 +80,8 @@ fun TransactionContent(
     onSave: (TransactionEntity) -> Unit,
     onDelete: (String) -> Unit,
     quickAddSignal: Int = 0,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isLoading: Boolean = false
 ) {
     val colors = LocalThoughtsDraftsColors.current
     var filter by rememberSaveable { mutableStateOf("All") }
@@ -105,10 +108,16 @@ fun TransactionContent(
                 Icon(Icons.Filled.ChevronRight, contentDescription = "Next month", tint = colors.ink)
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SummaryCard("Balance", currencySymbol, incomeMinor - expenseMinor, colors.mustard, Modifier.weight(1f))
-            SummaryCard("Income", currencySymbol, incomeMinor, colors.teal, Modifier.weight(1f), "+")
-            SummaryCard("Expense", currencySymbol, expenseMinor, colors.coral, Modifier.weight(1f), "−")
+        if (isLoading) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                repeat(3) { SkeletonBlock(Modifier.weight(1f).height(68.dp)) }
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SummaryCard("Balance", currencySymbol, incomeMinor - expenseMinor, colors.mustard, Modifier.weight(1f))
+                SummaryCard("Income", currencySymbol, incomeMinor, colors.teal, Modifier.weight(1f), "+")
+                SummaryCard("Expense", currencySymbol, expenseMinor, colors.coral, Modifier.weight(1f), "−")
+            }
         }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             (listOf("All", "Income", "Expense") + TransactionEntity.CATEGORIES.toList()).forEach { value ->
@@ -125,7 +134,9 @@ fun TransactionContent(
                 ) { Text(value, color = colors.ink, style = MaterialTheme.typography.labelMedium, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal) }
             }
         }
-        if (filtered.isEmpty()) {
+        if (isLoading) {
+            SkeletonRows(count = 4, modifier = Modifier.fillMaxWidth().weight(1f).padding(top = 6.dp))
+        } else if (filtered.isEmpty()) {
             Column(Modifier.fillMaxWidth().weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Icon(Icons.Filled.AccountBalanceWallet, contentDescription = null, tint = colors.mutedInk, modifier = Modifier.size(34.dp))
                 Text("No transactions this month", color = colors.ink, fontWeight = FontWeight.SemiBold)
