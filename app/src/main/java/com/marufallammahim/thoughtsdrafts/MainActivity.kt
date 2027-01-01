@@ -1,6 +1,8 @@
 package com.marufallammahim.thoughtsdrafts
 
 import android.os.Bundle
+import android.os.SystemClock
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
@@ -54,6 +56,10 @@ class MainActivity : ComponentActivity() {
     private var frameMetricsThread: HandlerThread? = null
     private var frameMetricsListener: Window.OnFrameMetricsAvailableListener? = null
     private val notesViewModel: NotesViewModel by viewModels()
+
+    private fun backupFileBytes(uri: Uri): Long = runCatching {
+        contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize.coerceAtLeast(0L) } ?: 0L
+    }.getOrDefault(0L)
     private lateinit var userPreferences: UserPreferences
     private var reminderNoteId by mutableStateOf<String?>(null)
     private var widgetAction by mutableStateOf<String?>(null)
@@ -132,8 +138,11 @@ class MainActivity : ComponentActivity() {
             ) { uri ->
                 if (uri != null) lifecycleScope.launch {
                     try {
+                        val startedAt = SystemClock.elapsedRealtimeNanos()
                         val snapshot = notesViewModel.exportSnapshot()
                         withContext(Dispatchers.IO) { BackupService(SafDocumentStorage(contentResolver)).export(uri.toString(), snapshot, BackupFormat.MARKDOWN) }
+                        AppDiagnostics.recordBackupMetrics("MARKDOWN", "export", snapshot.notes.size, snapshot.tasks.size, false, backupFileBytes(uri), (SystemClock.elapsedRealtimeNanos() - startedAt).coerceAtLeast(0L) / 1_000_000L)
+                        AppDiagnostics.recordMemorySnapshot("backup_export")
                         backupMessage = "Markdown backup saved."
                     } catch (error: CancellationException) { throw error } catch (error: Exception) {
                         AppDiagnostics.recordError("Backup", "Markdown export failed", error)
@@ -146,8 +155,11 @@ class MainActivity : ComponentActivity() {
             ) { uri ->
                 if (uri != null) lifecycleScope.launch {
                     try {
+                        val startedAt = SystemClock.elapsedRealtimeNanos()
                         val snapshot = notesViewModel.exportSnapshot()
                         withContext(Dispatchers.IO) { BackupService(SafDocumentStorage(contentResolver)).export(uri.toString(), snapshot, BackupFormat.JSON) }
+                        AppDiagnostics.recordBackupMetrics("JSON", "export", snapshot.notes.size, snapshot.tasks.size, false, backupFileBytes(uri), (SystemClock.elapsedRealtimeNanos() - startedAt).coerceAtLeast(0L) / 1_000_000L)
+                        AppDiagnostics.recordMemorySnapshot("backup_export")
                         backupMessage = "JSON backup saved."
                     } catch (error: CancellationException) { throw error } catch (error: Exception) {
                         AppDiagnostics.recordError("Backup", "JSON export failed", error)
@@ -160,8 +172,11 @@ class MainActivity : ComponentActivity() {
             ) { uri ->
                 if (uri != null) lifecycleScope.launch {
                     try {
+                        val startedAt = SystemClock.elapsedRealtimeNanos()
                         val snapshot = notesViewModel.exportSnapshot()
                         withContext(Dispatchers.IO) { BackupService(SafDocumentStorage(contentResolver)).export(uri.toString(), snapshot, BackupFormat.ZIP) }
+                        AppDiagnostics.recordBackupMetrics("ZIP", "export", snapshot.notes.size, snapshot.tasks.size, false, backupFileBytes(uri), (SystemClock.elapsedRealtimeNanos() - startedAt).coerceAtLeast(0L) / 1_000_000L)
+                        AppDiagnostics.recordMemorySnapshot("backup_export")
                         backupMessage = "ZIP backup saved."
                     } catch (error: CancellationException) { throw error } catch (error: Exception) {
                         AppDiagnostics.recordError("Backup", "ZIP export failed", error)
@@ -179,12 +194,15 @@ class MainActivity : ComponentActivity() {
                     passphrase?.fill('\u0000')
                 } else if (passphrase != null) lifecycleScope.launch {
                     try {
+                        val startedAt = SystemClock.elapsedRealtimeNanos()
                         val snapshot = notesViewModel.exportSnapshot()
                         withContext(Dispatchers.IO) {
                             BackupService(SafDocumentStorage(contentResolver)).exportEncrypted(
                                 uri.toString(), snapshot, format, passphrase
                             )
                         }
+                        AppDiagnostics.recordBackupMetrics(format.name, "export", snapshot.notes.size, snapshot.tasks.size, true, backupFileBytes(uri), (SystemClock.elapsedRealtimeNanos() - startedAt).coerceAtLeast(0L) / 1_000_000L)
+                        AppDiagnostics.recordMemorySnapshot("backup_export")
                         backupMessage = "Encrypted backup saved. Keep the passphrase safe; it cannot be recovered."
                     } catch (error: CancellationException) { throw error } catch (error: Exception) {
                         AppDiagnostics.recordError("Backup", "Encrypted export failed", error)
@@ -204,11 +222,15 @@ class MainActivity : ComponentActivity() {
                     val passphrase = importPassphrase
                     importPassphrase = null
                     try {
+                        val startedAt = SystemClock.elapsedRealtimeNanos()
                         val service = BackupService(SafDocumentStorage(contentResolver))
+                        val payloadBytes = backupFileBytes(uri)
                         val snapshot = withContext(Dispatchers.IO) {
                             if (passphrase == null) service.import(uri.toString(), importFormat)
                             else service.importEncrypted(uri.toString(), importFormat, passphrase)
                         }
+                        AppDiagnostics.recordBackupMetrics(importFormat.name, "restore", snapshot.notes.size, snapshot.tasks.size, passphrase != null, payloadBytes, (SystemClock.elapsedRealtimeNanos() - startedAt).coerceAtLeast(0L) / 1_000_000L)
+                        AppDiagnostics.recordMemorySnapshot("backup_import")
                         pendingRestoreSnapshot = snapshot
                         restorePreview = notesViewModel.previewRestore(snapshot)
                         backupMessage = "Review the restore summary before applying changes."
