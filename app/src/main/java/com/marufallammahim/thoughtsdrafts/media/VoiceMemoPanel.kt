@@ -90,9 +90,10 @@ fun VoiceMemoPanel(
             AppDiagnostics.recordAudioMetrics("record_start", permissionState, sampleRate = state.sampleRateHz)
             AppDiagnostics.recordMemorySnapshot("audio_record_start")
         } else if (!state.recording && recordingStartedAt > 0L) {
+            val fileBytes = withContext(Dispatchers.IO) { state.file?.length() }
             AppDiagnostics.recordAudioMetrics(
                 "record_stop", permissionState, sampleRate = state.sampleRateHz,
-                durationMs = state.elapsedMillis, fileBytes = state.file?.length()
+                durationMs = state.elapsedMillis, fileBytes = fileBytes
             )
             AppDiagnostics.recordMemorySnapshot("audio_record_stop")
             recordingStartedAt = 0L
