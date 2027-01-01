@@ -475,6 +475,7 @@ class AndroidVoicePlayback : VoicePlayback {
                     if (shouldComplete) complete()
                 }
                 player = candidate
+                val prepareStartedAt = SystemClock.elapsedRealtimeNanos()
                 candidate.setOnPreparedListener { prepared ->
                     val prepareLatencyMs = (SystemClock.elapsedRealtimeNanos() - prepareStartedAt).coerceAtLeast(0L) / 1_000_000L
                     AppDiagnostics.recordAudioMetrics("playback_prepared", "not_required", prepareLatencyMs = prepareLatencyMs)
@@ -507,7 +508,6 @@ class AndroidVoicePlayback : VoicePlayback {
                     if (shouldComplete) complete()
                     true
                 }
-                val prepareStartedAt = SystemClock.elapsedRealtimeNanos()
                 candidate.prepareAsync()
             }
         } catch (error: Exception) {
