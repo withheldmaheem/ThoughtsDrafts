@@ -42,7 +42,6 @@ import com.marufallammahim.thoughtsdrafts.ui.theme.LocalThoughtsDraftsColors
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.TextStyle
 import java.util.Date
