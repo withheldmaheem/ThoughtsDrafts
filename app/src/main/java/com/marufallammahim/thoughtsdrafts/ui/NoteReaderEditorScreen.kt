@@ -159,6 +159,10 @@ fun NoteReaderEditorScreen(
         delay(180)
         AppDiagnostics.recordAnim("Editor", "edit_view_transition", 180L)
     }
+    LaunchedEffect(showFormatStrip) {
+        delay(180)
+        AppDiagnostics.recordAnim("Editor", "format_bar_transition", 180L)
+    }
     var title by rememberSaveable(sessionId) { mutableStateOf(note?.title.orEmpty()) }
     var tags by rememberSaveable(sessionId) { mutableStateOf(note?.tags.orEmpty()) }
     var bodyValue by rememberSaveable(sessionId, stateSaver = TextFieldValue.Saver) {
@@ -551,6 +555,7 @@ fun NoteReaderEditorScreen(
                                     scope.launch { onSave(makeNote(bodyOverride = updated)) }
                                 }, verticalAlignment = Alignment.CenterVertically) {
                                     PaperCheckbox(checked = checked, onChecked = { value ->
+                                        AppDiagnostics.recordTap("Editor", "toggle_checklist")
                                         val updated = NotePresentation.toggleChecklistLine(body, lineIndex, value)
                                         updateBody(TextFieldValue(updated, TextRange(updated.length)))
                                         scope.launch { onSave(makeNote(bodyOverride = updated)) }
@@ -582,6 +587,7 @@ fun NoteReaderEditorScreen(
                         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text("Checked items (" + checkedChecklistItems.size + ")", Modifier.weight(1f), color = animatedTextColor.copy(alpha = .72f), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                             TextButton(onClick = {
+                                AppDiagnostics.recordTap("Editor", "delete_checked_checklist_items")
                                 val previousBody = body
                                 val updated = NotePresentation.deleteCheckedItems(body)
                                 updateBody(TextFieldValue(updated, TextRange(updated.length)))
@@ -607,6 +613,7 @@ fun NoteReaderEditorScreen(
                             Column {
                                 checkedChecklistItems.forEach { item ->
                                     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable {
+                                        AppDiagnostics.recordTap("Editor", "toggle_checked_checklist_item")
                                         val updated = NotePresentation.toggleChecklistLine(body, item.lineIndex, false)
                                         updateBody(TextFieldValue(updated, TextRange(updated.length)))
                                         scope.launch { onSave(makeNote(bodyOverride = updated)) }
