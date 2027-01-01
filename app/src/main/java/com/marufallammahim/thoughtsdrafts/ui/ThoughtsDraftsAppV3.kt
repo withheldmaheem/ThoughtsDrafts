@@ -9,7 +9,6 @@ import com.marufallammahim.thoughtsdrafts.diagnostics.AppDiagnostics
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.scaleIn
@@ -103,8 +102,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.font.FontWeight
@@ -118,10 +115,8 @@ import com.marufallammahim.thoughtsdrafts.data.BackupFormat
 import com.marufallammahim.thoughtsdrafts.data.BackupRestorePreview
 import com.marufallammahim.thoughtsdrafts.data.RichNoteDocument
 import com.marufallammahim.thoughtsdrafts.data.NoteEntity
-import com.marufallammahim.thoughtsdrafts.data.ProjectEntity
 import com.marufallammahim.thoughtsdrafts.data.TransactionEntity
 import com.marufallammahim.thoughtsdrafts.data.TransactionMath
-import com.marufallammahim.thoughtsdrafts.data.VoiceMemoEntity
 import com.marufallammahim.thoughtsdrafts.security.VaultNoteContent
 import com.marufallammahim.thoughtsdrafts.security.DecryptedVaultNote
 import com.marufallammahim.thoughtsdrafts.security.VaultNotePayload
@@ -135,7 +130,6 @@ import com.marufallammahim.thoughtsdrafts.ui.components.halftoneOverlay
 import com.marufallammahim.thoughtsdrafts.ui.components.paperPress
 import com.marufallammahim.thoughtsdrafts.ui.components.PaperPillToggle
 import com.marufallammahim.thoughtsdrafts.ui.components.softExtruded
-import com.marufallammahim.thoughtsdrafts.ui.components.tornPaperHeader
 import com.marufallammahim.thoughtsdrafts.ui.components.PaperZineHeader
 import com.marufallammahim.thoughtsdrafts.ui.theme.LocalThoughtsDraftsColors
 import com.marufallammahim.thoughtsdrafts.ui.theme.PaperPalette
