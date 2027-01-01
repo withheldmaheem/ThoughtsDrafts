@@ -99,6 +99,7 @@ import com.marufallammahim.thoughtsdrafts.data.VoiceMemoEntity
 import com.marufallammahim.thoughtsdrafts.media.AndroidVoicePlayback
 import com.marufallammahim.thoughtsdrafts.media.VoiceMemoPanel
 import com.marufallammahim.thoughtsdrafts.ui.components.MotionSpecs
+import com.marufallammahim.thoughtsdrafts.ui.components.SkeletonRows
 import com.marufallammahim.thoughtsdrafts.ui.components.dotGridBackground
 import com.marufallammahim.thoughtsdrafts.ui.components.paperPress
 import com.marufallammahim.thoughtsdrafts.ui.components.softExtruded
@@ -473,9 +474,7 @@ fun NoteReaderEditorScreen(
             modifier = Modifier.weight(1f).fillMaxWidth()
         ) { activeMode ->
             if (note == null && !isNewNoteSession) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = colors.coral)
-                }
+                SkeletonRows(count = 4, modifier = Modifier.fillMaxSize().padding(18.dp))
             } else if (activeMode == ReaderMode.VIEW) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
                     Text(NotePresentation.homeCardTitle(title, body), color = animatedTextColor, fontSize = 24.sp, fontWeight = FontWeight.Bold, textDecoration = if (NotePresentation.allChecklistItemsChecked(body)) androidx.compose.ui.text.style.TextDecoration.LineThrough else androidx.compose.ui.text.style.TextDecoration.None,
