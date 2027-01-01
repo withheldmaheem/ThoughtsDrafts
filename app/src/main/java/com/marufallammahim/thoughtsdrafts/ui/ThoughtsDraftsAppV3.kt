@@ -767,7 +767,7 @@ fun ThoughtsDraftsAppV3(
                             }
                             if (selectedNoteIds.isEmpty()) {
                             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                homeFilters.forEach { item -> V3FilterChip(item, filter == item) { if (item == "Transactions") { activeTab = V3Tab.TRANSACTION } else filter = item } }
+                                homeFilters.forEach { item -> V3FilterChip(item, filter == item) { AppDiagnostics.recordTap("Home", "filter_${item.lowercase()}"); if (item == "Transactions") { activeTab = V3Tab.TRANSACTION } else filter = item } }
                             }
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 IconButton(onClick = { AppDiagnostics.recordTap("Home", "open_calendar"); calendarOpen = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.CalendarMonth, contentDescription = "Calendar diary", tint = colors.ink) }
@@ -836,7 +836,7 @@ fun ThoughtsDraftsAppV3(
                         }
                         V3Tab.TODO -> Column(Modifier.fillMaxSize()) {
                             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                listOf("All", "Today", "Urgent", "Work", "Done").forEach { item -> V3FilterChip(item, filter == item) { filter = item } }
+                                listOf("All", "Today", "Urgent", "Work", "Done").forEach { item -> V3FilterChip(item, filter == item) { AppDiagnostics.recordTap("Todos", "filter_${item.lowercase()}"); filter = item } }
                             }
                             Spacer(Modifier.height(7.dp))
                             BatchBTodoContent(
@@ -882,12 +882,12 @@ fun ThoughtsDraftsAppV3(
                                 AppDiagnostics.recordTap("Projects", "add_project")
                                 AppDiagnostics.measureAction("Projects", "add_project") { viewModel.createProject(it) }
                             },
-                            onRename = { id, name -> viewModel.renameProject(id, name) },
-                            onArchive = { viewModel.archiveProject(it) },
-                            onUnarchive = { viewModel.unarchiveProject(it) },
-                            onDelete = { viewModel.deleteProject(it) },
-                            onSelectProject = { selectedProjectId = it },
-                            onClearProject = { selectedProjectId = null },
+                            onRename = { id, name -> AppDiagnostics.measureAction("Projects", "rename_project") { viewModel.renameProject(id, name) } },
+                            onArchive = { AppDiagnostics.recordTap("Projects", "archive_project"); AppDiagnostics.measureAction("Projects", "archive_project") { viewModel.archiveProject(it) } },
+                            onUnarchive = { AppDiagnostics.recordTap("Projects", "unarchive_project"); AppDiagnostics.measureAction("Projects", "unarchive_project") { viewModel.unarchiveProject(it) } },
+                            onDelete = { AppDiagnostics.recordTap("Projects", "delete_project"); AppDiagnostics.measureAction("Projects", "delete_project") { viewModel.deleteProject(it) } },
+                            onSelectProject = { AppDiagnostics.recordTap("Projects", "open_project"); selectedProjectId = it },
+                            onClearProject = { AppDiagnostics.recordTap("Projects", "close_project"); selectedProjectId = null },
                             onOpen = { note ->
                                 if (!NoteBatchActions.isPendingDelete(note.id, pendingDeleteId, pendingBatchDeleteIds)) {
                                     editorNoteId = note.id
