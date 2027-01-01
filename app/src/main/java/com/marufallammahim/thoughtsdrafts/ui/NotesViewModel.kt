@@ -1,6 +1,7 @@
 package com.marufallammahim.thoughtsdrafts.ui
 
 import android.app.Application
+import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.room.withTransaction
 import androidx.lifecycle.viewModelScope
@@ -62,12 +63,21 @@ class NotesViewModel private constructor(
 
     val notes = combine(query, ftsEnabled) { text, enabled -> text to enabled }
         .flatMapLatest { (text, enabled) ->
+            val startedAt = SystemClock.elapsedRealtimeNanos()
+            val searchPath = when {
+                text.isBlank() -> "OBSERVE_ALL"
+                enabled -> "FTS"
+                else -> "LIKE_FALLBACK"
+            }
             val source = when {
                 text.isBlank() -> repository.observeNotes()
                 enabled -> repository.searchNotes(text)
                 else -> repository.searchNotesLike(text)
             }
-            source.recoverNotesFlow { error ->
+            source.onEach { results ->
+                val elapsedMs = (SystemClock.elapsedRealtimeNanos() - startedAt).coerceAtLeast(0L) / 1_000_000L
+                AppDiagnostics.recordSearchMetrics(searchPath, results.size, elapsedMs)
+            }.recoverNotesFlow { error ->
                 AppDiagnostics.recordError("NotesViewModel", "Active notes flow failed", error)
                 notesStatusState.value = ContentStatus(error = "Notes could not be loaded")
             }
