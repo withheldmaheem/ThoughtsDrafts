@@ -24,6 +24,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -66,7 +68,7 @@ data class DiagnosticsSnapshot(
     val errorCount: Int get() = entries.count { it.category == DiagnosticsCategory.ERROR || it.category == DiagnosticsCategory.CRASH }
     val slowCount: Int get() = entries.count { it.category == DiagnosticsCategory.SLOW }
     val averageActionLatencyMs: Long
-        get() = entries.filter { it.durationMs != null && (it.category == DiagnosticsCategory.ACTION || it.category == DiagnosticsCategory.SLOW) }
+        get() = entries.filter { it.durationMs != null && it.category == DiagnosticsCategory.ACTION }
             .mapNotNull { it.durationMs }.takeIf { it.isNotEmpty() }?.average()?.toLong() ?: 0L
 }
 
@@ -100,6 +102,7 @@ object AppDiagnostics {
     private var memoryUsedMb = 0L
     private var memoryMaxMb = 0L
     private var appStartNanos = 0L
+    private var crashHandlerInstalled = false
 
     fun init(context: Context) {
         synchronized(lock) {
@@ -110,6 +113,15 @@ object AppDiagnostics {
             deviceHeader = buildDeviceHeader(context.applicationContext)
             initialized = true
             publishLocked()
+        }
+        if (!crashHandlerInstalled) {
+            val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
+            Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+                recordCrash(thread.name, error)
+                runBlocking { withTimeoutOrNull(1_500L) { flushNowAndAwait() } }
+                previousHandler?.uncaughtException(thread, error)
+            }
+            crashHandlerInstalled = true
         }
         ioScope.launch {
             loadExisting()
