@@ -263,6 +263,13 @@ object AppDiagnostics {
         record(DiagnosticsCategory.SEARCH, "Home", "search_complete", "OK", durationMs, "path=${safeLabel(path)} results=${resultCount.coerceAtLeast(0)}")
     }
 
+    fun recordDatabaseCounts(activeNotes: Int, archivedNotes: Int, vaultNotes: Int, tasks: Int, projects: Int, transactions: Int) {
+        record(
+            DiagnosticsCategory.PERF, "Database", "row_counts", "SNAPSHOT",
+            details = "active_notes=${activeNotes.coerceAtLeast(0)} archived_notes=${archivedNotes.coerceAtLeast(0)} vault_notes=${vaultNotes.coerceAtLeast(0)} tasks=${tasks.coerceAtLeast(0)} projects=${projects.coerceAtLeast(0)} transactions=${transactions.coerceAtLeast(0)}"
+        )
+    }
+
     fun recordBackupMetrics(format: String, mode: String, noteCount: Int, taskCount: Int, encrypted: Boolean, payloadBytes: Long, durationMs: Long) {
         record(
             DiagnosticsCategory.BACKUP, "Backup", safeLabel(mode), "COMPLETE", durationMs,
