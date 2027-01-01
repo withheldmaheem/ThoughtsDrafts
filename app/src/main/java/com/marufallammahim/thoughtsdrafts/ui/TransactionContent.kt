@@ -173,7 +173,7 @@ fun TransactionContent(
             TransactionQuickAddSheet(
                 existing = editing,
                 currencySymbol = currencySymbol,
-                onSave = { AppDiagnostics.recordTap("Transactions", "save_transaction"); onSave(it); sheetOpen = false; editing = null },
+                onSave = { onSave(it); sheetOpen = false; editing = null },
                 onDelete = { id -> AppDiagnostics.recordTap("Transactions", "delete_transaction"); onDelete(id); sheetOpen = false; editing = null }
             )
         }
