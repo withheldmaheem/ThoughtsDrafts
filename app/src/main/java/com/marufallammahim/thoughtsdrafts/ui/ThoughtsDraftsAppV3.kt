@@ -1517,6 +1517,7 @@ private fun V3VaultScreen(
             }
         }
     }
+    val vaultDecoding = vaultNotes.isNotEmpty() && decodedVaultNotes.isEmpty()
     val filteredNotes by remember(decodedVaultNotes, search) {
         derivedStateOf {
             decodedVaultNotes.filter { (note, decoded, plainBody) ->
@@ -1624,7 +1625,9 @@ private fun V3VaultScreen(
         } else {
             OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Search private notes") })
             Button(elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp), onClick = { editingId = NEW_VAULT_NOTE_ID; title = ""; tags = ""; bodyValue = TextFieldValue(""); bodyHistory = EditorTextHistory(""); originalBodyDocument = ""; bodyChanged = false; actionError = null }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("New private note") }
-            if (vaultNotes.isEmpty()) {
+            if (vaultDecoding) {
+                SkeletonRows(count = 4, modifier = Modifier.fillMaxWidth().weight(1f))
+            } else if (vaultNotes.isEmpty()) {
                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { Text("No private notes yet.", color = colors.mutedInk) }
             } else {
                 LazyColumn(
