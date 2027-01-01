@@ -450,6 +450,8 @@ object AppDiagnostics {
                     pendingClear = false
                     publishLocked()
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 synchronized(lock) {
                     persistenceError = error.javaClass.simpleName
