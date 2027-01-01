@@ -106,6 +106,7 @@ import com.marufallammahim.thoughtsdrafts.ui.components.softExtruded
 import com.marufallammahim.thoughtsdrafts.ui.theme.LocalThoughtsDraftsColors
 import com.marufallammahim.thoughtsdrafts.ui.theme.PaperPalette
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import java.io.File
 import java.text.DateFormat
 import java.util.Calendar
@@ -153,6 +154,10 @@ fun NoteReaderEditorScreen(
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val scope = rememberCoroutineScope()
     var mode by rememberSaveable(sessionId) { mutableStateOf(if (isNewNoteSession) ReaderMode.EDIT else ReaderMode.VIEW) }
+    LaunchedEffect(mode) {
+        delay(180)
+        AppDiagnostics.recordAnim("Editor", "edit_view_transition", 180L)
+    }
     var title by rememberSaveable(sessionId) { mutableStateOf(note?.title.orEmpty()) }
     var tags by rememberSaveable(sessionId) { mutableStateOf(note?.tags.orEmpty()) }
     var bodyValue by rememberSaveable(sessionId, stateSaver = TextFieldValue.Saver) {
@@ -677,7 +682,10 @@ fun NoteReaderEditorScreen(
                 AnimatedVisibility(visible = showFormatStrip, enter = expandVertically(tween(160)) + fadeIn(tween(140)), exit = shrinkVertically(tween(120)) + fadeOut(tween(100))) {
                     Row(Modifier.fillMaxWidth().animateContentSize(MotionSpecs.ContentSpring).horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("Bold" to "**", "Italic" to "~", "Underline" to "__", "Highlight" to "==", "Accent" to "^^", "Heading" to "### ", "Bullet" to "- ", "Code" to "CODE").forEach { pair ->
-                            TextButton(onClick = { updateBody(EditorFormatting.apply(bodyValue, pair.second)) }, modifier = Modifier.sizeIn(minWidth = 44.dp, minHeight = 44.dp)) { Text(pair.first, color = colors.ink) }
+                            TextButton(onClick = {
+                                AppDiagnostics.recordTap("Editor", "format_${pair.first.lowercase()}")
+                                updateBody(EditorFormatting.apply(bodyValue, pair.second))
+                            }, modifier = Modifier.sizeIn(minWidth = 44.dp, minHeight = 44.dp)) { Text(pair.first, color = colors.ink) }
                         }
                     }
                 }
