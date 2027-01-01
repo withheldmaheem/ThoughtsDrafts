@@ -133,7 +133,7 @@ fun CalendarDiaryView(
             ) { displayedDate ->
                 val dayNotes = notes.filter { dateOf(it.updatedAt) == displayedDate }.sortedByDescending { it.updatedAt }
                 val dayTransactions = transactions.filter { dateOf(it.occurredAt) == displayedDate }.sortedByDescending { it.occurredAt }
-                Column(Modifier.fillMaxWidth().animateContentSize(MotionSpecs.SlideSpring)) {
+                Column(Modifier.fillMaxWidth().animateContentSize(MotionSpecs.ContentSpring)) {
                     Text(displayedDate.toString(), color = colors.ink, fontWeight = FontWeight.SemiBold)
                     AnimatedVisibility(
                         visible = dayNotes.isNotEmpty() || dayTransactions.isNotEmpty(),
