@@ -673,12 +673,23 @@ fun NoteReaderEditorScreen(
                     }
                 }
                 AnimatedVisibility(visible = showAudioPanel, modifier = Modifier.animateContentSize(MotionSpecs.ContentSpring), enter = expandVertically(tween(180)) + fadeIn(tween(160)), exit = shrinkVertically(tween(140)) + fadeOut(tween(110))) {
-                    VoiceMemoPanel(autoStart = showAudioPanel, onRequestPermission = ::requestVoicePanel, onRecordingStateChanged = { recording -> audioRecordingActive = recording; if (recording) keyboard?.hide() }, onSaved = { path ->
-                        val draft = makeNote().copy(title = title.trim().ifBlank { "Voice Note" })
-                        onSave(draft)
-                        onAttach(draft.id, path)
-                        noteId = draft.id
-                    })
+                    VoiceMemoPanel(
+                        autoStart = showAudioPanel,
+                        onRequestPermission = ::requestVoicePanel,
+                        permissionState = when {
+                            voicePermissionPermanentlyDenied -> "permanently_denied"
+                            voicePermissionDenied -> "denied"
+                            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> "granted"
+                            else -> "denied"
+                        },
+                        onRecordingStateChanged = { recording -> audioRecordingActive = recording; if (recording) keyboard?.hide() },
+                        onSaved = { path ->
+                            val draft = makeNote().copy(title = title.trim().ifBlank { "Voice Note" })
+                            onSave(draft)
+                            onAttach(draft.id, path)
+                            noteId = draft.id
+                        }
+                    )
                 }
                 AnimatedVisibility(visible = showFormatStrip, enter = expandVertically(tween(160)) + fadeIn(tween(140)), exit = shrinkVertically(tween(120)) + fadeOut(tween(100))) {
                     Row(Modifier.fillMaxWidth().animateContentSize(MotionSpecs.ContentSpring).horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
