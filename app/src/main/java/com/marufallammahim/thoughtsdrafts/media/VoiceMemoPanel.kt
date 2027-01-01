@@ -2,6 +2,7 @@ package com.marufallammahim.thoughtsdrafts.media
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.os.SystemClock
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -69,7 +70,8 @@ fun VoiceMemoPanel(
     autoStart: Boolean = false,
     onRecordingStateChanged: (Boolean) -> Unit = {},
     onRequestPermission: () -> Unit = {},
-    onSaved: suspend (String) -> Unit = {}
+    onSaved: suspend (String) -> Unit = {},
+    permissionState: String = "unknown"
 ) {
     val context = LocalContext.current
     val colors = LocalThoughtsDraftsColors.current
@@ -80,7 +82,22 @@ fun VoiceMemoPanel(
     }
     val state by controller.state.collectAsStateWithLifecycle()
     val latestOnSaved = rememberUpdatedState(onSaved)
-    LaunchedEffect(state.recording) { onRecordingStateChanged(state.recording) }
+    var recordingStartedAt by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(state.recording) {
+        onRecordingStateChanged(state.recording)
+        if (state.recording && recordingStartedAt == 0L) {
+            recordingStartedAt = SystemClock.elapsedRealtime()
+            AppDiagnostics.recordAudioMetrics("record_start", permissionState, sampleRate = state.sampleRateHz)
+            AppDiagnostics.recordMemorySnapshot("audio_record_start")
+        } else if (!state.recording && recordingStartedAt > 0L) {
+            AppDiagnostics.recordAudioMetrics(
+                "record_stop", permissionState, sampleRate = state.sampleRateHz,
+                durationMs = state.elapsedMillis, fileBytes = state.file?.length()
+            )
+            AppDiagnostics.recordMemorySnapshot("audio_record_stop")
+            recordingStartedAt = 0L
+        }
+    }
 
     val pulse = rememberInfiniteTransition(label = "memo-recording-pulse")
     val pulseAlpha by pulse.animateFloat(.35f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "memo-pulse")
@@ -126,6 +143,7 @@ fun VoiceMemoPanel(
             onRequestPermission()
             return
         }
+        AppDiagnostics.recordTap("Audio", "record_start")
         isStarting = true
         deliveredPath = null
         controller.start(File(context.filesDir, "voice-memos/" + UUID.randomUUID().toString() + ".m4a"))
@@ -174,6 +192,12 @@ fun VoiceMemoPanel(
         ) {
             IconButton(
                 onClick = {
+                    AppDiagnostics.recordTap("Audio", when {
+                        state.recording && state.paused -> "resume_recording"
+                        state.recording -> "pause_recording"
+                        state.playing -> "stop_playback"
+                        else -> "play_recording"
+                    })
                     if (state.recording) {
                         if (state.paused) controller.resume() else controller.pause()
                     } else if (state.file != null && state.playing) controller.stopPlayback()
@@ -244,9 +268,14 @@ fun VoiceMemoPanel(
             }
             IconButton(
                 onClick = {
-                    if (state.recording || state.starting) controller.stop()
-                    else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startRecording()
-                    else onRequestPermission()
+                    if (state.recording || state.starting) {
+                        AppDiagnostics.recordTap("Audio", "record_stop")
+                        controller.stop()
+                    } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startRecording()
+                    else {
+                        AppDiagnostics.recordTap("Audio", "request_microphone_permission")
+                        onRequestPermission()
+                    }
                 },
                 enabled = !isStarting && !state.starting && !state.stopping,
                 modifier = Modifier.size(48.dp)
