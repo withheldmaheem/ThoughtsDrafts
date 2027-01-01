@@ -19,6 +19,7 @@ import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -82,6 +83,7 @@ object AppDiagnostics {
     private val sequence = AtomicLong(System.currentTimeMillis() * 1_000L)
     private val entries = ArrayDeque<DiagnosticsEntry>()
     private val writeMutex = Mutex()
+    private val storageReady = CompletableDeferred<Unit>()
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _snapshot = MutableStateFlow(DiagnosticsSnapshot())
     val snapshot: StateFlow<DiagnosticsSnapshot> = _snapshot.asStateFlow()
@@ -132,6 +134,10 @@ object AppDiagnostics {
                 publishLocked()
             }
             loadExisting()
+            storageReady.complete(Unit)
+            synchronized(lock) {
+                if (entries.any { it.id > lastPersistedId }) scheduleFlushLocked()
+            }
             record(DiagnosticsCategory.APP, "App", "session_started", "OK", details = "session=$sessionId", immediate = true)
             recordMemorySnapshot("app_start")
             recordSystemSnapshot()
@@ -436,7 +442,7 @@ object AppDiagnostics {
     }
 
     private fun scheduleFlushLocked() {
-        if (flushJob?.isActive == true) return
+        if (!storageReady.isCompleted || flushJob?.isActive == true) return
         flushJob = ioScope.launch {
             delay(FLUSH_INTERVAL_MS)
             persistSnapshot()
@@ -446,6 +452,7 @@ object AppDiagnostics {
     private suspend fun persistSnapshot() = withContext(Dispatchers.IO) {
         writeMutex.withLock {
             val file = logFile ?: return@withLock
+            storageReady.await()
             val batch = synchronized(lock) { entries.toList() }
             try {
                 file.parentFile?.mkdirs()
