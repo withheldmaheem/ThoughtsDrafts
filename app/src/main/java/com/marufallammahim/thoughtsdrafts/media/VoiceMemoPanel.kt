@@ -73,6 +73,7 @@ fun VoiceMemoPanel(
 ) {
     val context = LocalContext.current
     val colors = LocalThoughtsDraftsColors.current
+    SideEffect { AppDiagnostics.recordRecompose("VoiceMemoPanel") }
     val durableScope = remember(context) { CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate) }
     val controller = remember(context, durableScope) {
         VoiceMemoController(AndroidVoiceRecorder(context), AndroidVoicePlayback(), durableScope)
