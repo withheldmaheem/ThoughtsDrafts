@@ -98,11 +98,13 @@ object AppDiagnostics {
     private var sessionId = UUID.randomUUID().toString().take(8)
     private var memoryUsedMb = 0L
     private var memoryMaxMb = 0L
+    private var appStartNanos = 0L
 
     fun init(context: Context) {
         synchronized(lock) {
             if (initialized) return
             appContext = context.applicationContext
+            appStartNanos = SystemClock.elapsedRealtimeNanos()
             logFile = File(File(context.applicationContext.filesDir, "diagnostics"), "activity_diagnostics.log")
             deviceHeader = buildDeviceHeader(context.applicationContext)
             initialized = true
@@ -244,6 +246,38 @@ object AppDiagnostics {
     fun recordLifecycle(state: String) {
         record(DiagnosticsCategory.LIFE, "App", safeLabel(state), "OBSERVED", immediate = state == "ON_STOP" || state == "ON_PAUSE")
         if (state == "ON_STOP" || state == "ON_PAUSE") flushNow()
+    }
+
+    fun recordColdStartStage(stage: String) {
+        val start = appStartNanos
+        if (start == 0L) return
+        record(DiagnosticsCategory.APP, "Startup", safeLabel(stage), "MEASURED", elapsedMs(start))
+    }
+
+    fun recordTrimMemory(level: Int) {
+        record(DiagnosticsCategory.MEM, "App", "trim_memory", "LEVEL", details = "level=$level", immediate = level >= 10)
+    }
+
+    fun recordSearchMetrics(path: String, resultCount: Int, durationMs: Long) {
+        record(DiagnosticsCategory.SEARCH, "Home", "search_complete", "OK", durationMs, "path=${safeLabel(path)} results=${resultCount.coerceAtLeast(0)}")
+    }
+
+    fun recordBackupMetrics(format: String, mode: String, noteCount: Int, taskCount: Int, encrypted: Boolean, payloadBytes: Long, durationMs: Long) {
+        record(
+            DiagnosticsCategory.BACKUP, "Backup", safeLabel(mode), "COMPLETE", durationMs,
+            "format=${safeLabel(format)} notes=${noteCount.coerceAtLeast(0)} tasks=${taskCount.coerceAtLeast(0)} encrypted=$encrypted payload_kb=${(payloadBytes.coerceAtLeast(0L) / 1024L)}"
+        )
+    }
+
+    fun recordAudioMetrics(action: String, permission: String, sampleRate: Int? = null, durationMs: Long? = null, fileBytes: Long? = null, prepareLatencyMs: Long? = null) {
+        record(
+            DiagnosticsCategory.AUDIO, "Audio", safeLabel(action), "RECORDED", durationMs,
+            "permission=${safeLabel(permission)} sample_rate=${sampleRate ?: 0} file_kb=${(fileBytes ?: 0L).coerceAtLeast(0L) / 1024L} prepare_ms=${prepareLatencyMs ?: 0}"
+        )
+    }
+
+    fun recordImeState(visible: Boolean, transitionDurationMs: Long? = null) {
+        record(DiagnosticsCategory.LIFE, "Editor", if (visible) "ime_open" else "ime_closed", "OBSERVED", transitionDurationMs, "visible=$visible")
     }
 
     fun recordMetric(category: DiagnosticsCategory, screen: String, action: String, status: String, durationMs: Long? = null, details: String = "") {
@@ -480,6 +514,7 @@ object AppDiagnostics {
             persistenceError = null
             memoryUsedMb = 0L
             memoryMaxMb = 0L
+            appStartNanos = 0L
             nanoTimeSource = { SystemClock.elapsedRealtimeNanos() }
             elapsedMillisSource = { SystemClock.elapsedRealtime() }
             sessionId = "test-session"
