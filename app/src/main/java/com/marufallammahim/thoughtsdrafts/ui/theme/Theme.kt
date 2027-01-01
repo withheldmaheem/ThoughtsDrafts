@@ -3,6 +3,8 @@ package com.marufallammahim.thoughtsdrafts.ui.theme
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -23,6 +25,7 @@ private fun appFontScale(value: String): Float = when (value.uppercase()) {
     else -> 1.0f
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ThoughtsDraftsTheme(
     theme: PaperTheme = PaperTheme.PAPER,
@@ -79,6 +82,7 @@ fun ThoughtsDraftsTheme(
         LocalThoughtsDraftsColors provides colors,
         LocalFontScale provides scale,
         LocalHapticsEnabled provides hapticsEnabled,
+        LocalRippleConfiguration provides null,
         LocalDensity provides Density(
             density = currentDensity.density,
             fontScale = currentDensity.fontScale * scale
