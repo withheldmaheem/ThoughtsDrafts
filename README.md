@@ -116,3 +116,12 @@ The Settings Vault entry now opens a dedicated full-screen encrypted-note list w
 ### Rich editor and private editor progress
 
 The note editor now supports persistent cursor-anchored formatting for bold, italic, underline, highlight, and accent color, selection formatting, undo/redo, and checklist continuation/backspace recovery. Formatting markers are transformed away in the editor/reader and stripped from share text and plain-text counts. The full-screen Vault editor reuses the same formatting, checklist, and history behavior while saving through the encrypted Vault repository. Bengali/IME behavior is guarded in code but still requires real-device verification.
+
+
+## Live diagnostics and loading states
+
+The Diagnostics panel is backed by a bounded 500-entry in-memory ring buffer and a StateFlow snapshot, so new events update the Settings UI without polling. A serialized IO writer batches ordinary events at 500 ms intervals and immediately schedules critical error/crash and lifecycle flushes. The log is capped at 500 entries / approximately 512 KB and uses a synced temporary file followed by replacement; the UI distinguishes pending writes, the last successful persistence time, and write errors.
+
+Diagnostics use allowlisted screen/action identifiers, counts, durations, system/device metrics, and exception stack traces. They do not record note titles or bodies, search text, passwords, backup passphrases, filenames, SAF URIs, or Vault plaintext/ciphertext. Available measurements include action latency and slow-action flags, throttled frame jank, cold-start milestones, database/search counts, memory/storage, lifecycle/IME/system state, voice recording and playback timing, and backup format/count/size metrics.
+
+Shared SkeletonBlock / SkeletonRows primitives provide a lightweight alpha pulse and become static when the system animator scale is disabled. Home, task/project, transaction, Calendar, Vault, and existing-note editor loading paths use skeleton placeholders rather than a blank spinner screen.
