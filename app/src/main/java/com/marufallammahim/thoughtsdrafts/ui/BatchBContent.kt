@@ -3,6 +3,11 @@ package com.marufallammahim.thoughtsdrafts.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -351,7 +356,11 @@ fun BatchBProjectContent(
                                 Text(selectedProject?.name ?: "Project", Modifier.weight(1f), color = colors.ink, fontWeight = FontWeight.Bold)
                                 TextButton(onClick = onClearProject, modifier = Modifier.heightIn(min = 48.dp)) { Text("← Back") }
                             }
-                            if (projectNotes.isEmpty()) {
+                            AnimatedVisibility(
+                                visible = projectNotes.isEmpty(),
+                                enter = expandVertically(tween(180)) + fadeIn(tween(160)),
+                                exit = shrinkVertically(tween(140)) + fadeOut(tween(120))
+                            ) {
                                 Box(Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                         Text("No notes in this project", color = colors.mutedInk)
