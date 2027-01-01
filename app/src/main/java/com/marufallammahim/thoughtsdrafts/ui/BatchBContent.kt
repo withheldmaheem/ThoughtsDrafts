@@ -1,5 +1,7 @@
 package com.marufallammahim.thoughtsdrafts.ui
 
+import com.marufallammahim.thoughtsdrafts.diagnostics.AppDiagnostics
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
