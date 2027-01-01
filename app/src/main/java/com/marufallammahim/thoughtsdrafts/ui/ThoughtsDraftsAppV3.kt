@@ -392,7 +392,8 @@ fun ThoughtsDraftsAppV3(
     val incomeFlow = remember(monthStart, monthEnd) { viewModel.observeTransactionSum(monthStart, monthEnd, TransactionEntity.TYPE_INCOME) }
     val expenseFlow = remember(monthStart, monthEnd) { viewModel.observeTransactionSum(monthStart, monthEnd, TransactionEntity.TYPE_EXPENSE) }
     val transactions by transactionFlow.collectAsStateWithLifecycle(initialValue = emptyList())
-    val transactionsLoaded by transactionFlow.map { true }.collectAsStateWithLifecycle(initialValue = false)
+    val transactionsLoadedFlow = remember(transactionFlow) { transactionFlow.map { true } }
+    val transactionsLoaded by transactionsLoadedFlow.collectAsStateWithLifecycle(initialValue = false)
     val incomeMinor by incomeFlow.collectAsStateWithLifecycle(initialValue = 0L)
     val expenseMinor by expenseFlow.collectAsStateWithLifecycle(initialValue = 0L)
 
@@ -901,7 +902,7 @@ fun ThoughtsDraftsAppV3(
                             },
                             vaultNotes = vaultNotes,
                             onVaultSave = { payload, id -> AppDiagnostics.measureActionSuspend("Vault", "save_private_note") { viewModel.saveVaultNote(payload, id) } },
-                            onVaultDelete = { id -> AppDiagnostics.measureAction("Vault", "delete_private_note") { viewModel.deleteVaultNote(id) } },
+                            onVaultDelete = { id -> AppDiagnostics.measureActionSuspend("Vault", "delete_private_note") { viewModel.deleteVaultNote(id) } },
                             openVaultSection = openVaultSection,
                             onCloseVault = { openVaultSection = false },
                             backupMessage = backupMessage,
