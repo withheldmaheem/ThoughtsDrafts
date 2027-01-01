@@ -30,6 +30,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -458,12 +459,12 @@ object AppDiagnostics {
     private fun launchFlushLocked(immediate: Boolean) {
         if (immediate) flushJob?.cancel()
         else if (flushJob?.isActive == true) return
-        lateinit var scheduledJob: Job
-        scheduledJob = ioScope.launch(start = CoroutineStart.LAZY) {
+        val scheduledJob = ioScope.launch(start = CoroutineStart.LAZY) {
+            val currentJob = coroutineContext[Job]
             if (!immediate) delay(FLUSH_INTERVAL_MS)
             persistSnapshot()
             synchronized(lock) {
-                if (flushJob === scheduledJob) {
+                if (flushJob === currentJob) {
                     flushJob = null
                     if (hasPendingWritesLocked() && persistenceError == null) scheduleFlushLocked()
                 }
