@@ -159,10 +159,6 @@ fun NoteReaderEditorScreen(
         delay(180)
         AppDiagnostics.recordAnim("Editor", "edit_view_transition", 180L)
     }
-    LaunchedEffect(showFormatStrip) {
-        delay(180)
-        AppDiagnostics.recordAnim("Editor", "format_bar_transition", 180L)
-    }
     var title by rememberSaveable(sessionId) { mutableStateOf(note?.title.orEmpty()) }
     var tags by rememberSaveable(sessionId) { mutableStateOf(note?.tags.orEmpty()) }
     var bodyValue by rememberSaveable(sessionId, stateSaver = TextFieldValue.Saver) {
@@ -191,6 +187,10 @@ fun NoteReaderEditorScreen(
     var voicePermissionPermanentlyDenied by rememberSaveable(sessionId) { mutableStateOf(false) }
     var audioRecordingActive by rememberSaveable(sessionId) { mutableStateOf(false) }
     var showFormatStrip by remember { mutableStateOf(false) }
+    LaunchedEffect(showFormatStrip) {
+        delay(180)
+        AppDiagnostics.recordAnim("Editor", "format_bar_transition", 180L)
+    }
     var checkedExpanded by rememberSaveable(sessionId) { mutableStateOf(false) }
     val checklistSnackbarHostState = remember { SnackbarHostState() }
     var reminderShakeTrigger by remember { mutableIntStateOf(0) }
