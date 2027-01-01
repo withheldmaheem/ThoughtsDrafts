@@ -529,7 +529,6 @@ fun ThoughtsDraftsAppV3(
                 attachments = voiceMemos,
                 vaultUnlocked = vaultUnlocked,
                 onSave = { note ->
-                    AppDiagnostics.recordTap("Editor", "save_note")
                     AppDiagnostics.measureActionSuspend("Editor", "save_note") {
                         viewModel.saveNoteAndWait(note)
                         editorNoteId = note.id
@@ -556,7 +555,6 @@ fun ThoughtsDraftsAppV3(
             )
             return
         }
-    }
 
     val categories = remember(notes) { notes.map { it.category }.distinct().sorted() }
     val homeFilters = remember(categories) { listOf("All", "Pinned", "Archived") + categories + "Transactions" }
