@@ -1023,7 +1023,7 @@ private fun HomeNotes(
                 Icon(Icons.Outlined.Description, contentDescription = null, tint = colors.mutedInk, modifier = Modifier.size(36.dp).graphicsLayer { translationY = floatY.dp.toPx() })
                 Text("Nothing here yet.", color = colors.mutedInk)
                 Text("Tap + to capture a thought.", color = colors.mutedInk)
-                Button(onClick = onCreate, modifier = Modifier.graphicsLayer { scaleX = ctaScale; scaleY = ctaScale }) { Text("Create a note") }
+                Button(elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp), onClick = onCreate, modifier = Modifier.graphicsLayer { scaleX = ctaScale; scaleY = ctaScale }) { Text("Create a note") }
             }
         }
     }
@@ -1255,10 +1255,10 @@ private fun V3SettingsContent(
                 ToggleLineV3("Biometric lock", preferences.biometricLock) { checked -> onChange { it.copy(biometricLock = checked) } }
                 ToggleLineV3("Hide previews", preferences.hidePreviews) { checked -> onChange { it.copy(hidePreviews = checked) } }
                 if (!vaultUnlocked) {
-                    Button(onClick = onVaultUnlock, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Unlock Vault") }
+                    Button(elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp), onClick = onVaultUnlock, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Unlock Vault") }
                 } else {
                     Text("Vault unlocked · " + vaultNotes.size + " encrypted notes", color = colors.mutedInk)
-                    Button(onClick = onOpenVault, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Open Vault Notes") }
+                    Button(elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp), onClick = onOpenVault, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Open Vault Notes") }
                     TextButton(onClick = onVaultLock, modifier = Modifier.heightIn(min = 48.dp)) { Text("Lock Vault") }
                 }
                 vaultMessage?.let { Text(it, color = colors.mutedInk) }
@@ -1269,7 +1269,7 @@ private fun V3SettingsContent(
                 Text("Your notes, tasks, projects and ledger stay on this device.", color = colors.mutedInk)
                 SettingLineV3("Backup format", listOf("JSON" to "JSON", "MARKDOWN" to "Markdown", "ZIP" to "ZIP"), backupFormat.name) { value -> backupFormatName = value }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { onBackupExport(backupFormat, null) }, modifier = Modifier.weight(1f)) { Text("Export") }
+                    Button(elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp), onClick = { onBackupExport(backupFormat, null) }, modifier = Modifier.weight(1f)) { Text("Export") }
                     OutlinedButton(onClick = { onBackupImport(backupFormat, null) }, modifier = Modifier.weight(1f)) { Text("Restore") }
                 }
                 ToggleLineV3("Encrypt export", encryptedExport) { encryptedExport = it }
@@ -1278,11 +1278,11 @@ private fun V3SettingsContent(
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 if (encryptedExport) {
                     BasicTextField(exportPassphrase, { exportPassphrase = it }, Modifier.fillMaxWidth().background(colors.paper, RoundedCornerShape(8.dp)).padding(10.dp), singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false), textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.ink), decorationBox = { inner -> Box { if (exportPassphrase.isEmpty()) Text("Export passphrase (8+ characters)", color = colors.mutedInk); inner() } })
-                    Button(enabled = exportPassphrase.length >= 8, onClick = { onBackupExport(backupFormat, exportPassphrase); exportPassphrase = ""; encryptedExport = false }) { Text("Encrypted export") }
+                    Button(elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp), enabled = exportPassphrase.length >= 8, onClick = { onBackupExport(backupFormat, exportPassphrase); exportPassphrase = ""; encryptedExport = false }) { Text("Encrypted export") }
                 }
                 if (encryptedImport) {
                     BasicTextField(importPassphrase, { importPassphrase = it }, Modifier.fillMaxWidth().background(colors.paper, RoundedCornerShape(8.dp)).padding(10.dp), singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false), textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.ink), decorationBox = { inner -> Box { if (importPassphrase.isEmpty()) Text("Import passphrase (8+ characters)", color = colors.mutedInk); inner() } })
-                    Button(enabled = importPassphrase.length >= 8, onClick = { onBackupImport(backupFormat, importPassphrase); importPassphrase = ""; encryptedImport = false }) { Text("Encrypted restore") }
+                    Button(elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp), enabled = importPassphrase.length >= 8, onClick = { onBackupImport(backupFormat, importPassphrase); importPassphrase = ""; encryptedImport = false }) { Text("Encrypted restore") }
                 }
                 }
                 }
@@ -1423,7 +1423,7 @@ private fun V3VaultScreen(
         if (!vaultUnlocked) {
             Spacer(Modifier.height(24.dp))
             Text("Your private notes are encrypted and hidden while the Vault is locked.", color = colors.mutedInk)
-            Button(onClick = onUnlock, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Unlock Vault") }
+            Button(elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp), onClick = onUnlock, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Unlock Vault") }
             vaultMessage?.let { Text(it, color = colors.mutedInk) }
         } else if (editingId != null || editingId == NEW_VAULT_NOTE_ID) {
             Text(if (editingId == NEW_VAULT_NOTE_ID) "New private note" else "Edit private note", color = colors.ink, fontWeight = FontWeight.SemiBold)
@@ -1475,7 +1475,7 @@ private fun V3VaultScreen(
             actionError?.let { Text(it, color = colors.coral) }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { editingId = null; title = ""; tags = ""; bodyValue = TextFieldValue(""); bodyHistory = EditorTextHistory(""); originalBodyDocument = ""; bodyChanged = false; actionError = null }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
-                Button(
+                Button(elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp), 
                     enabled = body.isNotBlank(),
                     onClick = {
                         scope.launch {
@@ -1504,7 +1504,7 @@ private fun V3VaultScreen(
             }
         } else {
             OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Search private notes") })
-            Button(onClick = { editingId = NEW_VAULT_NOTE_ID; title = ""; tags = ""; bodyValue = TextFieldValue(""); bodyHistory = EditorTextHistory(""); originalBodyDocument = ""; bodyChanged = false; actionError = null }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("New private note") }
+            Button(elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp), onClick = { editingId = NEW_VAULT_NOTE_ID; title = ""; tags = ""; bodyValue = TextFieldValue(""); bodyHistory = EditorTextHistory(""); originalBodyDocument = ""; bodyChanged = false; actionError = null }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("New private note") }
             if (vaultNotes.isEmpty()) {
                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { Text("No private notes yet.", color = colors.mutedInk) }
             } else {
