@@ -272,8 +272,21 @@ object AppDiagnostics {
     }
 
     fun recordLifecycle(state: String) {
-        record(DiagnosticsCategory.LIFE, "App", safeLabel(state), "OBSERVED", immediate = state == "ON_STOP" || state == "ON_PAUSE")
-        if (state == "ON_STOP" || state == "ON_PAUSE") flushNow()
+        val boundary = state == "ON_STOP" || state == "ON_PAUSE"
+        if (boundary) flushRecompositionBatch()
+        record(DiagnosticsCategory.LIFE, "App", safeLabel(state), "OBSERVED", immediate = boundary)
+        if (boundary) flushNow()
+    }
+
+    private fun flushRecompositionBatch() {
+        synchronized(lock) {
+            if (recomposeCounts.isEmpty()) return
+            recomposeCounts.forEach { (name, count) ->
+                appendLocked(DiagnosticsCategory.RECOMPOSE, name, "recompose_batch", "COUNT", null, "count=$count")
+            }
+            recomposeCounts.clear()
+            publishLocked()
+        }
     }
 
     fun recordColdStartStage(stage: String) {
