@@ -1,162 +1,489 @@
 package com.marufallammahim.thoughtsdrafts.diagnostics
 
+import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
+import android.os.PowerManager
+import android.os.StatFs
+import android.os.SystemClock
+import android.provider.Settings
+import java.io.File
+import java.io.FileOutputStream
 import java.io.PrintWriter
 import java.io.StringWriter
 import java.text.SimpleDateFormat
+import java.util.Base64
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
-/** Offline bounded diagnostics. Callers must supply metadata only, never private user content. */
+enum class DiagnosticsCategory {
+    APP, NAV, TAP, ACTION, SEARCH, SAVE, BACKUP, AUDIO, VAULT, ANIM, FRAME, PERF,
+    MEM, RECOMPOSE, LIFE, ERROR, CRASH, SLOW
+}
+
+data class DiagnosticsEntry(
+    val id: Long,
+    val timestamp: Long,
+    val sessionId: String,
+    val category: DiagnosticsCategory,
+    val screen: String,
+    val action: String,
+    val status: String,
+    val durationMs: Long? = null,
+    val details: String = ""
+) {
+    fun format(): String {
+        val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(Date(timestamp))
+        return "$time | $sessionId | $category | $screen | $action | $status | ${durationMs ?: "-"} | $details"
+    }
+}
+
+data class DiagnosticsSnapshot(
+    val entries: List<DiagnosticsEntry> = emptyList(),
+    val sessionId: String = "",
+    val deviceHeader: String = "Device context unavailable",
+    val pendingWrites: Int = 0,
+    val lastPersistedAt: Long = 0L,
+    val persistenceError: String? = null,
+    val memoryUsedMb: Long = 0L,
+    val memoryMaxMb: Long = 0L
+) {
+    val totalEvents: Int get() = entries.size
+    val errorCount: Int get() = entries.count { it.category == DiagnosticsCategory.ERROR || it.category == DiagnosticsCategory.CRASH }
+    val slowCount: Int get() = entries.count { it.category == DiagnosticsCategory.SLOW }
+    val averageActionLatencyMs: Long
+        get() = entries.filter { it.durationMs != null && (it.category == DiagnosticsCategory.ACTION || it.category == DiagnosticsCategory.SLOW) }
+            .mapNotNull { it.durationMs }.takeIf { it.isNotEmpty() }?.average()?.toLong() ?: 0L
+}
+
 object AppDiagnostics {
-    private const val MAX_ENTRIES = 200
-    private const val MAX_BYTES = 128 * 1024
-    private const val SEPARATOR = "\n--- ENTRY ---\n"
+    const val MAX_ENTRIES = 500
+    private const val MAX_BYTES = 512 * 1024
+    private const val FLUSH_INTERVAL_MS = 500L
     private val lock = Any()
-    private val entries = ArrayDeque<String>()
-    private val pendingEntries = ArrayDeque<String>()
+    private val sequence = AtomicLong(0L)
+    private val entries = ArrayDeque<DiagnosticsEntry>()
+    private val writeMutex = Mutex()
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    @Volatile private var initializationJob: Job? = null
+    private val _snapshot = MutableStateFlow(DiagnosticsSnapshot())
+    val snapshot: StateFlow<DiagnosticsSnapshot> = _snapshot.asStateFlow()
+
     @Volatile private var initialized = false
-    private var clearRequestedBeforeLoad = false
-    @Volatile private var lastUpdated = 0L
-    private var logFile: java.io.File? = null
-    private var appVersion = "unknown"
+    @Volatile private var logFile: File? = null
+    @Volatile private var appContext: Context? = null
+    @Volatile private var flushJob: Job? = null
+    @Volatile private var lastFrameRecordAt = 0L
+    @Volatile private var lastRecomposeFlushAt = 0L
+    private val recomposeCounts = LinkedHashMap<String, Long>()
+    private var lastPersistedId = 0L
+    private var lastPersistedAt = 0L
+    private var persistenceError: String? = null
+    private var deviceHeader = "Device context unavailable"
+    private var sessionId = UUID.randomUUID().toString().take(8)
+    private var memoryUsedMb = 0L
+    private var memoryMaxMb = 0L
 
     fun init(context: Context) {
         synchronized(lock) {
             if (initialized) return
-            val app = context.applicationContext
-            logFile = java.io.File(java.io.File(app.filesDir, "diagnostics"), "crash_and_error_log.txt")
-            appVersion = try {
-                val info = app.packageManager.getPackageInfo(app.packageName, 0)
-                @Suppress("DEPRECATION")
-                val versionCode = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
-                "${info.versionName ?: "unknown"} ($versionCode)"
-            } catch (_: Exception) { "unknown" }
-            initializationJob = ioScope.launch {
-                synchronized(lock) {
-                    if (!initialized) {
-                        if (!clearRequestedBeforeLoad) loadLocked()
-                        initialized = true
-                    }
-                }
-            }
-            val previous = Thread.getDefaultUncaughtExceptionHandler()
-            Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-                try {
-                    val trace = StringWriter().also { error.printStackTrace(PrintWriter(it)) }.toString()
-                    val writer = Thread({
-                        synchronized(lock) {
-                            ensureLoadedLocked()
-                            appendLocked(
-                                "${timestamp()} | CRASH | version=$appVersion | api=${Build.VERSION.SDK_INT} | " +
-                                    "device=${Build.MANUFACTURER}/${Build.MODEL} | thread=${thread.name} | " +
-                                    "exception=${error.javaClass.name}: ${error.message ?: "(no message)"}\n$trace"
-                            )
-                            persistLocked()
-                        }
-                    }, "thoughtsdrafts-crash-log-writer").apply { isDaemon = true }
-                    writer.start()
-                    writer.join(1_500L)
-                } catch (persistenceError: Exception) {
-                    android.util.Log.e("ThoughtsDraftsDiagnostics", "Could not persist crash report", persistenceError)
-                }
-                previous?.uncaughtException(thread, error)
-            }
+            appContext = context.applicationContext
+            logFile = File(File(context.applicationContext.filesDir, "diagnostics"), "activity_diagnostics.log")
+            deviceHeader = buildDeviceHeader(context.applicationContext)
+            initialized = true
+            publishLocked()
+        }
+        ioScope.launch {
+            loadExisting()
+            record(DiagnosticsCategory.APP, "App", "session_started", "OK", details = "session=$sessionId", immediate = true)
+            recordMemorySnapshot("app_start")
+            recordSystemSnapshot()
         }
     }
 
-    fun recordEvent(source: String, message: String) =
-        append("EVENT | ${sanitize(source)} | ${sanitize(message)}")
+    fun recordTap(screen: String, buttonName: String) {
+        record(DiagnosticsCategory.TAP, screen, buttonName, "TAPPED")
+    }
+
+    fun recordNav(fromScreen: String, toScreen: String) {
+        record(DiagnosticsCategory.NAV, fromScreen, "navigate", "OK", details = "to=$toScreen")
+    }
+
+    fun recordAnim(screen: String, animName: String, durationMs: Long) {
+        record(DiagnosticsCategory.ANIM, screen, animName, "COMPLETED", durationMs.coerceAtLeast(0))
+    }
+
+    fun recordEvent(source: String, message: String) {
+        // Legacy call sites may pass user-controlled text. Keep only a fixed marker.
+        record(DiagnosticsCategory.APP, safeLabel(source), "legacy_event", "RECORDED", details = "legacy_message_redacted")
+    }
 
     fun recordError(source: String, message: String, throwable: Throwable? = null) {
-        val trace = throwable?.let { StringWriter().also { writer -> it.printStackTrace(PrintWriter(writer)) }.toString() }.orEmpty()
-        append("ERROR | ${sanitize(source)} | ${sanitize(message)}" + if (trace.isBlank()) "" else "\n$trace")
+        val trace = throwable?.let { error ->
+            StringWriter().also { writer -> error.printStackTrace(PrintWriter(writer)) }.toString()
+        }.orEmpty()
+        val details = buildString {
+            append("exception=").append(throwable?.javaClass?.name ?: "unknown")
+            if (trace.isNotBlank()) append("\n").append(trace.take(12_000))
+        }
+        record(DiagnosticsCategory.ERROR, safeLabel(source), "operation_failed", "ERROR", details = details, immediate = true)
     }
 
-    fun readReport(): String = synchronized(lock) {
-        (entries + pendingEntries).joinToString(SEPARATOR)
+    fun recordCrash(threadName: String, throwable: Throwable) {
+        val trace = StringWriter().also { throwable.printStackTrace(PrintWriter(it)) }.toString()
+        record(
+            DiagnosticsCategory.CRASH, "App", "uncaught_exception", "CRASH",
+            details = "thread=${safeLabel(threadName)} exception=${throwable.javaClass.name}\n${trace.take(16_000)}",
+            immediate = true
+        )
     }
 
-    fun entryCount(): Int = synchronized(lock) { entries.size + pendingEntries.size }
+    fun <T> measureAction(screen: String, actionName: String, block: () -> T): T {
+        val start = SystemClock.elapsedRealtimeNanos()
+        try {
+            val result = block()
+            recordMeasured(screen, actionName, "SUCCESS", elapsedMs(start))
+            return result
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            recordMeasured(screen, actionName, "ERROR", elapsedMs(start), error)
+            throw error
+        }
+    }
 
-    fun lastUpdatedLabel(): String = synchronized(lock) {
-        if (lastUpdated == 0L) "No entries" else SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(lastUpdated))
+    suspend fun <T> measureActionSuspend(screen: String, actionName: String, block: suspend () -> T): T {
+        val start = SystemClock.elapsedRealtimeNanos()
+        try {
+            val result = block()
+            recordMeasured(screen, actionName, "SUCCESS", elapsedMs(start))
+            return result
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            recordMeasured(screen, actionName, "ERROR", elapsedMs(start), error)
+            throw error
+        }
+    }
+
+    private fun recordMeasured(screen: String, actionName: String, status: String, durationMs: Long, error: Exception? = null) {
+        val category = if (durationMs >= 100L) DiagnosticsCategory.SLOW else DiagnosticsCategory.ACTION
+        val detail = if (error == null) "" else "exception=${error.javaClass.name}"
+        record(DiagnosticsCategory.ACTION, screen, actionName, if (category == DiagnosticsCategory.SLOW) "SLOW_$status" else status, durationMs, detail, error != null)
+        if (category == DiagnosticsCategory.SLOW) {
+            record(DiagnosticsCategory.SLOW, screen, actionName, status, durationMs, detail, error != null)
+        }
+    }
+
+    fun recordFrameDuration(durationNanos: Long) {
+        val durationMs = durationNanos / 1_000_000L
+        if (durationMs <= 32L) return
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastFrameRecordAt < 1_000L) return
+        lastFrameRecordAt = now
+        record(DiagnosticsCategory.FRAME, "Window", "slow_frame", "JANK", durationMs, "threshold_ms=32")
+    }
+
+    fun recordRecompose(componentName: String) {
+        synchronized(lock) {
+            val key = safeLabel(componentName)
+            recomposeCounts[key] = (recomposeCounts[key] ?: 0L) + 1L
+            val now = SystemClock.elapsedRealtime()
+            if (now - lastRecomposeFlushAt < 2_000L) return
+            lastRecomposeFlushAt = now
+            val batch = recomposeCounts.toMap()
+            recomposeCounts.clear()
+            batch.forEach { (name, count) ->
+                appendLocked(DiagnosticsCategory.RECOMPOSE, name, "recompose_batch", "COUNT", null, "count=$count")
+            }
+            publishLocked()
+            scheduleFlushLocked()
+        }
+    }
+
+    fun recordMemorySnapshot(milestone: String) {
+        val context = appContext ?: return
+        val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        val info = ActivityManager.MemoryInfo()
+        manager?.getMemoryInfo(info)
+        val total = if (info.totalMem > 0L) info.totalMem else Runtime.getRuntime().maxMemory()
+        val used = (total - info.availMem.coerceAtLeast(0L)).coerceAtLeast(0L)
+        synchronized(lock) {
+            memoryUsedMb = used / (1024L * 1024L)
+            memoryMaxMb = total / (1024L * 1024L)
+            publishLocked()
+        }
+        record(DiagnosticsCategory.MEM, "App", safeLabel(milestone), "SNAPSHOT", details = "used_mb=${memoryUsedMb} max_mb=${memoryMaxMb}")
+    }
+
+    fun recordSystemSnapshot() {
+        val context = appContext ?: return
+        val powerSave = (context.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isPowerSaveMode ?: false
+        val scale = runCatching {
+            Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        }.getOrDefault(1f)
+        val storage = runCatching { StatFs(context.filesDir.absolutePath).availableBytes / (1024L * 1024L) }.getOrDefault(-1L)
+        record(DiagnosticsCategory.PERF, "System", "device_state", "SNAPSHOT", details = "power_save=$powerSave animator_scale=$scale free_storage_mb=$storage")
+    }
+
+    fun recordLifecycle(state: String) {
+        record(DiagnosticsCategory.LIFE, "App", safeLabel(state), "OBSERVED", immediate = state == "ON_STOP" || state == "ON_PAUSE")
+        if (state == "ON_STOP" || state == "ON_PAUSE") flushNow()
+    }
+
+    fun recordMetric(category: DiagnosticsCategory, screen: String, action: String, status: String, durationMs: Long? = null, details: String = "") {
+        record(category, screen, action, status, durationMs, details)
+    }
+
+    fun entries(category: DiagnosticsCategory? = null): List<DiagnosticsEntry> =
+        snapshot.value.entries.filter { category == null || it.category == category }
+
+    fun report(category: DiagnosticsCategory? = null): String {
+        val current = snapshot.value
+        val body = current.entries.filter { category == null || it.category == category }.joinToString("\n") { it.format() }
+        return buildString {
+            append("ThoughtsDrafts Diagnostics\n")
+            append(current.deviceHeader).append('\n')
+            append("Session: ").append(current.sessionId).append('\n')
+            append("Events: ").append(current.totalEvents)
+            append(" | Pending writes: ").append(current.pendingWrites)
+            append(" | Last persisted: ").append(if (current.lastPersistedAt == 0L) "never" else formatTime(current.lastPersistedAt))
+            append("\n\n").append(body)
+        }
+    }
+
+    fun readReport(): String = report()
+    fun entryCount(): Int = snapshot.value.totalEvents
+    fun lastUpdatedLabel(): String = snapshot.value.lastPersistedAt.takeIf { it > 0L }?.let(::formatTime) ?: "Not saved yet"
+
+    fun flushNow() {
+        synchronized(lock) {
+            flushJob?.cancel()
+            flushJob = ioScope.launch { persistSnapshot() }
+        }
+    }
+
+    suspend fun flushNowAndAwait() {
+        flushJob?.cancel()
+        persistSnapshot()
     }
 
     fun clear() {
         synchronized(lock) {
             entries.clear()
-            pendingEntries.clear()
-            lastUpdated = System.currentTimeMillis()
-            clearRequestedBeforeLoad = !initialized && logFile != null
+            lastPersistedId = 0L
+            persistenceError = null
+            publishLocked()
         }
-        ioScope.launch {
-            initializationJob?.join()
-            synchronized(lock) {
-                persistLocked()
-            }
-        }
+        flushNow()
     }
 
-    private fun append(value: String) {
-        val entry = "${timestamp()} | $value"
+    private fun record(
+        category: DiagnosticsCategory,
+        screen: String,
+        action: String,
+        status: String,
+        durationMs: Long? = null,
+        details: String = "",
+        immediate: Boolean = false
+    ) {
         synchronized(lock) {
-            if (!initialized && logFile != null) pendingEntries.addLast(entry)
-            else appendLocked(entry)
-        }
-        ioScope.launch {
-            initializationJob?.join()
-            synchronized(lock) {
-                ensureLoadedLocked()
-                while (pendingEntries.isNotEmpty()) appendLocked(pendingEntries.removeFirst())
-                persistLocked()
+            appendLocked(category, screen, action, status, durationMs, details)
+            publishLocked()
+            if (immediate) {
+                flushJob?.cancel()
+                flushJob = ioScope.launch { persistSnapshot() }
+            } else {
+                scheduleFlushLocked()
             }
         }
     }
 
-    private fun appendLocked(value: String) {
-        entries.addLast(value)
-        while (entries.isNotEmpty() && (entries.size > MAX_ENTRIES || encodedSizeLocked() > MAX_BYTES)) entries.removeFirst()
-        lastUpdated = System.currentTimeMillis()
+    private fun appendLocked(
+        category: DiagnosticsCategory,
+        screen: String,
+        action: String,
+        status: String,
+        durationMs: Long?,
+        details: String
+    ) {
+        val entry = DiagnosticsEntry(
+            id = sequence.incrementAndGet(),
+            timestamp = System.currentTimeMillis(),
+            sessionId = sessionId,
+            category = category,
+            screen = safeLabel(screen),
+            action = safeLabel(action),
+            status = safeLabel(status),
+            durationMs = durationMs?.coerceAtLeast(0L),
+            details = details.replace(Regex("[\\r\\n]+"), " ").take(2_000)
+        )
+        entries.addLast(entry)
+        while (entries.size > MAX_ENTRIES || encodedSizeLocked() > MAX_BYTES) entries.removeFirst()
     }
 
-    private fun encodedSizeLocked(): Int = entries.sumOf { it.toByteArray(Charsets.UTF_8).size + SEPARATOR.length }
+    private fun publishLocked() {
+        val copy = entries.toList()
+        _snapshot.value = DiagnosticsSnapshot(
+            entries = copy,
+            sessionId = sessionId,
+            deviceHeader = deviceHeader,
+            pendingWrites = copy.count { it.id > lastPersistedId },
+            lastPersistedAt = lastPersistedAt,
+            persistenceError = persistenceError,
+            memoryUsedMb = memoryUsedMb,
+            memoryMaxMb = memoryMaxMb
+        )
+    }
 
-    private fun ensureLoadedLocked() {
-        if (!initialized && logFile != null) {
-            if (!clearRequestedBeforeLoad) loadLocked()
-            initialized = true
+    private fun scheduleFlushLocked() {
+        if (flushJob?.isActive == true) return
+        flushJob = ioScope.launch {
+            delay(FLUSH_INTERVAL_MS)
+            persistSnapshot()
         }
     }
 
-    private fun loadLocked() {
+    private suspend fun persistSnapshot() {
+        writeMutex.withLock {
+            val file = logFile ?: return
+            val batch = synchronized(lock) { entries.toList() }
+            try {
+                file.parentFile?.mkdirs()
+                val text = batch.joinToString("\n") { encode(it) }
+                val temp = File(file.parentFile, file.name + ".tmp")
+                val bytes = text.toByteArray(Charsets.UTF_8)
+                FileOutputStream(temp).use { output ->
+                    output.write(bytes)
+                    output.fd.sync()
+                }
+                if (!temp.renameTo(file)) {
+                    file.delete()
+                    check(temp.renameTo(file)) { "diagnostics_atomic_rename_failed" }
+                }
+                synchronized(lock) {
+                    lastPersistedId = maxOf(lastPersistedId, batch.maxOfOrNull { it.id } ?: 0L)
+                    lastPersistedAt = System.currentTimeMillis()
+                    persistenceError = null
+                    publishLocked()
+                }
+            } catch (error: Exception) {
+                synchronized(lock) {
+                    persistenceError = error.javaClass.simpleName
+                    publishLocked()
+                }
+            }
+        }
+    }
+
+    private suspend fun loadExisting() {
         val file = logFile ?: return
         if (!file.isFile) return
-        try {
-            file.readText(Charsets.UTF_8).split(SEPARATOR).filter(String::isNotBlank).takeLast(MAX_ENTRIES).forEach(entries::addLast)
-            while (entries.isNotEmpty() && encodedSizeLocked() > MAX_BYTES) entries.removeFirst()
-            lastUpdated = file.lastModified()
-        } catch (_: Exception) { entries.clear() }
-    }
-
-    private fun persistLocked() {
-        val file = logFile ?: return
-        try {
-            file.parentFile?.mkdirs()
-            file.writeText(entries.joinToString(SEPARATOR), Charsets.UTF_8)
-        } catch (persistenceError: Exception) {
-            android.util.Log.w("ThoughtsDraftsDiagnostics", "Could not persist diagnostics", persistenceError)
+        runCatching {
+            val loaded = file.readLines(Charsets.UTF_8).mapNotNull(::decode).takeLast(MAX_ENTRIES)
+            synchronized(lock) {
+                loaded.forEach(entries::addLast)
+                lastPersistedId = loaded.maxOfOrNull { it.id } ?: 0L
+                sequence.set(maxOf(sequence.get(), lastPersistedId))
+                lastPersistedAt = file.lastModified()
+                publishLocked()
+            }
+        }.onFailure {
+            synchronized(lock) {
+                persistenceError = it.javaClass.simpleName
+                publishLocked()
+            }
         }
     }
 
-    private fun timestamp(): String = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(Date())
-    private fun sanitize(value: String): String = value.replace(Regex("[\\r\\n]+"), " ").take(500)
+    private fun encode(entry: DiagnosticsEntry): String {
+        fun b64(value: String) = Base64.getUrlEncoder().withoutPadding().encodeToString(value.toByteArray(Charsets.UTF_8))
+        return listOf(
+            entry.id.toString(), entry.timestamp.toString(), b64(entry.sessionId), entry.category.name,
+            b64(entry.screen), b64(entry.action), b64(entry.status), entry.durationMs?.toString() ?: "",
+            b64(entry.details)
+        ).joinToString("\t")
+    }
+
+    private fun decode(line: String): DiagnosticsEntry? = runCatching {
+        fun dec(value: String) = String(Base64.getUrlDecoder().decode(value), Charsets.UTF_8)
+        val p = line.split('\t')
+        DiagnosticsEntry(
+            id = p[0].toLong(), timestamp = p[1].toLong(), sessionId = dec(p[2]),
+            category = DiagnosticsCategory.valueOf(p[3]), screen = dec(p[4]), action = dec(p[5]),
+            status = dec(p[6]), durationMs = p[7].takeIf(String::isNotBlank)?.toLong(), details = dec(p[8])
+        )
+    }.getOrNull()
+
+    private fun encodedSizeLocked(): Int = entries.sumOf { encode(it).toByteArray(Charsets.UTF_8).size + 1 }
+
+    private fun buildDeviceHeader(context: Context): String {
+        val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        val memory = ActivityManager.MemoryInfo().also { manager?.getMemoryInfo(it) }
+        val runtime = Runtime.getRuntime()
+        val maxRam = if (memory.totalMem > 0L) memory.totalMem else runtime.maxMemory()
+        val usedRam = (maxRam - memory.availMem.coerceAtLeast(0L)).coerceAtLeast(0L)
+        val freeStorage = runCatching { StatFs(context.filesDir.absolutePath).availableBytes / (1024L * 1024L) }.getOrDefault(-1L)
+        val version = runCatching {
+            val info = context.packageManager.getPackageInfo(context.packageName, 0)
+            @Suppress("DEPRECATION")
+            val code = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
+            "${info.versionName ?: "unknown"} ($code)"
+        }.getOrDefault("unknown")
+        memoryUsedMb = usedRam / (1024L * 1024L)
+        memoryMaxMb = maxRam / (1024L * 1024L)
+        return "Device: ${Build.MANUFACTURER} ${Build.MODEL} | Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) | App $version | RAM ${memoryUsedMb}/${memoryMaxMb} MB | Free internal storage ${freeStorage} MB"
+    }
+
+    private fun safeLabel(value: String): String =
+        value.replace(Regex("[^A-Za-z0-9_.:/ -]"), "_").replace(Regex("\\s+"), "_").take(80).ifBlank { "unknown" }
+
+    private fun elapsedMs(startNanos: Long): Long =
+        ((SystemClock.elapsedRealtimeNanos() - startNanos).coerceAtLeast(0L) / 1_000_000L)
+
+    private fun formatTime(time: Long): String =
+        SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(time))
+
+    internal fun flushRecompositionsForTest() {
+        synchronized(lock) {
+            recomposeCounts.forEach { (name, count) ->
+                appendLocked(DiagnosticsCategory.RECOMPOSE, name, "recompose_batch", "COUNT", null, "count=$count")
+            }
+            recomposeCounts.clear()
+            publishLocked()
+        }
+    }
+
+    internal fun resetForTest() {
+        synchronized(lock) {
+            flushJob?.cancel()
+            entries.clear()
+            recomposeCounts.clear()
+            sequence.set(0L)
+            lastPersistedId = 0L
+            lastPersistedAt = 0L
+            persistenceError = null
+            memoryUsedMb = 0L
+            memoryMaxMb = 0L
+            sessionId = "test-session"
+            deviceHeader = "Test device"
+            logFile = null
+            appContext = null
+            initialized = false
+            publishLocked()
+        }
+    }
 }
