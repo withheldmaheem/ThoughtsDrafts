@@ -12,7 +12,7 @@ class AppDiagnosticsTest {
 
     private fun prepare() {
         AppDiagnostics.resetForTest()
-        AppDiagnostics.setClockForTest(nanos = { nowNanos }, millis = { 10_000L })
+        AppDiagnostics.setClockForTest(nanos = { nowNanos }, millis = { 1_000L })
     }
 
     @After
