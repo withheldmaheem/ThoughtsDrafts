@@ -141,7 +141,7 @@ class MainActivity : ComponentActivity() {
                         val startedAt = SystemClock.elapsedRealtimeNanos()
                         val snapshot = notesViewModel.exportSnapshot()
                         withContext(Dispatchers.IO) { BackupService(SafDocumentStorage(contentResolver)).export(uri.toString(), snapshot, BackupFormat.MARKDOWN) }
-                        AppDiagnostics.recordBackupMetrics("MARKDOWN", "export", snapshot.notes.size, snapshot.tasks.size, false, backupFileBytes(uri), (SystemClock.elapsedRealtimeNanos() - startedAt).coerceAtLeast(0L) / 1_000_000L)
+                        AppDiagnostics.recordBackupMetrics("MARKDOWN", "export", snapshot.notes.size, snapshot.tasks.size, false, withContext(Dispatchers.IO) { backupFileBytes(uri) }, (SystemClock.elapsedRealtimeNanos() - startedAt).coerceAtLeast(0L) / 1_000_000L)
                         AppDiagnostics.recordMemorySnapshot("backup_export")
                         AppDiagnostics.flushNowAndAwait()
                         backupMessage = "Markdown backup saved."
@@ -159,7 +159,7 @@ class MainActivity : ComponentActivity() {
                         val startedAt = SystemClock.elapsedRealtimeNanos()
                         val snapshot = notesViewModel.exportSnapshot()
                         withContext(Dispatchers.IO) { BackupService(SafDocumentStorage(contentResolver)).export(uri.toString(), snapshot, BackupFormat.JSON) }
-                        AppDiagnostics.recordBackupMetrics("JSON", "export", snapshot.notes.size, snapshot.tasks.size, false, backupFileBytes(uri), (SystemClock.elapsedRealtimeNanos() - startedAt).coerceAtLeast(0L) / 1_000_000L)
+                        AppDiagnostics.recordBackupMetrics("JSON", "export", snapshot.notes.size, snapshot.tasks.size, false, withContext(Dispatchers.IO) { backupFileBytes(uri) }, (SystemClock.elapsedRealtimeNanos() - startedAt).coerceAtLeast(0L) / 1_000_000L)
                         AppDiagnostics.recordMemorySnapshot("backup_export")
                         AppDiagnostics.flushNowAndAwait()
                         backupMessage = "JSON backup saved."
@@ -177,7 +177,7 @@ class MainActivity : ComponentActivity() {
                         val startedAt = SystemClock.elapsedRealtimeNanos()
                         val snapshot = notesViewModel.exportSnapshot()
                         withContext(Dispatchers.IO) { BackupService(SafDocumentStorage(contentResolver)).export(uri.toString(), snapshot, BackupFormat.ZIP) }
-                        AppDiagnostics.recordBackupMetrics("ZIP", "export", snapshot.notes.size, snapshot.tasks.size, false, backupFileBytes(uri), (SystemClock.elapsedRealtimeNanos() - startedAt).coerceAtLeast(0L) / 1_000_000L)
+                        AppDiagnostics.recordBackupMetrics("ZIP", "export", snapshot.notes.size, snapshot.tasks.size, false, withContext(Dispatchers.IO) { backupFileBytes(uri) }, (SystemClock.elapsedRealtimeNanos() - startedAt).coerceAtLeast(0L) / 1_000_000L)
                         AppDiagnostics.recordMemorySnapshot("backup_export")
                         AppDiagnostics.flushNowAndAwait()
                         backupMessage = "ZIP backup saved."
@@ -204,7 +204,7 @@ class MainActivity : ComponentActivity() {
                                 uri.toString(), snapshot, format, passphrase
                             )
                         }
-                        AppDiagnostics.recordBackupMetrics(format.name, "export", snapshot.notes.size, snapshot.tasks.size, true, backupFileBytes(uri), (SystemClock.elapsedRealtimeNanos() - startedAt).coerceAtLeast(0L) / 1_000_000L)
+                        AppDiagnostics.recordBackupMetrics(format.name, "export", snapshot.notes.size, snapshot.tasks.size, true, withContext(Dispatchers.IO) { backupFileBytes(uri) }, (SystemClock.elapsedRealtimeNanos() - startedAt).coerceAtLeast(0L) / 1_000_000L)
                         AppDiagnostics.recordMemorySnapshot("backup_export")
                         AppDiagnostics.flushNowAndAwait()
                         backupMessage = "Encrypted backup saved. Keep the passphrase safe; it cannot be recovered."
@@ -228,7 +228,7 @@ class MainActivity : ComponentActivity() {
                     try {
                         val startedAt = SystemClock.elapsedRealtimeNanos()
                         val service = BackupService(SafDocumentStorage(contentResolver))
-                        val payloadBytes = backupFileBytes(uri)
+                        val payloadBytes = withContext(Dispatchers.IO) { backupFileBytes(uri) }
                         val snapshot = withContext(Dispatchers.IO) {
                             if (passphrase == null) service.import(uri.toString(), importFormat)
                             else service.importEncrypted(uri.toString(), importFormat, passphrase)
