@@ -221,7 +221,6 @@ fun ThoughtsDraftsAppV3(
     var searchRevealed by rememberSaveable { mutableStateOf(false) }
     var downwardSearchPullPx by remember { mutableFloatStateOf(0f) }
     var upwardSearchPullPx by remember { mutableFloatStateOf(0f) }
-    val density = LocalDensity.current
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     var sortMenuExpanded by remember { mutableStateOf(false) }
     var calendarOpen by rememberSaveable { mutableStateOf(false) }
