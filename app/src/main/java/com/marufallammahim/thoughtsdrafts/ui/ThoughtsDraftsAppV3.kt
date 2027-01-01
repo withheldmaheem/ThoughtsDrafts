@@ -1607,7 +1607,7 @@ private const val NEW_VAULT_NOTE_ID = "__new_vault_note__"
 private fun SettingsCardV3(title: String, content: @Composable ColumnScope.() -> Unit) {
     val colors = LocalThoughtsDraftsColors.current
     Column(
-        Modifier.fillMaxWidth().animateContentSize(MotionSpecs.SlideSpring).softExtruded(cornerRadius = 5.dp)
+        Modifier.fillMaxWidth().animateContentSize(MotionSpecs.ContentSpring).softExtruded(cornerRadius = 5.dp)
             .background(colors.surface, RoundedCornerShape(5.dp))
             .border(1.dp, colors.border, RoundedCornerShape(5.dp))
             .padding(12.dp),
