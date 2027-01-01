@@ -531,7 +531,7 @@ fun NoteReaderEditorScreen(
                                 Icon(Icons.Outlined.GraphicEq, contentDescription = "Audio attachment", tint = colors.ink)
                                 Spacer(Modifier.weight(1f))
                                 VoiceMemoPlaybackRowV3(memo.filePath)
-                                IconButton(onClick = { pendingMemoDeleteId = memo.id }, modifier = Modifier.size(48.dp)) {
+                                IconButton(onClick = { AppDiagnostics.recordTap("Audio", "delete_voice_memo"); pendingMemoDeleteId = memo.id }, modifier = Modifier.size(48.dp)) {
                                     Icon(Icons.Outlined.Delete, contentDescription = "Delete audio attachment", tint = colors.coral)
                                 }
                             }
@@ -887,7 +887,7 @@ fun NoteReaderEditorScreen(
             onDismissRequest = { pendingMemoDeleteId = null },
             title = { Text("Remove voice memo?") },
             text = { Text("This permanently removes the attached audio file.") },
-            confirmButton = { TextButton(onClick = { pendingMemoDeleteId = null; onDeleteAttachment(memoId) }) { Text("Remove", color = colors.coral) } },
+            confirmButton = { TextButton(onClick = { AppDiagnostics.recordTap("Audio", "confirm_delete_voice_memo"); pendingMemoDeleteId = null; onDeleteAttachment(memoId) }) { Text("Remove", color = colors.coral) } },
             dismissButton = { TextButton(onClick = { pendingMemoDeleteId = null }) { Text("Cancel") } }
         )
     }
@@ -977,6 +977,7 @@ private fun VoiceMemoPlaybackRowV3(path: String) {
             else {
                 val file = File(path)
                 try {
+                    AppDiagnostics.recordTap("Audio", "play_voice_memo")
                     playback.play(file) { playing = false }
                     playing = true
                 } catch (error: Exception) {
