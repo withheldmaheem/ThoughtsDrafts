@@ -19,6 +19,7 @@ import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -285,7 +286,6 @@ object AppDiagnostics {
         if (boundary) flushRecompositionBatch()
         record(DiagnosticsCategory.LIFE, "App", safeLabel(state), "OBSERVED", immediate = boundary)
         if (state == "ON_RESUME") ioScope.launch { recordSystemSnapshot() }
-        if (boundary) flushNow()
     }
 
     private fun flushRecompositionBatch() {
@@ -366,15 +366,18 @@ object AppDiagnostics {
     fun lastUpdatedLabel(): String = snapshot.value.lastPersistedAt.takeIf { it > 0L }?.let(::formatTime) ?: "Not saved yet"
 
     fun flushNow() {
-        synchronized(lock) {
-            flushJob?.cancel()
-            flushJob = ioScope.launch { persistSnapshot() }
-        }
+        synchronized(lock) { launchFlushLocked(immediate = true) }
     }
 
     suspend fun flushNowAndAwait() {
-        flushJob?.cancel()
+        synchronized(lock) {
+            flushJob?.cancel()
+            flushJob = null
+        }
         persistSnapshot()
+        synchronized(lock) {
+            if (hasPendingWritesLocked() && persistenceError == null) scheduleFlushLocked()
+        }
     }
 
     fun clear() {
@@ -401,12 +404,8 @@ object AppDiagnostics {
         synchronized(lock) {
             appendLocked(category, screen, action, status, durationMs, details)
             publishLocked()
-            if (immediate) {
-                flushJob?.cancel()
-                flushJob = ioScope.launch { persistSnapshot() }
-            } else {
-                scheduleFlushLocked()
-            }
+            if (immediate) launchFlushLocked(immediate = true)
+            else scheduleFlushLocked()
         }
     }
 
@@ -453,42 +452,68 @@ object AppDiagnostics {
 
     private fun scheduleFlushLocked() {
         if (!storageReady.isCompleted || flushJob?.isActive == true) return
-        flushJob = ioScope.launch {
-            delay(FLUSH_INTERVAL_MS)
-            persistSnapshot()
-        }
+        launchFlushLocked(immediate = false)
     }
 
-    private suspend fun persistSnapshot() = withContext(Dispatchers.IO) {
-        writeMutex.withLock {
-            val file = logFile ?: return@withLock
-            storageReady.await()
-            val batch = synchronized(lock) { entries.toList() }
-            try {
-                file.parentFile?.mkdirs()
-                val text = batch.joinToString("\n") { encode(it) }
-                val temp = File(file.parentFile, file.name + ".tmp")
-                val bytes = text.toByteArray(Charsets.UTF_8)
-                FileOutputStream(temp).use { output ->
-                    output.write(bytes)
-                    output.fd.sync()
-                }
-                check(temp.renameTo(file)) { "diagnostics_atomic_rename_failed" }
-                synchronized(lock) {
-                    lastPersistedId = maxOf(lastPersistedId, batch.maxOfOrNull { it.id } ?: 0L)
-                    lastPersistedAt = System.currentTimeMillis()
-                    persistenceError = null
-                    pendingClear = false
-                    publishLocked()
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                synchronized(lock) {
-                    persistenceError = error.javaClass.simpleName
-                    publishLocked()
+    private fun launchFlushLocked(immediate: Boolean) {
+        if (immediate) flushJob?.cancel()
+        else if (flushJob?.isActive == true) return
+        lateinit var scheduledJob: Job
+        scheduledJob = ioScope.launch(start = CoroutineStart.LAZY) {
+            if (!immediate) delay(FLUSH_INTERVAL_MS)
+            persistSnapshot()
+            synchronized(lock) {
+                if (flushJob === scheduledJob) {
+                    flushJob = null
+                    if (hasPendingWritesLocked() && persistenceError == null) scheduleFlushLocked()
                 }
             }
+        }
+        flushJob = scheduledJob
+        scheduledJob.start()
+    }
+
+    private fun hasPendingWritesLocked(): Boolean =
+        pendingClear || entries.any { it.id > lastPersistedId }
+
+    private suspend fun persistSnapshot() {
+        while (true) {
+            val morePending = withContext(Dispatchers.IO) {
+                writeMutex.withLock {
+                    val file = logFile ?: return@withLock false
+                    storageReady.await()
+                    val batch = synchronized(lock) { entries.toList() }
+                    try {
+                        file.parentFile?.mkdirs()
+                        val text = batch.joinToString("\n") { encode(it) }
+                        val temp = File(file.parentFile, file.name + ".tmp")
+                        val bytes = text.toByteArray(Charsets.UTF_8)
+                        FileOutputStream(temp).use { output ->
+                            output.write(bytes)
+                            output.fd.sync()
+                        }
+                        check(temp.renameTo(file)) { "diagnostics_atomic_rename_failed" }
+                        synchronized(lock) {
+                            lastPersistedId = maxOf(lastPersistedId, batch.maxOfOrNull { it.id } ?: 0L)
+                            lastPersistedAt = System.currentTimeMillis()
+                            persistenceError = null
+                            pendingClear = false
+                            publishLocked()
+                            hasPendingWritesLocked()
+                        }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        synchronized(lock) {
+                            persistenceError = error.javaClass.simpleName
+                            publishLocked()
+                        }
+                        false
+                    }
+                }
+            }
+            if (!morePending) return
+            delay(FLUSH_INTERVAL_MS)
         }
     }
 
