@@ -112,7 +112,15 @@ class NotesViewModel private constructor(
         .catch { projectsStatusState.value = ContentStatus(error = it.message ?: "Projects could not be loaded") }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    private val vaultStatusState = MutableStateFlow(ContentStatus())
+    val vaultStatus = vaultStatusState
     val vaultNotes = vaultRepository.observeDecryptedNotes()
+        .onStart { vaultStatusState.value = ContentStatus(loading = true) }
+        .onEach { vaultStatusState.value = ContentStatus(loading = false) }
+        .catch { error ->
+            vaultStatusState.value = ContentStatus(loading = false, error = "Vault notes could not be loaded")
+            AppDiagnostics.recordError("NotesViewModel", "Vault notes flow failed", error)
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun setSearchQuery(value: String) { query.value = value }
