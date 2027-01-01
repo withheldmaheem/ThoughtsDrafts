@@ -55,6 +55,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -199,6 +200,10 @@ fun ThoughtsDraftsAppV3(
     val compactFab = activeTab == V3Tab.HOME && isScrollingDown
     val fabHeight by animateDpAsState(if (compactFab) 52.dp else 56.dp, tween(180), label = "compact-home-fab-height")
     val fabWidth by animateDpAsState(if (compactFab) 52.dp else 100.dp, tween(180), label = "compact-home-fab-width")
+    val primaryFabInteraction = remember { MutableInteractionSource() }
+    val primaryFabPressed by primaryFabInteraction.collectIsPressedAsState()
+    val primaryFabScale by animateFloatAsState(if (primaryFabPressed) MotionSpecs.PressScale else 1f, if (primaryFabPressed) tween(MotionSpecs.PressMillis) else MotionSpecs.TactileSpring, label = "primary-fab-press")
+    LaunchedEffect(primaryFabPressed, preferences.haptics) { if (primaryFabPressed && preferences.haptics) hapticTick() }
     var query by rememberSaveable { mutableStateOf("") }
     var searchRevealed by rememberSaveable { mutableStateOf(false) }
     var downwardSearchPullPx by remember { mutableFloatStateOf(0f) }
@@ -579,8 +584,11 @@ fun ThoughtsDraftsAppV3(
                         }
                         Box(
                             Modifier.size(fabWidth, fabHeight)
+                                .graphicsLayer { scaleX = primaryFabScale; scaleY = primaryFabScale }
                                 .background(colors.coral, RoundedCornerShape(50))
                                 .combinedClickable(
+                                    interactionSource = primaryFabInteraction,
+                                    indication = null,
                                     onClick = { if (activeTab == V3Tab.TRANSACTION) quickAddSignal++ else openNewNote() },
                                     onLongClick = { if (activeTab == V3Tab.HOME) templatesOpen = true }
                                 ),
