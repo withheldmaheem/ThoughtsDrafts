@@ -293,7 +293,14 @@ fun ThoughtsDraftsAppV3(
             previousOffset = offset
         }
     }
+    var lastDiagnosticsTab by rememberSaveable { mutableStateOf("HOME") }
     LaunchedEffect(activeTab) {
+        val nextScreen = activeTab.name
+        if (nextScreen != lastDiagnosticsTab) {
+            AppDiagnostics.recordNav(lastDiagnosticsTab, nextScreen)
+            AppDiagnostics.recordAnim(nextScreen, "tab_transition", MotionSpecs.PageMillis.toLong())
+            lastDiagnosticsTab = nextScreen
+        }
         if (activeTab != V3Tab.HOME) {
             searchRevealed = false
             downwardSearchPullPx = 0f
@@ -341,7 +348,7 @@ fun ThoughtsDraftsAppV3(
     }
     LaunchedEffect(query) {
         delay(150)
-        viewModel.setSearchQuery(query)
+        AppDiagnostics.measureAction("Home", "search_execute") { viewModel.setSearchQuery(query) }
     }
     LaunchedEffect(query, searchFocused) {
         if (searchFocused && query.isNotBlank()) {
@@ -380,15 +387,17 @@ fun ThoughtsDraftsAppV3(
     val voiceMemos = voiceMemosFlow?.collectAsStateWithLifecycle(initialValue = emptyList())?.value ?: emptyList()
 
     fun openNewNote(category: String = "Note", initialBody: String = "", startAudioPanel: Boolean = false, projectId: String? = null) {
-        editorNoteId = null
-        editorSessionIsNew = true
-        editorSessionId = UUID.randomUUID().toString()
-        editorCategory = category
-        editorInitialBody = initialBody
-        editorInitialProjectId = projectId
-        editorStartAudio = startAudioPanel
-        editorOpen = true
-        quickActionsExpanded = false
+        AppDiagnostics.measureAction("Editor", "create_note") {
+            editorNoteId = null
+            editorSessionIsNew = true
+            editorSessionId = UUID.randomUUID().toString()
+            editorCategory = category
+            editorInitialBody = initialBody
+            editorInitialProjectId = projectId
+            editorStartAudio = startAudioPanel
+            editorOpen = true
+            quickActionsExpanded = false
+        }
     }
 
     LaunchedEffect(initialWidgetAction) {
@@ -485,8 +494,11 @@ fun ThoughtsDraftsAppV3(
                 attachments = voiceMemos,
                 vaultUnlocked = vaultUnlocked,
                 onSave = { note ->
-                    viewModel.saveNoteAndWait(note)
-                    editorNoteId = note.id
+                    AppDiagnostics.recordTap("Editor", "save_note")
+                    AppDiagnostics.measureActionSuspend("Editor", "save_note") {
+                        viewModel.saveNoteAndWait(note)
+                        editorNoteId = note.id
+                    }
                 },
                 onDelete = ::beginNoteDelete,
                 onAttach = { id, path -> viewModel.saveVoiceMemoAndWait(id, path) },
@@ -555,7 +567,12 @@ fun ThoughtsDraftsAppV3(
         Scaffold(
             containerColor = colors.canvas,
             snackbarHost = { SnackbarHost(snackbarHostState) { data -> V3UndoSnackbar(data, hapticTick) } },
-            bottomBar = { V3BottomNavigation(activeTab, preferences.haptics) { activeTab = it; filter = "All"; quickActionsExpanded = false } },
+            bottomBar = { V3BottomNavigation(activeTab, preferences.haptics) {
+                AppDiagnostics.recordTap("Navigation", "${it.name.lowercase()}_tab")
+                activeTab = it
+                filter = "All"
+                quickActionsExpanded = false
+            } },
             floatingActionButton = {
                 if (activeTab == V3Tab.HOME || activeTab == V3Tab.TRANSACTION) {
                     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -589,7 +606,10 @@ fun ThoughtsDraftsAppV3(
                                 .combinedClickable(
                                     interactionSource = primaryFabInteraction,
                                     indication = null,
-                                    onClick = { if (activeTab == V3Tab.TRANSACTION) quickAddSignal++ else openNewNote() },
+                                    onClick = {
+                                        AppDiagnostics.recordTap(if (activeTab == V3Tab.TRANSACTION) "Transactions" else "Home", if (activeTab == V3Tab.TRANSACTION) "add_transaction" else "create_note")
+                                        if (activeTab == V3Tab.TRANSACTION) quickAddSignal++ else openNewNote()
+                                    },
                                     onLongClick = { if (activeTab == V3Tab.HOME) templatesOpen = true }
                                 ),
                             contentAlignment = Alignment.Center
@@ -781,7 +801,10 @@ fun ThoughtsDraftsAppV3(
                             BatchBTodoContent(
                                 tasks = filteredTasks,
                                 status = tasksStatus,
-                                onToggle = { task, checked -> viewModel.setTaskCompleted(task.id, checked) },
+                                onToggle = { task, checked ->
+                                    AppDiagnostics.recordTap("Todos", "toggle_checklist")
+                                    AppDiagnostics.measureAction("Todos", "toggle_checklist") { viewModel.setTaskCompleted(task.id, checked) }
+                                },
                                 onSave = { viewModel.saveTask(it) },
                                 onDelete = { viewModel.deleteTask(it) }
                             )
@@ -793,7 +816,10 @@ fun ThoughtsDraftsAppV3(
                             expenseMinor = expenseMinor ?: 0L,
                             currencySymbol = preferences.currencySymbol,
                             onMonthChange = { month = it },
-                            onSave = { viewModel.saveTransaction(it) },
+                            onSave = {
+                                AppDiagnostics.recordTap("Transactions", "save_transaction")
+                                AppDiagnostics.measureAction("Transactions", "save_transaction") { viewModel.saveTransaction(it) }
+                            },
                             onDelete = ::beginTransactionDelete,
                             quickAddSignal = quickAddSignal
                         )
@@ -810,7 +836,10 @@ fun ThoughtsDraftsAppV3(
                             selectedProjectId = selectedProjectId,
                             observeActiveNoteCount = viewModel::observeActiveNoteCount,
                             status = projectsStatus,
-                            onCreate = { viewModel.createProject(it) },
+                            onCreate = {
+                                AppDiagnostics.recordTap("Projects", "add_project")
+                                AppDiagnostics.measureAction("Projects", "add_project") { viewModel.createProject(it) }
+                            },
                             onRename = { id, name -> viewModel.renameProject(id, name) },
                             onArchive = { viewModel.archiveProject(it) },
                             onUnarchive = { viewModel.unarchiveProject(it) },
@@ -839,18 +868,30 @@ fun ThoughtsDraftsAppV3(
                             onOpenArchived = { activeTab = V3Tab.HOME; filter = "Archived" },
                             vaultUnlocked = vaultUnlocked,
                             vaultMessage = vaultMessage,
-                            onVaultUnlock = onVaultUnlock,
-                            onOpenVault = { activeTab = V3Tab.SETTINGS; openVaultSection = true },
-                            onVaultLock = viewModel::lockVault,
+                            onVaultUnlock = {
+                                AppDiagnostics.recordTap("Vault", "unlock")
+                                AppDiagnostics.measureAction("Vault", "unlock") { onVaultUnlock() }
+                            },
+                            onOpenVault = { AppDiagnostics.recordTap("Vault", "open"); activeTab = V3Tab.SETTINGS; openVaultSection = true },
+                            onVaultLock = {
+                                AppDiagnostics.recordTap("Vault", "lock")
+                                AppDiagnostics.measureAction("Vault", "lock") { viewModel.lockVault() }
+                            },
                             vaultNotes = vaultNotes,
-                            onVaultSave = viewModel::saveVaultNote,
-                            onVaultDelete = viewModel::deleteVaultNote,
+                            onVaultSave = { payload, id -> AppDiagnostics.measureActionSuspend("Vault", "save_private_note") { viewModel.saveVaultNote(payload, id) } },
+                            onVaultDelete = { id -> AppDiagnostics.measureAction("Vault", "delete_private_note") { viewModel.deleteVaultNote(id) } },
                             openVaultSection = openVaultSection,
                             onCloseVault = { openVaultSection = false },
                             backupMessage = backupMessage,
                             restoreInProgress = restoreInProgress,
-                            onBackupExport = onBackupExport,
-                            onBackupImport = onBackupImport
+                            onBackupExport = { format, passphrase ->
+                                AppDiagnostics.recordTap("Backup", "export_${format.name.lowercase()}")
+                                AppDiagnostics.measureAction("Backup", "export_${format.name.lowercase()}") { onBackupExport(format, passphrase) }
+                            },
+                            onBackupImport = { format, passphrase ->
+                                AppDiagnostics.recordTap("Backup", "restore_${format.name.lowercase()}")
+                                AppDiagnostics.measureAction("Backup", "restore_${format.name.lowercase()}") { onBackupImport(format, passphrase) }
+                            }
                         )
                     }
                 }
