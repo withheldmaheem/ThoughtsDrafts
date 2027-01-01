@@ -79,7 +79,7 @@ object AppDiagnostics {
     private const val MAX_BYTES = 512 * 1024
     private const val FLUSH_INTERVAL_MS = 500L
     private val lock = Any()
-    private val sequence = AtomicLong(0L)
+    private val sequence = AtomicLong(System.currentTimeMillis() * 1_000L)
     private val entries = ArrayDeque<DiagnosticsEntry>()
     private val writeMutex = Mutex()
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -484,7 +484,9 @@ object AppDiagnostics {
         runCatching {
             val loaded = file.readLines(Charsets.UTF_8).mapNotNull(::decode).takeLast(MAX_ENTRIES)
             synchronized(lock) {
-                loaded.forEach(entries::addLast)
+                val earlyEvents = entries.toList()
+                entries.clear()
+                (loaded + earlyEvents).sortedBy { it.id }.takeLast(MAX_ENTRIES).forEach(entries::addLast)
                 lastPersistedId = loaded.maxOfOrNull { it.id } ?: 0L
                 sequence.set(maxOf(sequence.get(), lastPersistedId))
                 lastPersistedAt = file.lastModified()
