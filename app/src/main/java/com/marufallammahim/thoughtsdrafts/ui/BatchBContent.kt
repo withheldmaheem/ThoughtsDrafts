@@ -113,6 +113,7 @@ fun BatchBTodoContent(tasks: List<TaskEntity>, status: ContentStatus, onToggle: 
     // Persist immediately; the visual transition follows Room state and cannot be
     // stranded by a tab switch cancelling a composable-scoped delay.
     fun toggleTask(task: TaskEntity, checked: Boolean) {
+        AppDiagnostics.recordTap("Todos", "toggle_checklist")
         onToggle(task, checked)
     }
     val dueDateFormat = remember { java.text.SimpleDateFormat("MMM d", Locale.getDefault()) }
@@ -135,7 +136,7 @@ fun BatchBTodoContent(tasks: List<TaskEntity>, status: ContentStatus, onToggle: 
         }
         BatchBStatus(status)
         if (tasks.isEmpty() && !status.loading && status.error == null) Text("No tasks yet. Add one above.", color = colors.mutedInk)
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 90.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(tasks, key = { it.id }, contentType = { "task" }) { task ->
                 val displayChecked = task.completed
                 val strikeProgress by animateFloatAsState(if (displayChecked) 1f else 0f, tween(MotionSpecs.CheckboxMillis), label = "todo-strike")
@@ -161,7 +162,7 @@ fun BatchBTodoContent(tasks: List<TaskEntity>, status: ContentStatus, onToggle: 
                         textDecoration = TextDecoration.None)
                     val badge = if (task.completed) "Done" else if (overdue) "Overdue" else task.dueAt?.let { dueDateFormat.format(Date(it)) } ?: "P${task.priority}"
                     Box(Modifier.background(if (colors.isAmoled) colors.surface.copy(alpha = .75f) else Color.White.copy(alpha = .32f), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 4.dp)) {
-                        Text(badge, color = colors.ink, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                        Text(badge, color = colors.ink, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                     Box {
                         IconButton(onClick = { menuTaskId = task.id }, modifier = Modifier.size(48.dp)) {
@@ -261,7 +262,7 @@ fun BatchBProjectContent(
         BatchBStatus(status)
         if (projects.isEmpty() && !status.loading && status.error == null) Text("No projects yet.", color = colors.mutedInk)
         val recentDateFormat = remember { DateFormat.getDateTimeInstance() }
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 90.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             item(key = "project-grid") {
                 AnimatedVisibility(visible = selectedProjectId == null, enter = slideInHorizontally(tween(180)) { -it / 5 } + fadeIn(tween(180)), exit = slideOutHorizontally(tween(160)) { -it } + fadeOut(tween(140))) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -366,7 +367,7 @@ fun BatchBProjectContent(
                             }
                             projectNotes.forEach { note ->
                                 TextButton(onClick = { onOpen(note) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                                    Text(if (hidePreviews) "Private note" else note.title.ifBlank { "Untitled" }, Modifier.fillMaxWidth(), color = colors.ink)
+                                    Text(if (hidePreviews) "Private note" else note.title.ifBlank { "Untitled" }, Modifier.fillMaxWidth(), color = colors.ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                 }
                             }
                         }
@@ -383,7 +384,7 @@ fun BatchBProjectContent(
                     .padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.Description, contentDescription = "Note file", tint = colors.mutedInk, modifier = Modifier.size(18.dp))
                     Column(Modifier.weight(1f).padding(start = 9.dp)) {
-                        Text(if (hidePreviews) "Private note" else note.title.ifBlank { "Untitled" }, color = colors.ink, maxLines = 1)
+                        Text(if (hidePreviews) "Private note" else note.title.ifBlank { "Untitled" }, color = colors.ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         Text(recentDateFormat.format(Date(note.updatedAt)), color = colors.mutedInk, style = MaterialTheme.typography.labelSmall)
                     }
                 }
@@ -483,7 +484,7 @@ fun BatchBEditorContent(note: NoteEntity?, category: String, sessionKey: String,
                     Box(Modifier.background(if (colors.isAmoled) colors.surface else listOf(colors.mustard, colors.coral, colors.teal)[index % 3], RoundedCornerShape(50))
                         .border(1.dp, if (colors.isAmoled) colors.border else Color.Transparent, RoundedCornerShape(50))
                         .padding(horizontal = 7.dp, vertical = 4.dp)) {
-                        Text("#$tag", color = colors.ink, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                        Text("#$tag", color = colors.ink, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                 }
             }
