@@ -143,6 +143,7 @@ class MainActivity : ComponentActivity() {
                         withContext(Dispatchers.IO) { BackupService(SafDocumentStorage(contentResolver)).export(uri.toString(), snapshot, BackupFormat.MARKDOWN) }
                         AppDiagnostics.recordBackupMetrics("MARKDOWN", "export", snapshot.notes.size, snapshot.tasks.size, false, backupFileBytes(uri), (SystemClock.elapsedRealtimeNanos() - startedAt).coerceAtLeast(0L) / 1_000_000L)
                         AppDiagnostics.recordMemorySnapshot("backup_export")
+                        AppDiagnostics.flushNowAndAwait()
                         backupMessage = "Markdown backup saved."
                     } catch (error: CancellationException) { throw error } catch (error: Exception) {
                         AppDiagnostics.recordError("Backup", "Markdown export failed", error)
@@ -160,6 +161,7 @@ class MainActivity : ComponentActivity() {
                         withContext(Dispatchers.IO) { BackupService(SafDocumentStorage(contentResolver)).export(uri.toString(), snapshot, BackupFormat.JSON) }
                         AppDiagnostics.recordBackupMetrics("JSON", "export", snapshot.notes.size, snapshot.tasks.size, false, backupFileBytes(uri), (SystemClock.elapsedRealtimeNanos() - startedAt).coerceAtLeast(0L) / 1_000_000L)
                         AppDiagnostics.recordMemorySnapshot("backup_export")
+                        AppDiagnostics.flushNowAndAwait()
                         backupMessage = "JSON backup saved."
                     } catch (error: CancellationException) { throw error } catch (error: Exception) {
                         AppDiagnostics.recordError("Backup", "JSON export failed", error)
@@ -177,6 +179,7 @@ class MainActivity : ComponentActivity() {
                         withContext(Dispatchers.IO) { BackupService(SafDocumentStorage(contentResolver)).export(uri.toString(), snapshot, BackupFormat.ZIP) }
                         AppDiagnostics.recordBackupMetrics("ZIP", "export", snapshot.notes.size, snapshot.tasks.size, false, backupFileBytes(uri), (SystemClock.elapsedRealtimeNanos() - startedAt).coerceAtLeast(0L) / 1_000_000L)
                         AppDiagnostics.recordMemorySnapshot("backup_export")
+                        AppDiagnostics.flushNowAndAwait()
                         backupMessage = "ZIP backup saved."
                     } catch (error: CancellationException) { throw error } catch (error: Exception) {
                         AppDiagnostics.recordError("Backup", "ZIP export failed", error)
@@ -203,6 +206,7 @@ class MainActivity : ComponentActivity() {
                         }
                         AppDiagnostics.recordBackupMetrics(format.name, "export", snapshot.notes.size, snapshot.tasks.size, true, backupFileBytes(uri), (SystemClock.elapsedRealtimeNanos() - startedAt).coerceAtLeast(0L) / 1_000_000L)
                         AppDiagnostics.recordMemorySnapshot("backup_export")
+                        AppDiagnostics.flushNowAndAwait()
                         backupMessage = "Encrypted backup saved. Keep the passphrase safe; it cannot be recovered."
                     } catch (error: CancellationException) { throw error } catch (error: Exception) {
                         AppDiagnostics.recordError("Backup", "Encrypted export failed", error)
@@ -231,6 +235,7 @@ class MainActivity : ComponentActivity() {
                         }
                         AppDiagnostics.recordBackupMetrics(importFormat.name, "restore", snapshot.notes.size, snapshot.tasks.size, passphrase != null, payloadBytes, (SystemClock.elapsedRealtimeNanos() - startedAt).coerceAtLeast(0L) / 1_000_000L)
                         AppDiagnostics.recordMemorySnapshot("backup_import")
+                        AppDiagnostics.flushNowAndAwait()
                         pendingRestoreSnapshot = snapshot
                         restorePreview = notesViewModel.previewRestore(snapshot)
                         backupMessage = "Review the restore summary before applying changes."
