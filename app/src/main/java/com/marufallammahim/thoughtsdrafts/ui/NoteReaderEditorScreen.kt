@@ -204,6 +204,10 @@ fun NoteReaderEditorScreen(
         val activity = context.findActivityForVoicePermission()
         voicePermissionPermanentlyDenied = !granted && activity != null &&
             !ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.RECORD_AUDIO)
+        AppDiagnostics.recordAudioMetrics(
+            "permission_result",
+            if (granted) "granted" else if (voicePermissionPermanentlyDenied) "permanently_denied" else "denied"
+        )
         if (granted) {
             voicePermissionPermanentlyDenied = false
             showAudioPanel = true
@@ -216,6 +220,10 @@ fun NoteReaderEditorScreen(
             showAudioPanel = true
         } else {
             voicePermissionDenied = false
+            AppDiagnostics.recordAudioMetrics(
+                "permission_request",
+                if (voicePermissionPermanentlyDenied) "permanently_denied" else "denied"
+            )
             try {
                 microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
             } catch (error: Exception) {
