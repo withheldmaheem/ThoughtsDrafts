@@ -891,18 +891,12 @@ fun ThoughtsDraftsAppV3(
                             onOpenArchived = { activeTab = V3Tab.HOME; filter = "Archived" },
                             vaultUnlocked = vaultUnlocked,
                             vaultMessage = vaultMessage,
-                            onVaultUnlock = {
-                                AppDiagnostics.recordTap("Vault", "unlock")
-                                AppDiagnostics.measureAction("Vault", "unlock") { onVaultUnlock() }
-                            },
+                            onVaultUnlock = onVaultUnlock,
                             onOpenVault = { AppDiagnostics.recordTap("Vault", "open"); activeTab = V3Tab.SETTINGS; openVaultSection = true },
-                            onVaultLock = {
-                                AppDiagnostics.recordTap("Vault", "lock")
-                                AppDiagnostics.measureAction("Vault", "lock") { viewModel.lockVault() }
-                            },
+                            onVaultLock = viewModel::lockVault,
                             vaultNotes = vaultNotes,
-                            onVaultSave = { payload, id -> AppDiagnostics.measureActionSuspend("Vault", "save_private_note") { viewModel.saveVaultNote(payload, id) } },
-                            onVaultDelete = { id -> AppDiagnostics.measureActionSuspend("Vault", "delete_private_note") { viewModel.deleteVaultNote(id) } },
+                            onVaultSave = viewModel::saveVaultNote,
+                            onVaultDelete = viewModel::deleteVaultNote,
                             openVaultSection = openVaultSection,
                             onCloseVault = { openVaultSection = false },
                             backupMessage = backupMessage,
@@ -1320,11 +1314,11 @@ private fun V3SettingsContent(
                 ToggleLineV3("Biometric lock", preferences.biometricLock) { checked -> onChange { it.copy(biometricLock = checked) } }
                 ToggleLineV3("Hide previews", preferences.hidePreviews) { checked -> onChange { it.copy(hidePreviews = checked) } }
                 if (!vaultUnlocked) {
-                    Button(elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp), onClick = onVaultUnlock, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Unlock Vault") }
+                    Button(elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp), onClick = { AppDiagnostics.recordTap("Vault", "unlock"); onVaultUnlock() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Unlock Vault") }
                 } else {
                     Text("Vault unlocked · " + vaultNotes.size + " encrypted notes", color = colors.mutedInk)
-                    Button(elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp), onClick = onOpenVault, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Open Vault Notes") }
-                    TextButton(onClick = onVaultLock, modifier = Modifier.heightIn(min = 48.dp)) { Text("Lock Vault") }
+                    Button(elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp), onClick = { AppDiagnostics.recordTap("Vault", "open"); onOpenVault() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Open Vault Notes") }
+                    TextButton(onClick = { AppDiagnostics.recordTap("Vault", "lock"); onVaultLock() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Lock Vault") }
                 }
                 vaultMessage?.let { Text(it, color = colors.mutedInk) }
             }
