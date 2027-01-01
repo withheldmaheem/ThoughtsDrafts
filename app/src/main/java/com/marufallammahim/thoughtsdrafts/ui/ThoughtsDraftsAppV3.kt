@@ -576,7 +576,7 @@ fun ThoughtsDraftsAppV3(
                             }
                         }
                         Box(
-                            Modifier.size(fabWidth, fabHeight).softExtruded(cornerRadius = 28.dp)
+                            Modifier.size(fabWidth, fabHeight)
                                 .background(colors.coral, RoundedCornerShape(50))
                                 .combinedClickable(
                                     onClick = { if (activeTab == V3Tab.TRANSACTION) quickAddSignal++ else openNewNote() },
