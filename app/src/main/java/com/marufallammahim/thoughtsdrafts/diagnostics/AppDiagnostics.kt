@@ -87,6 +87,8 @@ object AppDiagnostics {
     @Volatile private var appContext: Context? = null
     @Volatile private var flushJob: Job? = null
     @Volatile private var lastFrameRecordAt = 0L
+    internal var nanoTimeSource: () -> Long = { SystemClock.elapsedRealtimeNanos() }
+    internal var elapsedMillisSource: () -> Long = { SystemClock.elapsedRealtime() }
     @Volatile private var lastRecomposeFlushAt = 0L
     private val recomposeCounts = LinkedHashMap<String, Long>()
     private var lastPersistedId = 0L
@@ -152,7 +154,7 @@ object AppDiagnostics {
     }
 
     fun <T> measureAction(screen: String, actionName: String, block: () -> T): T {
-        val start = SystemClock.elapsedRealtimeNanos()
+        val start = nanoTimeSource()
         try {
             val result = block()
             recordMeasured(screen, actionName, "SUCCESS", elapsedMs(start))
@@ -191,7 +193,7 @@ object AppDiagnostics {
     fun recordFrameDuration(durationNanos: Long) {
         val durationMs = durationNanos / 1_000_000L
         if (durationMs <= 32L) return
-        val now = SystemClock.elapsedRealtime()
+        val now = elapsedMillisSource()
         if (now - lastFrameRecordAt < 1_000L) return
         lastFrameRecordAt = now
         record(DiagnosticsCategory.FRAME, "Window", "slow_frame", "JANK", durationMs, "threshold_ms=32")
@@ -452,7 +454,7 @@ object AppDiagnostics {
         value.replace(Regex("[^A-Za-z0-9_.:/ -]"), "_").replace(Regex("\\s+"), "_").take(80).ifBlank { "unknown" }
 
     private fun elapsedMs(startNanos: Long): Long =
-        ((SystemClock.elapsedRealtimeNanos() - startNanos).coerceAtLeast(0L) / 1_000_000L)
+        ((nanoTimeSource() - startNanos).coerceAtLeast(0L) / 1_000_000L)
 
     private fun formatTime(time: Long): String =
         SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(time))
@@ -467,7 +469,7 @@ object AppDiagnostics {
         }
     }
 
-    internal fun resetForTest() {
+    internal fun setClockForTest(nanos: () -> Long, millis: () -> Long = { 0L }) {\n        nanoTimeSource = nanos\n        elapsedMillisSource = millis\n    }\n\n    internal fun resetForTest() {
         synchronized(lock) {
             flushJob?.cancel()
             entries.clear()
@@ -478,6 +480,8 @@ object AppDiagnostics {
             persistenceError = null
             memoryUsedMb = 0L
             memoryMaxMb = 0L
+            nanoTimeSource = { SystemClock.elapsedRealtimeNanos() }
+            elapsedMillisSource = { SystemClock.elapsedRealtime() }
             sessionId = "test-session"
             deviceHeader = "Test device"
             logFile = null
