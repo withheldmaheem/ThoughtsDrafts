@@ -7,7 +7,6 @@ class ThoughtsDraftsApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         AppDiagnostics.init(this)
-        AppDiagnostics.recordEvent("App", "Started")
     }
 
     override fun onTrimMemory(level: Int) {
