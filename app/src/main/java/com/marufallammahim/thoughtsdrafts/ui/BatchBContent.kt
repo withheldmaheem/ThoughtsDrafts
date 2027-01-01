@@ -118,7 +118,7 @@ fun BatchBTodoContent(tasks: List<TaskEntity>, status: ContentStatus, onToggle: 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             PaperInput(title, { title = it }, Modifier.weight(1f), "Task title")
-            Button(enabled = title.isNotBlank(), onClick = {
+            Button(elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp), enabled = title.isNotBlank(), onClick = {
                 val old = editing
                 onSave(TaskEntity(old?.id ?: UUID.randomUUID().toString(), title.trim(), old?.completed ?: false, priority, dueAt, category))
                 title = ""; category = "Personal"; priority = 1; dueAt = null; editing = null
@@ -255,7 +255,7 @@ fun BatchBProjectContent(
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             PaperInput(name, { name = it }, Modifier.weight(1f), "Project name")
-            Button(enabled = name.isNotBlank(), onClick = { val old = editing; if (old == null) onCreate(name) else onRename(old.id, name); name = ""; editing = null }) { Text(if (editing == null) "Create" else "Rename") }
+            Button(elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp), enabled = name.isNotBlank(), onClick = { val old = editing; if (old == null) onCreate(name) else onRename(old.id, name); name = ""; editing = null }) { Text(if (editing == null) "Create" else "Rename") }
         }
         BatchBStatus(status)
         if (projects.isEmpty() && !status.loading && status.error == null) Text("No projects yet.", color = colors.mutedInk)
@@ -355,7 +355,7 @@ fun BatchBProjectContent(
                                 Box(Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                         Text("No notes in this project", color = colors.mutedInk)
-                                        Button(onClick = onCreateNote, modifier = Modifier.heightIn(min = 48.dp)) { Text("Add note") }
+                                        Button(elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp), onClick = onCreateNote, modifier = Modifier.heightIn(min = 48.dp)) { Text("Add note") }
                                     }
                                 }
                             }
@@ -514,7 +514,7 @@ fun BatchBEditorContent(note: NoteEntity?, category: String, sessionKey: String,
                 } }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = {
+                Button(elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp), onClick = {
                     val now = System.currentTimeMillis()
                     onSave(NoteEntity(note?.id ?: draftId, title.trim().ifBlank { "Untitled" }, body, category, projectId, pinned, archived, note?.createdAt ?: now, now, tags.trim()))
                 }, modifier = Modifier.weight(1f), enabled = title.isNotBlank() || body.isNotBlank()) { Text("Save note") }
