@@ -77,7 +77,7 @@ fun Modifier.paperPress(
     }
     return graphicsLayer { scaleX = scale; scaleY = scale }.clickable(
         interactionSource = interaction,
-        indication = ripple(),
+        indication = null,
         onClick = onClick
     )
 }
