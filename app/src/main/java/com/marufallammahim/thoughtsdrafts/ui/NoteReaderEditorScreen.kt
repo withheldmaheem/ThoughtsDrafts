@@ -149,6 +149,7 @@ fun NoteReaderEditorScreen(
     onTagClick: (String) -> Unit = {}
 ) {
     val colors = LocalThoughtsDraftsColors.current
+    SideEffect { AppDiagnostics.recordRecompose("NoteReaderEditorScreen") }
     val modeShiftPx = with(androidx.compose.ui.platform.LocalDensity.current) { 8.dp.roundToPx() }
     val context = LocalContext.current
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
