@@ -450,6 +450,7 @@ fun NoteReaderEditorScreen(
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         IconButton(onClick = {
+                            AppDiagnostics.recordTap("Editor", "undo")
                             scope.launch { undoNudge.animateTo(-4f, tween(60)); undoNudge.animateTo(0f, tween(60)) }
                             val previous = history.undo(); historyEntries = previous.entries; historyIndex = previous.index
                             val cursor = bodyValue.selection.start.coerceIn(0, previous.current.length)
@@ -459,6 +460,7 @@ fun NoteReaderEditorScreen(
                             Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = "Undo", tint = colors.ink.copy(alpha = undoAlpha), modifier = Modifier.graphicsLayer { translationX = undoNudge.value.dp.toPx() })
                         }
                         IconButton(onClick = {
+                            AppDiagnostics.recordTap("Editor", "redo")
                             scope.launch { redoNudge.animateTo(4f, tween(60)); redoNudge.animateTo(0f, tween(60)) }
                             val next = history.redo(); historyEntries = next.entries; historyIndex = next.index
                             val cursor = bodyValue.selection.start.coerceIn(0, next.current.length)
