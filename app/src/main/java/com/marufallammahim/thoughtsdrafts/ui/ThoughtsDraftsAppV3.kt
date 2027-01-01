@@ -179,6 +179,7 @@ fun ThoughtsDraftsAppV3(
     val searchFocused by focusInteraction.collectIsFocusedAsState()
     val searchBorderColor by animateColorAsState(if (searchFocused) colors.mustard else colors.border, tween(MotionSpecs.SearchMillis), label = "search-border-color")
     val searchBorderWidth by animateDpAsState(if (searchFocused) 1.5.dp else 1.dp, tween(MotionSpecs.SearchMillis), label = "search-border-width")
+    val searchFillColor by animateColorAsState(if (searchFocused) colors.paper else colors.surface, tween(MotionSpecs.SearchMillis), label = "search-fill-color")
     val notes by viewModel.notes.collectAsStateWithLifecycle()
     val archivedNotes by viewModel.archivedNotes.collectAsStateWithLifecycle()
     val tasks by viewModel.tasks.collectAsStateWithLifecycle()
@@ -648,7 +649,7 @@ fun ThoughtsDraftsAppV3(
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(
                             Modifier.fillMaxWidth().height(48.dp)
-                                .background(colors.surface, RoundedCornerShape(10.dp))
+                                .background(searchFillColor, RoundedCornerShape(10.dp))
                                 .border(searchBorderWidth, searchBorderColor, RoundedCornerShape(10.dp))
                                 .padding(horizontal = 6.dp),
                             verticalAlignment = Alignment.CenterVertically
