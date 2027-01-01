@@ -125,6 +125,7 @@ import com.marufallammahim.thoughtsdrafts.security.VaultNotePayload
 import com.marufallammahim.thoughtsdrafts.BuildConfig
 import androidx.compose.ui.platform.LocalContext
 import com.marufallammahim.thoughtsdrafts.ui.components.MotionSpecs
+import com.marufallammahim.thoughtsdrafts.ui.components.SkeletonRows
 import com.marufallammahim.thoughtsdrafts.ui.components.rememberHapticTick
 import com.marufallammahim.thoughtsdrafts.ui.components.calmSelectionPop
 import com.marufallammahim.thoughtsdrafts.ui.components.navSelectionScale
@@ -1057,13 +1058,7 @@ private fun HomeNotes(
         }
     }
     if (notes.isEmpty() && notesLoading) {
-        Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            repeat(3) { index ->
-                val pulse = rememberInfiniteTransition(label = "home-skeleton-$index")
-                val alpha by pulse.animateFloat(0.35f, 0.72f, infiniteRepeatable(tween(900, delayMillis = index * 100), RepeatMode.Reverse), label = "home-skeleton-alpha")
-                Box(Modifier.fillMaxWidth().height(if (index == 0) 128.dp else 100.dp).background(colors.paper.copy(alpha = alpha), RoundedCornerShape(8.dp)).border(1.dp, colors.border, RoundedCornerShape(8.dp)))
-            }
-        }
+        SkeletonRows(count = 3, modifier = Modifier.fillMaxSize().padding(16.dp))
     } else if (notes.isEmpty() && !notesLoading) {
         val infinite = rememberInfiniteTransition(label = "empty-state-breathe")
         val floatY by infinite.animateFloat(
