@@ -82,6 +82,7 @@ object AppDiagnostics {
     private val lock = Any()
     private val sequence = AtomicLong(System.currentTimeMillis() * 1_000L)
     private val entries = ArrayDeque<DiagnosticsEntry>()
+    private var ringEncodedBytes = 0
     private val writeMutex = Mutex()
     private val storageReady = CompletableDeferred<Unit>()
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -375,6 +376,7 @@ object AppDiagnostics {
     fun clear() {
         synchronized(lock) {
             entries.clear()
+            ringEncodedBytes = 0
             lastPersistedId = 0L
             persistenceError = null
             pendingClear = true
@@ -424,7 +426,11 @@ object AppDiagnostics {
             details = details.replace(Regex("[\\r\\n]+"), " ").take(2_000)
         )
         entries.addLast(entry)
-        while (entries.size > MAX_ENTRIES || encodedSizeLocked() > MAX_BYTES) entries.removeFirst()
+        ringEncodedBytes += encode(entry).toByteArray(Charsets.UTF_8).size + 1
+        while (entries.size > MAX_ENTRIES || ringEncodedBytes > MAX_BYTES) {
+            val removed = entries.removeFirst()
+            ringEncodedBytes -= encode(removed).toByteArray(Charsets.UTF_8).size + 1
+        }
     }
 
     private fun publishLocked() {
@@ -463,10 +469,7 @@ object AppDiagnostics {
                     output.write(bytes)
                     output.fd.sync()
                 }
-                if (!temp.renameTo(file)) {
-                    file.delete()
-                    check(temp.renameTo(file)) { "diagnostics_atomic_rename_failed" }
-                }
+                check(temp.renameTo(file)) { "diagnostics_atomic_rename_failed" }
                 synchronized(lock) {
                     lastPersistedId = maxOf(lastPersistedId, batch.maxOfOrNull { it.id } ?: 0L)
                     lastPersistedAt = System.currentTimeMillis()
@@ -494,6 +497,11 @@ object AppDiagnostics {
                 val earlyEvents = entries.toList()
                 entries.clear()
                 (loaded + earlyEvents).sortedBy { it.id }.takeLast(MAX_ENTRIES).forEach(entries::addLast)
+                ringEncodedBytes = entries.sumOf { encode(it).toByteArray(Charsets.UTF_8).size + 1 }
+                while (ringEncodedBytes > MAX_BYTES && entries.isNotEmpty()) {
+                    val removed = entries.removeFirst()
+                    ringEncodedBytes -= encode(removed).toByteArray(Charsets.UTF_8).size + 1
+                }
                 lastPersistedId = loaded.maxOfOrNull { it.id } ?: 0L
                 sequence.set(maxOf(sequence.get(), lastPersistedId))
                 lastPersistedAt = file.lastModified()
@@ -525,8 +533,6 @@ object AppDiagnostics {
             status = dec(p[6]), durationMs = p[7].takeIf(String::isNotBlank)?.toLong(), details = dec(p[8])
         )
     }.getOrNull()
-
-    private fun encodedSizeLocked(): Int = entries.sumOf { encode(it).toByteArray(Charsets.UTF_8).size + 1 }
 
     private fun buildDeviceHeader(context: Context): String {
         val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
@@ -574,6 +580,7 @@ object AppDiagnostics {
         synchronized(lock) {
             flushJob?.cancel()
             entries.clear()
+            ringEncodedBytes = 0
             recomposeCounts.clear()
             sequence.set(0L)
             lastPersistedId = 0L
