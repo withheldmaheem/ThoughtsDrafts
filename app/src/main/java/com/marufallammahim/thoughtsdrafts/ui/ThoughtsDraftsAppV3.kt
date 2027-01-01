@@ -7,6 +7,7 @@ import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import com.marufallammahim.thoughtsdrafts.diagnostics.AppDiagnostics
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.expandVertically
@@ -1303,11 +1304,18 @@ private fun V3SettingsContent(
         }
         item {
             var diagnosticReport by remember { mutableStateOf(AppDiagnostics.readReport()) }
+            var diagnosticsExpanded by rememberSaveable { mutableStateOf(false) }
+            var diagnosticsCopied by remember { mutableStateOf(false) }
             val clipboard = LocalClipboard.current
             val clipboardScope = rememberCoroutineScope()
             val latestUpdated = AppDiagnostics.lastUpdatedLabel()
             SettingsCardV3("Diagnostics & Crash Log (Test)") {
                 Text("${AppDiagnostics.entryCount()} entries · Updated $latestUpdated", color = colors.mutedInk, style = MaterialTheme.typography.labelSmall)
+                TextButton(onClick = { diagnosticsExpanded = !diagnosticsExpanded }, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
+                    Text(if (diagnosticsExpanded) "Hide diagnostics" else "Show diagnostics", color = colors.ink)
+                }
+                AnimatedVisibility(visible = diagnosticsExpanded, enter = expandVertically(tween(180)) + fadeIn(tween(160)), exit = shrinkVertically(tween(140)) + fadeOut(tween(120))) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(
                     Modifier.fillMaxWidth().heightIn(min = 90.dp, max = 190.dp)
                         .background(colors.paper, RoundedCornerShape(6.dp))
@@ -1328,13 +1336,19 @@ private fun V3SettingsContent(
                         clipboardScope.launch {
                             try {
                                 clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("ThoughtsDrafts diagnostics", diagnosticReport)))
+                                diagnosticsCopied = true
+                                clipboardScope.launch { delay(1_400); diagnosticsCopied = false }
                                 Toast.makeText(context, "Diagnostic log copied", Toast.LENGTH_SHORT).show()
                             } catch (error: Exception) {
                                 AppDiagnostics.recordError("Settings", "Could not copy diagnostic report", error)
                                 Toast.makeText(context, "Unable to copy diagnostic log", Toast.LENGTH_SHORT).show()
                             }
                         }
-                    }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Copy Log") }
+                    }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                        AnimatedContent(targetState = diagnosticsCopied, transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(100)) }, label = "diagnostics-copy-feedback") { copied ->
+                            Text(if (copied) "Copied" else "Copy Log")
+                        }
+                    }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     OutlinedButton(onClick = {
@@ -1353,6 +1367,8 @@ private fun V3SettingsContent(
                         AppDiagnostics.clear()
                         diagnosticReport = ""
                     }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Clear Log") }
+                }
+                }
                 }
             }
         }
@@ -1584,7 +1600,7 @@ private const val NEW_VAULT_NOTE_ID = "__new_vault_note__"
 private fun SettingsCardV3(title: String, content: @Composable ColumnScope.() -> Unit) {
     val colors = LocalThoughtsDraftsColors.current
     Column(
-        Modifier.fillMaxWidth().softExtruded(cornerRadius = 5.dp)
+        Modifier.fillMaxWidth().animateContentSize(MotionSpecs.SlideSpring).softExtruded(cornerRadius = 5.dp)
             .background(colors.surface, RoundedCornerShape(5.dp))
             .border(1.dp, colors.border, RoundedCornerShape(5.dp))
             .padding(12.dp),
