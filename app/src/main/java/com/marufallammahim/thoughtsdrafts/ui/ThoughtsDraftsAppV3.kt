@@ -1496,6 +1496,10 @@ private fun V3VaultScreen(
 ) {
     val colors = LocalThoughtsDraftsColors.current
     val scope = rememberCoroutineScope()
+    LaunchedEffect(vaultUnlocked) {
+        if (vaultUnlocked) delay(MotionSpecs.VaultRevealMillis.toLong())
+        AppDiagnostics.recordAnim("Vault", if (vaultUnlocked) "reveal" else "secure_hide", if (vaultUnlocked) MotionSpecs.VaultRevealMillis.toLong() else 0L)
+    }
     var search by rememberSaveable { mutableStateOf("") }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     var title by rememberSaveable { mutableStateOf("") }
@@ -1538,14 +1542,14 @@ private fun V3VaultScreen(
 
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 48.dp)) { Text("Back") }
+            TextButton(onClick = { AppDiagnostics.recordTap("Vault", "back"); onBack() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Back") }
             Text("Vault Notes", Modifier.weight(1f), color = colors.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            if (vaultUnlocked) TextButton(onClick = onLock, modifier = Modifier.heightIn(min = 48.dp)) { Text("Lock") }
+            if (vaultUnlocked) TextButton(onClick = { AppDiagnostics.recordTap("Vault", "lock"); onLock() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Lock") }
         }
         if (!vaultUnlocked) {
             Spacer(Modifier.height(24.dp))
             Text("Your private notes are encrypted and hidden while the Vault is locked.", color = colors.mutedInk)
-            Button(elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp), onClick = onUnlock, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Unlock Vault") }
+            Button(elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp), onClick = { AppDiagnostics.recordTap("Vault", "unlock"); onUnlock() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Unlock Vault") }
             vaultMessage?.let { Text(it, color = colors.mutedInk) }
         }
         AnimatedVisibility(
@@ -1610,7 +1614,8 @@ private fun V3VaultScreen(
                             try {
                                 val richBody = if (!bodyChanged && originalBodyDocument.isNotBlank()) originalBodyDocument else withContext(Dispatchers.Default) { RichNoteDocument.fromMarkdown(body).encode() }
                                 val encryptedPayloadInput = withContext(Dispatchers.Default) { VaultNotePayload.encode(title, richBody, tags) }
-                                onSave(encryptedPayloadInput, editingId?.takeUnless { it == NEW_VAULT_NOTE_ID })
+                                AppDiagnostics.recordTap("Vault", "save_private_note")
+                                AppDiagnostics.measureActionSuspend("Vault", "save_private_note") { onSave(encryptedPayloadInput, editingId?.takeUnless { it == NEW_VAULT_NOTE_ID }) }
                                 editingId = null
                                 title = ""
                                 tags = ""
@@ -1632,7 +1637,10 @@ private fun V3VaultScreen(
             }
         } else {
             OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Search private notes") })
-            Button(elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp), onClick = { editingId = NEW_VAULT_NOTE_ID; title = ""; tags = ""; bodyValue = TextFieldValue(""); bodyHistory = EditorTextHistory(""); originalBodyDocument = ""; bodyChanged = false; actionError = null }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("New private note") }
+            Button(elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp), onClick = {
+                AppDiagnostics.recordTap("Vault", "create_private_note")
+                editingId = NEW_VAULT_NOTE_ID; title = ""; tags = ""; bodyValue = TextFieldValue(""); bodyHistory = EditorTextHistory(""); originalBodyDocument = ""; bodyChanged = false; actionError = null
+            }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("New private note") }
             if (vaultDecoding) {
                 SkeletonRows(count = 4, modifier = Modifier.fillMaxWidth().weight(1f))
             } else if (vaultNotes.isEmpty()) {
@@ -1660,6 +1668,7 @@ private fun V3VaultScreen(
                             if (decoded?.tags.orEmpty().isNotBlank()) Text(decoded?.tags.orEmpty(), color = colors.mutedInk, fontSize = 11.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 TextButton(enabled = decoded != null, onClick = {
+                                    AppDiagnostics.recordTap("Vault", "edit_private_note")
                                     scope.launch {
                                         val restoredBody = withContext(Dispatchers.Default) {
                                             decoded?.body?.let { RichNoteDocument.toPlainText(it) }.orEmpty()
@@ -1674,7 +1683,7 @@ private fun V3VaultScreen(
                                         actionError = null
                                     }
                                 }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Edit") }
-                                TextButton(onClick = { deleteId = note.id }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Delete", color = colors.coral) }
+                                TextButton(onClick = { AppDiagnostics.recordTap("Vault", "delete_private_note"); deleteId = note.id }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Delete", color = colors.coral) }
                             }
                         }
                     }
@@ -1695,7 +1704,7 @@ private fun V3VaultScreen(
                 TextButton(onClick = {
                     deleteId = null
                     scope.launch {
-                        try { onDelete(id) }
+                        try { AppDiagnostics.measureActionSuspend("Vault", "delete_private_note") { onDelete(id) } }
                         catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
                         catch (error: Exception) {
                             AppDiagnostics.recordError("Vault", "Private note delete failed", error)
