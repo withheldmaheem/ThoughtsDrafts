@@ -1391,6 +1391,10 @@ private fun V3SettingsContent(
                 if (selectedDiagnosticFilter == "ALL") diagnosticSnapshot.entries
                 else diagnosticSnapshot.entries.filter { it.category.name == selectedDiagnosticFilter }
             }
+            val reportCategory = remember(selectedDiagnosticFilter) {
+                if (selectedDiagnosticFilter == "ALL") null
+                else com.marufallammahim.thoughtsdrafts.diagnostics.DiagnosticsCategory.valueOf(selectedDiagnosticFilter)
+            }
             SettingsCardV3("Live Diagnostics") {
                 Text(
                     "${diagnosticSnapshot.totalEvents} events · ${diagnosticSnapshot.errorCount} errors/crashes · ${diagnosticSnapshot.slowCount} slow actions",
@@ -1458,7 +1462,7 @@ private fun V3SettingsContent(
                                     clipboardScope.launch {
                                         try {
                                             AppDiagnostics.flushNowAndAwait()
-                                            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("ThoughtsDrafts diagnostics", AppDiagnostics.report())))
+                                            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("ThoughtsDrafts diagnostics", AppDiagnostics.report(reportCategory))))
                                             diagnosticsCopied = true
                                             delay(1_400)
                                             diagnosticsCopied = false
