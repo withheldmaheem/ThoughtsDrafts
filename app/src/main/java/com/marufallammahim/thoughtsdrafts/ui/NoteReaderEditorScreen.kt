@@ -121,12 +121,16 @@ import android.media.MediaMetadataRetriever
 import java.time.ZoneId
 import java.time.ZoneOffset
 
-private enum class ReaderMode { VIEW, EDIT }
+internal enum class ReaderMode { VIEW, EDIT }
+
+internal fun readerModeAfterSave(current: ReaderMode, explicitSave: Boolean): ReaderMode =
+    if (explicitSave) ReaderMode.VIEW else current
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NoteReaderEditorScreen(
     note: NoteEntity?,
+    isNewNoteSession: Boolean,
     sessionId: String,
     category: String,
     projects: List<ProjectEntity>,
@@ -146,10 +150,11 @@ fun NoteReaderEditorScreen(
     onTagClick: (String) -> Unit = {}
 ) {
     val colors = LocalThoughtsDraftsColors.current
+    val modeShiftPx = with(androidx.compose.ui.platform.LocalDensity.current) { 8.dp.roundToPx() }
     val context = LocalContext.current
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val scope = rememberCoroutineScope()
-    var mode by rememberSaveable(sessionId) { mutableStateOf(if (note == null) ReaderMode.EDIT else ReaderMode.VIEW) }
+    var mode by rememberSaveable(sessionId) { mutableStateOf(if (isNewNoteSession) ReaderMode.EDIT else ReaderMode.VIEW) }
     var title by rememberSaveable(sessionId) { mutableStateOf(note?.title.orEmpty()) }
     var tags by rememberSaveable(sessionId) { mutableStateOf(note?.tags.orEmpty()) }
     var bodyValue by rememberSaveable(sessionId, stateSaver = TextFieldValue.Saver) {
@@ -160,7 +165,7 @@ fun NoteReaderEditorScreen(
     var pinned by rememberSaveable(sessionId) { mutableStateOf(note?.pinned ?: false) }
     var projectId by rememberSaveable(sessionId) { mutableStateOf(note?.projectId ?: initialProjectId) }
     var noteId by rememberSaveable(sessionId) { mutableStateOf(note?.id ?: sessionId) }
-    var initialized by rememberSaveable(sessionId) { mutableStateOf(note == null) }
+    var initialized by rememberSaveable(sessionId) { mutableStateOf(isNewNoteSession) }
     var historyEntries by rememberSaveable(sessionId) { mutableStateOf(listOf(note?.body ?: initialBody)) }
     var historyIndex by rememberSaveable(sessionId) { mutableIntStateOf(0) }
     var menuExpanded by remember { mutableStateOf(false) }
@@ -312,7 +317,7 @@ fun NoteReaderEditorScreen(
             savePulse.animateTo(1.22f, tween(90))
             savePulse.animateTo(1f, tween(90))
             saveCompleted = false
-            mode = ReaderMode.VIEW
+            mode = readerModeAfterSave(mode, explicitSave = true)
             showAudioPanel = false
             showFormatStrip = false
         }
@@ -326,7 +331,7 @@ fun NoteReaderEditorScreen(
                 onSave(makeNote())
                 saveStatus = "Saved"
             }
-            if (mode == ReaderMode.EDIT && note != null) mode = ReaderMode.VIEW else onBack()
+            onBack()
         }
     }
 
@@ -466,13 +471,17 @@ fun NoteReaderEditorScreen(
         AnimatedContent(
             targetState = mode,
             transitionSpec = {
-                (fadeIn(tween(MotionSpecs.EditorModeMillis)) + slideInVertically(tween(MotionSpecs.EditorModeMillis)) { it / 30 }) togetherWith
-                    (fadeOut(tween(MotionSpecs.EditorModeMillis)) + slideOutVertically(tween(MotionSpecs.EditorModeMillis)) { -it / 30 })
+                (fadeIn(tween(180)) + slideInVertically(tween(180)) { modeShiftPx }) togetherWith
+                    (fadeOut(tween(180)) + slideOutVertically(tween(180)) { -modeShiftPx })
             },
             label = "note-reader-editor-mode",
             modifier = Modifier.weight(1f).fillMaxWidth()
         ) { activeMode ->
-            if (activeMode == ReaderMode.VIEW) {
+            if (note == null && !isNewNoteSession) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = colors.coral)
+                }
+            } else if (activeMode == ReaderMode.VIEW) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
                     Text(NotePresentation.homeCardTitle(title, body), color = animatedTextColor, fontSize = 24.sp, fontWeight = FontWeight.Bold, textDecoration = if (NotePresentation.allChecklistItemsChecked(body)) androidx.compose.ui.text.style.TextDecoration.LineThrough else androidx.compose.ui.text.style.TextDecoration.None,
                         modifier = Modifier.fillMaxWidth().clickable { mode = ReaderMode.EDIT; scope.launch { titleFocus.requestFocus() } })
@@ -663,7 +672,7 @@ fun NoteReaderEditorScreen(
                         }
                     }
                 }
-                AnimatedVisibility(visible = showAudioPanel, enter = expandVertically(tween(180)) + fadeIn(tween(160)), exit = shrinkVertically(tween(140)) + fadeOut(tween(110))) {
+                AnimatedVisibility(visible = showAudioPanel, modifier = Modifier.animateContentSize(MotionSpecs.SlideSpring), enter = expandVertically(tween(180)) + fadeIn(tween(160)), exit = shrinkVertically(tween(140)) + fadeOut(tween(110))) {
                     VoiceMemoPanel(autoStart = showAudioPanel, onRequestPermission = ::requestVoicePanel, onRecordingStateChanged = { recording -> audioRecordingActive = recording; if (recording) keyboard?.hide() }, onSaved = { path ->
                         val draft = makeNote().copy(title = title.trim().ifBlank { "Voice Note" })
                         onSave(draft)
@@ -672,7 +681,7 @@ fun NoteReaderEditorScreen(
                     })
                 }
                 AnimatedVisibility(visible = showFormatStrip, enter = expandVertically(tween(160)) + fadeIn(tween(140)), exit = shrinkVertically(tween(120)) + fadeOut(tween(100))) {
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.fillMaxWidth().animateContentSize(MotionSpecs.SlideSpring).horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("Bold" to "**", "Italic" to "~", "Underline" to "__", "Highlight" to "==", "Accent" to "^^", "Heading" to "### ", "Bullet" to "- ", "Code" to "CODE").forEach { pair ->
                             TextButton(onClick = { updateBody(EditorFormatting.apply(bodyValue, pair.second)) }, modifier = Modifier.sizeIn(minWidth = 44.dp, minHeight = 44.dp)) { Text(pair.first, color = colors.ink) }
                         }
