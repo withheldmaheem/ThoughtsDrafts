@@ -82,6 +82,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
@@ -1341,7 +1342,10 @@ private fun V3SettingsContent(
                         }
                     }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                         AnimatedContent(targetState = diagnosticsCopied, transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(100)) }, label = "diagnostics-copy-feedback") { copied ->
-                            Text(if (copied) "Copied" else "Copy Log")
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Icon(if (copied) Icons.Rounded.Check else Icons.Outlined.ContentCopy, contentDescription = null)
+                                Text(if (copied) "Copied" else "Copy Log")
+                            }
                         }
                     }
                 }
