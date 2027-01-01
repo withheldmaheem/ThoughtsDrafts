@@ -311,9 +311,10 @@ fun NoteReaderEditorScreen(
                 mode = ReaderMode.VIEW
                 return@launch
             }
+            AppDiagnostics.recordTap("Editor", "save_note")
             saveStatus = "Saving…"
             val saved = makeNote()
-            onSave(saved)
+            AppDiagnostics.measureActionSuspend("Editor", "save_note") { onSave(saved) }
             noteId = saved.id
             saveStatus = "Saved"
             saveCompleted = true
@@ -331,8 +332,9 @@ fun NoteReaderEditorScreen(
         scope.launch {
             val hasContent = title.isNotBlank() || body.isNotBlank() || tags.isNotBlank() || attachments.isNotEmpty()
             if (dirty && (note != null || hasContent)) {
+                AppDiagnostics.recordTap("Editor", "save_and_leave")
                 saveStatus = "Saving…"
-                onSave(makeNote())
+                AppDiagnostics.measureActionSuspend("Editor", "save_before_exit") { onSave(makeNote()) }
                 saveStatus = "Saved"
             }
             onBack()
@@ -343,7 +345,7 @@ fun NoteReaderEditorScreen(
         val hasContent = title.isNotBlank() || body.isNotBlank() || tags.isNotBlank() || attachments.isNotEmpty()
         if (!dirty || (note == null && !hasContent)) return@LaunchedEffect
         kotlinx.coroutines.delay(700)
-        onSave(makeNote())
+        AppDiagnostics.measureActionSuspend("Editor", "autosave") { onSave(makeNote()) }
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
