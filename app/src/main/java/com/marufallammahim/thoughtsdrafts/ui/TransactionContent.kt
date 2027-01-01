@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import com.marufallammahim.thoughtsdrafts.data.TransactionEntity
 import com.marufallammahim.thoughtsdrafts.ui.components.maskingTape
 import com.marufallammahim.thoughtsdrafts.ui.components.MotionSpecs
+import com.marufallammahim.thoughtsdrafts.diagnostics.AppDiagnostics
 import com.marufallammahim.thoughtsdrafts.ui.components.SkeletonBlock
 import com.marufallammahim.thoughtsdrafts.ui.components.SkeletonRows
 import com.marufallammahim.thoughtsdrafts.ui.components.calmSelectionPop
@@ -88,6 +90,10 @@ fun TransactionContent(
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
     var editing by remember { mutableStateOf<TransactionEntity?>(null) }
     var monthDirection by remember { mutableIntStateOf(1) }
+    LaunchedEffect(filter) {
+        delay(MotionSpecs.ChipMillis.toLong())
+        AppDiagnostics.recordAnim("Transactions", "filter_pill", MotionSpecs.ChipMillis.toLong())
+    }
     LaunchedEffect(quickAddSignal) { if (quickAddSignal > 0) { editing = null; sheetOpen = true } }
     val monthLabel = month.atDay(1).format(DateTimeFormatter.ofPattern("MMMM yyyy", java.util.Locale.forLanguageTag(androidx.compose.ui.text.intl.Locale.current.toLanguageTag())))
     val filtered = remember(transactions, filter) {
