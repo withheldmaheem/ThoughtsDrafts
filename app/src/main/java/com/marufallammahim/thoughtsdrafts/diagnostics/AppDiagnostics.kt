@@ -70,7 +70,7 @@ data class DiagnosticsSnapshot(
     val errorCount: Int get() = entries.count { it.category == DiagnosticsCategory.ERROR || it.category == DiagnosticsCategory.CRASH }
     val slowCount: Int get() = entries.count { it.category == DiagnosticsCategory.SLOW }
     val averageActionLatencyMs: Long
-        get() = entries.filter { it.durationMs != null && it.category == DiagnosticsCategory.ACTION }
+        get() = entries.filter { it.durationMs != null && it.category in setOf(DiagnosticsCategory.ACTION, DiagnosticsCategory.SAVE, DiagnosticsCategory.VAULT) }
             .mapNotNull { it.durationMs }.takeIf { it.isNotEmpty() }?.average()?.toLong() ?: 0L
 }
 
@@ -204,12 +204,16 @@ object AppDiagnostics {
     }
 
     private fun recordMeasured(screen: String, actionName: String, status: String, durationMs: Long, error: Exception? = null) {
-        val category = if (durationMs >= 100L) DiagnosticsCategory.SLOW else DiagnosticsCategory.ACTION
-        val detail = if (error == null) "" else "exception=${error.javaClass.name}"
-        record(DiagnosticsCategory.ACTION, screen, actionName, if (category == DiagnosticsCategory.SLOW) "SLOW_$status" else status, durationMs, detail, error != null)
-        if (category == DiagnosticsCategory.SLOW) {
-            record(DiagnosticsCategory.SLOW, screen, actionName, status, durationMs, detail, error != null)
+        val slow = durationMs >= 100L
+        val actionCategory = when {
+            screen.equals("Vault", ignoreCase = true) -> DiagnosticsCategory.VAULT
+            actionName.contains("save", ignoreCase = true) || actionName.contains("autosave", ignoreCase = true) -> DiagnosticsCategory.SAVE
+            else -> DiagnosticsCategory.ACTION
         }
+        val detail = if (error == null) "" else "exception=${error.javaClass.name}"
+        record(actionCategory, screen, actionName, if (slow) "SLOW_$status" else status, durationMs, detail, error != null)
+        if (slow) record(DiagnosticsCategory.SLOW, screen, actionName, status, durationMs, detail, error != null)
+        if (error != null) recordError(screen, "Measured action failed", error)
     }
 
     fun recordFrameDuration(durationNanos: Long) {
