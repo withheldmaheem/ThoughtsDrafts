@@ -228,8 +228,8 @@ object AppDiagnostics {
     }
 
     fun recordFrameDuration(durationNanos: Long) {
-        val durationMs = durationNanos / 1_000_000L
-        if (durationMs <= 32L) return
+        if (durationNanos <= 32_000_000L) return
+        val durationMs = (durationNanos + 999_999L).coerceAtLeast(0L) / 1_000_000L
         val now = elapsedMillisSource()
         if (now - lastFrameRecordAt < 1_000L) return
         lastFrameRecordAt = now
