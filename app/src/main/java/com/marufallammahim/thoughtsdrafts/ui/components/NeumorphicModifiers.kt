@@ -225,7 +225,7 @@ fun PaperPillToggle(checked: Boolean, onChecked: (Boolean) -> Unit) {
 
 /** Low, warm paper shadow for the compact zine masthead. */
 fun Modifier.paperCutoutShadow(): Modifier = graphicsLayer {
-    shadowElevation = 4.dp.toPx()
+    shadowElevation = 0.dp.toPx()
     shape = RoundedCornerShape(3.dp)
     clip = false
     ambientShadowColor = Color(0x1F1F1C)
