@@ -335,7 +335,7 @@ private fun TransactionQuickAddSheet(
         }
         }
         val amountMinor = TransactionMath.parseAmountMinor(amountText) ?: 0L
-        Button(
+        Button(elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp), 
             colors = ButtonDefaults.buttonColors(containerColor = typeAccent),
             onClick = {
                 val parsedAmount = TransactionMath.parseAmountMinor(amountText)
