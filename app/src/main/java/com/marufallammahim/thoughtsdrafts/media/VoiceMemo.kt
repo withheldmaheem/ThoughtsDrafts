@@ -7,6 +7,7 @@ import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.os.Build
+import android.os.SystemClock
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,6 +31,7 @@ interface VoiceRecorder {
     fun amplitude(): Int
     fun stop(): File
     fun release()
+    fun sampleRateHz(): Int = 0
     fun setOnAudioFocusLost(listener: () -> Unit) {}
 }
 
@@ -52,6 +54,7 @@ data class VoiceMemoState(
     val amplitude: Int = 0,
     val amplitudeSamples: List<Int> = emptyList(),
     val elapsedMillis: Long = 0,
+    val sampleRateHz: Int = 0,
     val error: String? = null,
     val starting: Boolean = false,
     val stopping: Boolean = false
@@ -134,7 +137,7 @@ class VoiceMemoController(
                     recording = true, paused = false, starting = false,
                     stopping = false, playing = false, file = file,
                     amplitude = 0, amplitudeSamples = emptyList(),
-                    elapsedMillis = 0L, error = null
+                    elapsedMillis = 0L, sampleRateHz = recorder.sampleRateHz(), error = null
                 )
             }
             startMetering()
@@ -336,6 +339,7 @@ class VoiceMemoController(
 
 class AndroidVoiceRecorder(private val context: Context) : VoiceRecorder {
     private var recorder: MediaRecorder? = null
+    private var activeSampleRate = 0
     private var file: File? = null
     private var audioFocusRequest: AudioFocusRequest? = null
     private var onAudioFocusLost: () -> Unit = {}
@@ -397,6 +401,7 @@ class AndroidVoiceRecorder(private val context: Context) : VoiceRecorder {
                 candidate.prepare()
                 candidate.start()
                 recorder = candidate
+                activeSampleRate = sampleRate
                 this.file = file
                 return
             } catch (error: Exception) {
@@ -432,6 +437,8 @@ class AndroidVoiceRecorder(private val context: Context) : VoiceRecorder {
 
     override fun amplitude(): Int = recorder?.maxAmplitude ?: 0
 
+    override fun sampleRateHz(): Int = activeSampleRate
+
     override fun stop(): File {
         val active = recorder ?: error("No active recording")
         active.stop()
@@ -444,6 +451,7 @@ class AndroidVoiceRecorder(private val context: Context) : VoiceRecorder {
             quietlyLogged("VoiceMemo") { active.release() }
         }
         recorder = null
+        activeSampleRate = 0
         file = null
         abandonFocus()
     }
@@ -468,6 +476,8 @@ class AndroidVoicePlayback : VoicePlayback {
                 }
                 player = candidate
                 candidate.setOnPreparedListener { prepared ->
+                    val prepareLatencyMs = (SystemClock.elapsedRealtimeNanos() - prepareStartedAt).coerceAtLeast(0L) / 1_000_000L
+                    AppDiagnostics.recordAudioMetrics("playback_prepared", "not_required", prepareLatencyMs = prepareLatencyMs)
                     var startFailed = false
                     synchronized(lock) {
                         if (player === prepared) {
@@ -497,6 +507,7 @@ class AndroidVoicePlayback : VoicePlayback {
                     if (shouldComplete) complete()
                     true
                 }
+                val prepareStartedAt = SystemClock.elapsedRealtimeNanos()
                 candidate.prepareAsync()
             }
         } catch (error: Exception) {
