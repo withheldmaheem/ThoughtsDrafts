@@ -507,8 +507,8 @@ fun ThoughtsDraftsAppV3(
                     editorSessionId = UUID.randomUUID().toString()
                 }
             )
+            return
         }
-        return
     }
 
     val categories = remember(notes) { notes.map { it.category }.distinct().sorted() }
