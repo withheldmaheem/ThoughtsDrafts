@@ -214,6 +214,7 @@ fun ThoughtsDraftsAppV3(
     var filter by rememberSaveable { mutableStateOf("All") }
     var editorOpen by rememberSaveable { mutableStateOf(false) }
     var editorNoteId by rememberSaveable { mutableStateOf<String?>(null) }
+    var editorSessionIsNew by rememberSaveable { mutableStateOf(true) }
     var editorSessionId by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
     var editorCategory by rememberSaveable { mutableStateOf("Note") }
     var editorInitialBody by rememberSaveable { mutableStateOf("") }
@@ -329,6 +330,7 @@ fun ThoughtsDraftsAppV3(
     LaunchedEffect(initialNoteId) {
         if (!initialNoteId.isNullOrBlank()) {
             editorNoteId = initialNoteId
+            editorSessionIsNew = false
             editorSessionId = UUID.randomUUID().toString()
             editorCategory = "Note"
             editorOpen = true
@@ -377,6 +379,7 @@ fun ThoughtsDraftsAppV3(
 
     fun openNewNote(category: String = "Note", initialBody: String = "", startAudioPanel: Boolean = false, projectId: String? = null) {
         editorNoteId = null
+        editorSessionIsNew = true
         editorSessionId = UUID.randomUUID().toString()
         editorCategory = category
         editorInitialBody = initialBody
@@ -471,13 +474,9 @@ fun ThoughtsDraftsAppV3(
     }
 
     if (editorOpen) {
-        if (editorNoteId != null && editingNote == null) {
-            Box(Modifier.fillMaxSize().background(colors.canvas), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = colors.coral)
-            }
-        } else {
             NoteReaderEditorScreen(
                 note = editingNote,
+                isNewNoteSession = editorSessionIsNew,
                 sessionId = editorSessionId,
                 category = editorCategory,
                 projects = projects,
@@ -743,6 +742,7 @@ fun ThoughtsDraftsAppV3(
                                 onOpen = { note ->
                                     if (!NoteBatchActions.isPendingDelete(note.id, pendingDeleteId, pendingBatchDeleteIds)) {
                                         editorNoteId = note.id
+                                        editorSessionIsNew = false
                                         editorSessionId = UUID.randomUUID().toString()
                                         editorCategory = note.category
                                         editorOpen = true
@@ -758,6 +758,7 @@ fun ThoughtsDraftsAppV3(
                                     onOpenNote = { note ->
                                         if (!NoteBatchActions.isPendingDelete(note.id, pendingDeleteId, pendingBatchDeleteIds)) {
                                             editorNoteId = note.id
+                                            editorSessionIsNew = false
                                             editorSessionId = UUID.randomUUID().toString()
                                             editorCategory = note.category
                                             editorOpen = true
@@ -814,6 +815,7 @@ fun ThoughtsDraftsAppV3(
                             onOpen = { note ->
                                 if (!NoteBatchActions.isPendingDelete(note.id, pendingDeleteId, pendingBatchDeleteIds)) {
                                     editorNoteId = note.id
+                                    editorSessionIsNew = false
                                     editorSessionId = UUID.randomUUID().toString()
                                     editorCategory = note.category
                                     editorOpen = true
