@@ -94,6 +94,7 @@ object AppDiagnostics {
     private var lastPersistedId = 0L
     private var lastPersistedAt = 0L
     private var persistenceError: String? = null
+    private var pendingClear = false
     private var deviceHeader = "Device context unavailable"
     private var sessionId = UUID.randomUUID().toString().take(8)
     private var memoryUsedMb = 0L
@@ -280,8 +281,9 @@ object AppDiagnostics {
         record(DiagnosticsCategory.LIFE, "Editor", if (visible) "ime_open" else "ime_closed", "OBSERVED", transitionDurationMs, "visible=$visible")
     }
 
+    @Suppress("UNUSED_PARAMETER")
     fun recordMetric(category: DiagnosticsCategory, screen: String, action: String, status: String, durationMs: Long? = null, details: String = "") {
-        record(category, screen, action, status, durationMs, details)
+        record(category, screen, action, status, durationMs, "details_redacted")
     }
 
     fun entries(category: DiagnosticsCategory? = null): List<DiagnosticsEntry> =
@@ -322,6 +324,7 @@ object AppDiagnostics {
             entries.clear()
             lastPersistedId = 0L
             persistenceError = null
+            pendingClear = true
             publishLocked()
         }
         flushNow()
@@ -377,7 +380,7 @@ object AppDiagnostics {
             entries = copy,
             sessionId = sessionId,
             deviceHeader = deviceHeader,
-            pendingWrites = copy.count { it.id > lastPersistedId },
+            pendingWrites = if (pendingClear) maxOf(1, copy.count { it.id > lastPersistedId }) else copy.count { it.id > lastPersistedId },
             lastPersistedAt = lastPersistedAt,
             persistenceError = persistenceError,
             memoryUsedMb = memoryUsedMb,
@@ -414,6 +417,7 @@ object AppDiagnostics {
                     lastPersistedId = maxOf(lastPersistedId, batch.maxOfOrNull { it.id } ?: 0L)
                     lastPersistedAt = System.currentTimeMillis()
                     persistenceError = null
+                    pendingClear = false
                     publishLocked()
                 }
             } catch (error: Exception) {
@@ -503,7 +507,12 @@ object AppDiagnostics {
         }
     }
 
-    internal fun setClockForTest(nanos: () -> Long, millis: () -> Long = { 0L }) {\n        nanoTimeSource = nanos\n        elapsedMillisSource = millis\n    }\n\n    internal fun resetForTest() {
+    internal fun setClockForTest(nanos: () -> Long, millis: () -> Long = { 0L }) {
+        nanoTimeSource = nanos
+        elapsedMillisSource = millis
+    }
+
+    internal fun resetForTest() {
         synchronized(lock) {
             flushJob?.cancel()
             entries.clear()
@@ -512,6 +521,7 @@ object AppDiagnostics {
             lastPersistedId = 0L
             lastPersistedAt = 0L
             persistenceError = null
+            pendingClear = false
             memoryUsedMb = 0L
             memoryMaxMb = 0L
             appStartNanos = 0L
