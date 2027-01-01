@@ -157,11 +157,13 @@ object AppDiagnostics {
         record(DiagnosticsCategory.ANIM, screen, animName, "COMPLETED", durationMs.coerceAtLeast(0))
     }
 
+    @Suppress("UNUSED_PARAMETER")
     fun recordEvent(source: String, message: String) {
         // Legacy call sites may pass user-controlled text. Keep only a fixed marker.
         record(DiagnosticsCategory.APP, safeLabel(source), "legacy_event", "RECORDED", details = "legacy_message_redacted")
     }
 
+    @Suppress("UNUSED_PARAMETER")
     fun recordError(source: String, message: String, throwable: Throwable? = null) {
         val trace = throwable?.let { error ->
             StringWriter().also { writer -> error.printStackTrace(PrintWriter(writer)) }.toString()
