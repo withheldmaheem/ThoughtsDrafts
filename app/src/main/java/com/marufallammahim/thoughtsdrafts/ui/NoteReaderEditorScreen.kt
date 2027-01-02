@@ -127,8 +127,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import android.media.MediaMetadataRetriever
-import java.time.ZoneId
-import java.time.ZoneOffset
 
 internal enum class ReaderMode { VIEW, EDIT }
 
@@ -141,6 +139,7 @@ fun NoteReaderEditorScreen(
     note: NoteEntity?,
     isNewNoteSession: Boolean,
     sessionId: String,
+    historyOwner: NotesViewModel,
     category: String,
     projects: List<ProjectEntity>,
     attachments: List<VoiceMemoEntity>,
@@ -175,24 +174,25 @@ fun NoteReaderEditorScreen(
         mutableStateOf(TextFieldValue(note?.body ?: initialBody, TextRange((note?.body ?: initialBody).length)))
     }
     var paperColorKey by rememberSaveable(sessionId) { mutableStateOf(note?.paperColorKey ?: "DEFAULT") }
-    var reminderAt by rememberSaveable(sessionId) { mutableStateOf(note?.reminderAt) }
+    var reminderAt by rememberSaveable(sessionId) { mutableStateOf(ReminderDateTime.normalizeStoredMillis(note?.reminderAt)) }
     var pinned by rememberSaveable(sessionId) { mutableStateOf(note?.pinned ?: false) }
     var projectId by rememberSaveable(sessionId) { mutableStateOf(note?.projectId ?: initialProjectId) }
     var noteId by rememberSaveable(sessionId) { mutableStateOf(note?.id ?: sessionId) }
     var initialized by rememberSaveable(sessionId) { mutableStateOf(isNewNoteSession) }
-    var historyEntries by rememberSaveable(sessionId) { mutableStateOf(listOf(note?.body ?: initialBody)) }
-    var historyIndex by rememberSaveable(sessionId) { mutableIntStateOf(0) }
+    // The ViewModel owns the bounded history; only the session ID is saveable.
     var menuExpanded by remember { mutableStateOf(false) }
     var memoMenuId by remember { mutableStateOf<String?>(null) }
     var pendingMemoDeleteId by remember { mutableStateOf<String?>(null) }
-    var reminderPermissionDenied by remember { mutableStateOf(false) }
+    var reminderPermissionDenied by rememberSaveable(sessionId) { mutableStateOf(false) }
     var paletteSheetOpen by remember { mutableStateOf(false) }
-    var reminderSheetOpen by remember { mutableStateOf(false) }
-    var pickDateTimeOpen by remember { mutableStateOf(false) }
+    // Keep reminder form visibility with the saved note/session across Activity recreation.
+    var reminderSheetOpen by rememberSaveable(sessionId) { mutableStateOf(false) }
+    var pickDateTimeOpen by rememberSaveable(sessionId) { mutableStateOf(false) }
     var projectPickerOpen by remember { mutableStateOf(false) }
     var vaultConfirmOpen by remember { mutableStateOf(false) }
     var deleteConfirmOpen by remember { mutableStateOf(false) }
     var showAudioPanel by rememberSaveable(sessionId) { mutableStateOf(false) }
+    var startAudioHandled by rememberSaveable(sessionId) { mutableStateOf(false) }
     var voicePermissionDenied by rememberSaveable(sessionId) { mutableStateOf(false) }
     var voicePermissionPermanentlyDenied by rememberSaveable(sessionId) { mutableStateOf(false) }
     var audioRecordingActive by rememberSaveable(sessionId) { mutableStateOf(false) }
@@ -254,7 +254,7 @@ fun NoteReaderEditorScreen(
     val bodyPlainText = remember(body) { RichNoteDocument.toPlainText(body) }
     val bodyCharacterCount = remember(bodyPlainText) { bodyPlainText.length }
     val metadataLabel = remember(note?.updatedAt) { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(note?.updatedAt ?: System.currentTimeMillis())) }
-    val history = EditorTextHistory(historyEntries, historyIndex)
+    val history = historyOwner.editorHistory(sessionId, bodyValue.text)
     val paletteSelection = NoteColorPalette.decode(paperColorKey)
     val selectedBackgroundHex = NoteColorPalette.backgroundHex(paletteSelection.backgroundKey)
     val paperAccent = selectedBackgroundHex?.let { parseColorOr(it, PaperPalette.WarmIvory) } ?: PaperPalette.WarmIvory
@@ -278,7 +278,7 @@ fun NoteReaderEditorScreen(
     }
     val dirty = title != (note?.title.orEmpty()) || tags != (note?.tags.orEmpty()) ||
         body != (note?.body.orEmpty()) || paperColorKey != (note?.paperColorKey ?: "DEFAULT") ||
-        reminderAt != note?.reminderAt || pinned != (note?.pinned ?: false) ||
+        reminderAt != ReminderDateTime.normalizeStoredMillis(note?.reminderAt) || pinned != (note?.pinned ?: false) ||
         projectId != note?.projectId
 
     LaunchedEffect(note?.id) {
@@ -288,20 +288,17 @@ fun NoteReaderEditorScreen(
             tags = note.tags
             bodyValue = TextFieldValue(note.body, TextRange(note.body.length))
             paperColorKey = note.paperColorKey
-            reminderAt = note.reminderAt
+            reminderAt = ReminderDateTime.normalizeStoredMillis(note.reminderAt)
             pinned = note.pinned
             projectId = note.projectId
-            historyEntries = listOf(note.body)
-            historyIndex = 0
+            historyOwner.resetEditorHistory(sessionId, note.body)
             initialized = true
         }
     }
 
     fun updateBody(next: TextFieldValue) {
         bodyValue = next
-        val updated = history.push(next.text)
-        historyEntries = updated.entries
-        historyIndex = updated.index
+        historyOwner.pushEditorHistory(sessionId, next.text)
     }
 
     fun makeNote(
@@ -319,7 +316,7 @@ fun NoteReaderEditorScreen(
             category = category,
             projectId = projectOverride,
             pinned = pinnedOverride,
-            archived = false,
+            archived = note?.archived ?: false,
             createdAt = note?.createdAt ?: now,
             updatedAt = now,
             tags = tags.trim(),
@@ -375,9 +372,11 @@ fun NoteReaderEditorScreen(
 
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(startAudioPanel, lifecycleOwner, sessionId) {
-        if (startAudioPanel) {
+        if (startAudioPanel && !startAudioHandled) {
             suspend fun requestAfterResume() {
                 androidx.compose.runtime.withFrameNanos { }
+                // The Audio quick action applies once; recreation must not reopen the panel.
+                startAudioHandled = true
                 requestVoicePanel()
             }
             if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
@@ -469,7 +468,7 @@ fun NoteReaderEditorScreen(
                         IconButton(onClick = {
                             AppDiagnostics.recordTap("Editor", "undo")
                             scope.launch { undoNudge.animateTo(-4f, tween(60)); undoNudge.animateTo(0f, tween(60)) }
-                            val previous = history.undo(); historyEntries = previous.entries; historyIndex = previous.index
+                            val previous = historyOwner.undoEditorHistory(sessionId, bodyValue.text)
                             val cursor = bodyValue.selection.start.coerceIn(0, previous.current.length)
                             bodyValue = TextFieldValue(previous.current, TextRange(cursor))
                         }, enabled = history.canUndo, modifier = Modifier.size(48.dp)) {
@@ -479,7 +478,7 @@ fun NoteReaderEditorScreen(
                         IconButton(onClick = {
                             AppDiagnostics.recordTap("Editor", "redo")
                             scope.launch { redoNudge.animateTo(4f, tween(60)); redoNudge.animateTo(0f, tween(60)) }
-                            val next = history.redo(); historyEntries = next.entries; historyIndex = next.index
+                            val next = historyOwner.redoEditorHistory(sessionId, bodyValue.text)
                             val cursor = bodyValue.selection.start.coerceIn(0, next.current.length)
                             bodyValue = TextFieldValue(next.current, TextRange(cursor))
                         }, enabled = history.canRedo, modifier = Modifier.size(48.dp)) {
@@ -833,11 +832,14 @@ fun NoteReaderEditorScreen(
     }
 
     if (pickDateTimeOpen) {
-        val dateState = rememberDatePickerState(initialSelectedDateMillis = reminderAt ?: System.currentTimeMillis())
-        val now = Calendar.getInstance()
+        val nowMillis = System.currentTimeMillis()
+        val dateState = rememberDatePickerState(
+            initialSelectedDateMillis = ReminderDateTime.toPickerUtcMillis(reminderAt, nowMillis)
+        )
+        val (initialHour, initialMinute) = ReminderDateTime.localTime(reminderAt, nowMillis)
         val timeState = rememberTimePickerState(
-            initialHour = now.get(Calendar.HOUR_OF_DAY),
-            initialMinute = now.get(Calendar.MINUTE),
+            initialHour = initialHour,
+            initialMinute = initialMinute,
             is24Hour = false
         )
         AlertDialog(
@@ -851,9 +853,12 @@ fun NoteReaderEditorScreen(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    val selected = dateState.selectedDateMillis ?: System.currentTimeMillis()
-                    val localDate = java.time.Instant.ofEpochMilli(selected).atZone(ZoneOffset.UTC).toLocalDate()
-                    val triggerAt = localDate.atTime(timeState.hour, timeState.minute).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                    val triggerAt = ReminderDateTime.fromPickerUtcMillis(
+                        dateState.selectedDateMillis,
+                        System.currentTimeMillis(),
+                        timeState.hour,
+                        timeState.minute
+                    )
                     reminderAt = triggerAt
                     pickDateTimeOpen = false
                     if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {

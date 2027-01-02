@@ -66,10 +66,12 @@ object NoteColorPalette {
     fun backgroundHex(key: String): String? = backgrounds.firstOrNull { it.key == key }?.hex
 
     fun textHex(key: String, backgroundHex: String): String {
-        if (key != "AUTO") return textColors.firstOrNull { it.key == key }?.hex ?: "#1F1F1C"
         val dark = "#1F1F1C"
         val light = "#F4F2EA"
-        return if (contrastRatio(dark, backgroundHex) >= contrastRatio(light, backgroundHex)) dark else light
+        val requested = if (key == "AUTO") null else textColors.firstOrNull { it.key == key }?.hex
+        if (requested != null && contrastRatio(requested, backgroundHex) >= 4.5) return requested
+        // Keep a manual color when readable; otherwise choose the higher-contrast neutral.
+        return listOf(dark, light).maxBy { contrastRatio(it, backgroundHex) }
     }
 
     fun contrastRatio(foregroundHex: String, backgroundHex: String): Double {

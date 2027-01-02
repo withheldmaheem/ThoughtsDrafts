@@ -27,7 +27,6 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.biometric.AuthenticationResult
 import androidx.biometric.AuthenticationResultCallback
 import androidx.biometric.registerForAuthenticationResult
-import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.marufallammahim.thoughtsdrafts.data.AppPreferences
@@ -42,7 +41,6 @@ import kotlinx.coroutines.CancellationException
 import com.marufallammahim.thoughtsdrafts.media.ReminderScheduler
 import com.marufallammahim.thoughtsdrafts.media.StickyNoteWidgetProvider
 import com.marufallammahim.thoughtsdrafts.security.BiometricVaultAuthenticator
-import com.marufallammahim.thoughtsdrafts.security.VaultAutoLockObserver
 import com.marufallammahim.thoughtsdrafts.security.VaultSession
 import com.marufallammahim.thoughtsdrafts.ui.NotesViewModel
 import com.marufallammahim.thoughtsdrafts.ui.ThoughtsDraftsAppV3
@@ -56,6 +54,7 @@ class MainActivity : ComponentActivity() {
     private var frameMetricsThread: HandlerThread? = null
     private var frameMetricsListener: Window.OnFrameMetricsAvailableListener? = null
     private val notesViewModel: NotesViewModel by viewModels()
+    private val backupExportState: BackupExportStateViewModel by viewModels()
 
     private fun backupFileBytes(uri: Uri): Long = runCatching {
         contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize.coerceAtLeast(0L) } ?: 0L
@@ -64,7 +63,6 @@ class MainActivity : ComponentActivity() {
     private var reminderNoteId by mutableStateOf<String?>(null)
     private var widgetAction by mutableStateOf<String?>(null)
     private val vaultSession = VaultSession.appSession
-    private val vaultAutoLock = VaultAutoLockObserver(vaultSession)
     private val vaultAuthenticationLauncher = registerForAuthenticationResult(
         object : AuthenticationResultCallback {
             override fun onAuthResult(result: AuthenticationResult) {
@@ -124,19 +122,14 @@ class MainActivity : ComponentActivity() {
         ReminderScheduler.ensureNotificationChannel(this)
         enableEdgeToEdge()
         userPreferences = UserPreferences(applicationContext)
-        ProcessLifecycleOwner.get().lifecycle.addObserver(vaultAutoLock)
         setContent {
             val preferences by userPreferences.preferences.collectAsStateWithLifecycle(initialValue = AppPreferences())
             val vaultUnlocked by vaultSession.unlocked.collectAsStateWithLifecycle()
             val vaultMessage by vaultSession.message.collectAsStateWithLifecycle()
-            LaunchedEffect(preferences.autoLockMinutes) { vaultAutoLock.updateAutoLockMinutes(preferences.autoLockMinutes) }
             var backupMessage by remember { mutableStateOf<String?>(null) }
             var importFormatKey by rememberSaveable { mutableStateOf(BackupFormat.JSON.name) }
-            var exportFormatKey by rememberSaveable { mutableStateOf(BackupFormat.JSON.name) }
             val importFormat = BackupFormat.values().firstOrNull { it.name == importFormatKey } ?: BackupFormat.JSON
-            val exportFormat = BackupFormat.values().firstOrNull { it.name == exportFormatKey } ?: BackupFormat.JSON
             var importPassphrase by remember { mutableStateOf<CharArray?>(null) }
-            var exportPassphrase by remember { mutableStateOf<CharArray?>(null) }
             var pendingRestoreSnapshot by remember { mutableStateOf<BackupSnapshot?>(null) }
             var restorePreview by remember { mutableStateOf<BackupRestorePreview?>(null) }
             val createMarkdown = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -196,12 +189,18 @@ class MainActivity : ComponentActivity() {
             val createEncryptedBackup = androidx.activity.compose.rememberLauncherForActivityResult(
                 ActivityResultContracts.CreateDocument("application/octet-stream")
             ) { uri ->
-                val passphrase = exportPassphrase
-                val format = exportFormat
-                exportPassphrase = null
+                val passphrase = backupExportState.pendingPassphrase()
+                val format = backupExportState.pendingFormat
                 if (uri == null) {
-                    passphrase?.fill('\u0000')
-                } else if (passphrase != null) lifecycleScope.launch {
+                    backupExportState.clear()
+                } else if (passphrase == null) {
+                    val deleted = runCatching { contentResolver.delete(uri, null, null) > 0 }.getOrDefault(false)
+                    backupMessage = if (deleted) {
+                        "The passphrase was lost before export. The empty backup file was deleted."
+                    } else {
+                        "The passphrase was lost before export. Please remove the empty backup file manually."
+                    }
+                } else lifecycleScope.launch {
                     try {
                         val startedAt = SystemClock.elapsedRealtimeNanos()
                         val snapshot = notesViewModel.exportSnapshot()
@@ -218,6 +217,7 @@ class MainActivity : ComponentActivity() {
                         AppDiagnostics.recordError("Backup", "Encrypted export failed", error)
                         backupMessage = error.message ?: "Encrypted backup export failed."
                     } finally {
+                        backupExportState.clear()
                         passphrase.fill('\u0000')
                     }
                 }
@@ -302,10 +302,12 @@ class MainActivity : ComponentActivity() {
                     backupMessage = backupMessage,
                     onBackupExport = { format, passphrase ->
                         if (passphrase != null) {
-                            exportFormatKey = format.name
-                            exportPassphrase?.fill('\u0000')
-                            exportPassphrase = passphrase.toCharArray()
-                            try { createEncryptedBackup.launch("ThoughtsDrafts-encrypted-backup.tdbk") } catch (error: Exception) { AppDiagnostics.recordError("Backup", "Encrypted SAF picker could not launch", error); backupMessage = "Could not open the encrypted save dialog." }
+                            backupExportState.store(format, passphrase)
+                            try { createEncryptedBackup.launch("ThoughtsDrafts-encrypted-backup.tdbk") } catch (error: Exception) {
+                                backupExportState.clear()
+                                AppDiagnostics.recordError("Backup", "Encrypted SAF picker could not launch", error)
+                                backupMessage = "Could not open the encrypted save dialog."
+                            }
                         } else when (format) {
                             BackupFormat.MARKDOWN -> try { createMarkdown.launch("ThoughtsDrafts-backup.md") } catch (error: Exception) { AppDiagnostics.recordError("Backup", "Markdown SAF picker could not launch", error); backupMessage = "Could not open the Markdown save dialog." }
                             BackupFormat.JSON -> try { createJson.launch("ThoughtsDrafts-backup.json") } catch (error: Exception) { AppDiagnostics.recordError("Backup", "JSON SAF picker could not launch", error); backupMessage = "Could not open the JSON save dialog." }
@@ -387,8 +389,6 @@ class MainActivity : ComponentActivity() {
         frameMetricsListener = null
         frameMetricsThread?.quitSafely()
         frameMetricsThread = null
-        ProcessLifecycleOwner.get().lifecycle.removeObserver(vaultAutoLock)
-        vaultAutoLock.dispose()
         super.onDestroy()
     }
     companion object {

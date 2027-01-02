@@ -1,5 +1,6 @@
 package com.marufallammahim.thoughtsdrafts.media
 
+import androidx.lifecycle.Lifecycle
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
@@ -28,6 +29,36 @@ class VoiceMemoControllerTest {
         runCurrent()
         assertEquals(target, controller.state.value.file)
         assertFalse(controller.state.value.recording)
+    }
+
+    @Test fun rotationDoesNotAutoStartAnotherRecordingAfterTheInitialRequestWasConsumed() {
+        assertTrue(shouldAutoStartRecording(true, false, false, false, false, false))
+        assertFalse(shouldAutoStartRecording(true, true, false, false, false, false))
+        assertFalse(shouldAutoStartRecording(true, false, true, false, false, false))
+        assertFalse(shouldAutoStartRecording(true, false, false, true, false, false))
+        assertFalse(shouldAutoStartRecording(true, false, false, false, true, false))
+        assertFalse(shouldAutoStartRecording(false, false, false, false, false, false))
+    }
+
+    @Test fun rotationOnStopFinalizesActiveRecordingForAttachment() = runTest {
+        val recorder = FakeRecorder()
+        var now = 0L
+        val target = File("rotation-recording.m4a")
+        val controller = VoiceMemoController(recorder, FakePlayback(), backgroundScope, StandardTestDispatcher(testScheduler)) { now }
+        controller.start(target)
+        runCurrent()
+        assertTrue(controller.state.value.recording)
+
+        // Activity recreation during rotation dispatches ON_STOP before disposal.
+        now = 1_000L
+        assertTrue(stopRecordingForLifecycleEvent(controller, Lifecycle.Event.ON_STOP))
+        runCurrent()
+
+        assertFalse(controller.state.value.recording)
+        assertEquals(target, controller.state.value.file)
+        assertEquals(1, recorder.stopCount)
+        assertEquals(1, recorder.releaseCount)
+        assertFalse(stopRecordingForLifecycleEvent(controller, Lifecycle.Event.ON_STOP))
     }
 
     @Test fun playbackStateTracksPlaybackCallbacks() = runTest {

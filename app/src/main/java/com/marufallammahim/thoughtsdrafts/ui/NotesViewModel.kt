@@ -21,6 +21,7 @@ import com.marufallammahim.thoughtsdrafts.security.VaultCrypto
 import com.marufallammahim.thoughtsdrafts.security.VaultRepository
 import com.marufallammahim.thoughtsdrafts.security.VaultSession
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import androidx.compose.runtime.mutableStateMapOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
@@ -51,6 +52,29 @@ class NotesViewModel private constructor(
     private val projectRepository = ProjectRepository(database.projectDao(), database = database)
     private val vaultRepository = VaultRepository(database.vaultDao(), VaultCrypto(), VaultSession.appSession)
     private val reminderScheduler = ReminderScheduler(application.applicationContext)
+    private val editorHistories = mutableStateMapOf<String, EditorTextHistory>()
+
+    fun editorHistory(sessionId: String, initialText: String): EditorTextHistory =
+        editorHistories.getOrPut(sessionId) { EditorTextHistory(initialText) }
+
+    fun resetEditorHistory(sessionId: String, text: String) {
+        editorHistories[sessionId] = EditorTextHistory(text)
+    }
+
+    fun pushEditorHistory(sessionId: String, text: String) {
+        editorHistories[sessionId] = editorHistory(sessionId, text).push(text)
+    }
+
+    fun undoEditorHistory(sessionId: String, initialText: String): EditorTextHistory =
+        editorHistory(sessionId, initialText).undo().also { editorHistories[sessionId] = it }
+
+    fun redoEditorHistory(sessionId: String, initialText: String): EditorTextHistory =
+        editorHistory(sessionId, initialText).redo().also { editorHistories[sessionId] = it }
+
+    fun clearEditorHistory(sessionId: String) {
+        editorHistories.remove(sessionId)
+    }
+
     private val query = MutableStateFlow("")
     private val ftsEnabled = MutableStateFlow(true)
     private val notesStatusState = MutableStateFlow(ContentStatus())
@@ -221,10 +245,15 @@ class NotesViewModel private constructor(
     suspend fun deleteTransactionAndWait(id: String) =
         database.transactionDao().delete(id)
 
-    suspend fun exportSnapshot(): BackupSnapshot =
-        repository.exportSnapshot(projectRepository.exportProjects()).copy(
+    suspend fun exportSnapshot(): BackupSnapshot {
+        val snapshot = repository.exportSnapshot(projectRepository.exportProjects())
+        return snapshot.copy(
+            notes = snapshot.notes.map { note ->
+                note.copy(title = NotePresentation.homeCardTitle(note.title, note.body))
+            },
             transactions = database.transactionDao().getAll()
         )
+    }
 
     suspend fun previewRestore(snapshot: BackupSnapshot): BackupRestorePreview =
         repository.previewRestore(

@@ -8,6 +8,49 @@ import java.util.Base64
 
 data class RichNoteDocument(val blocks: List<RichBlock>) {
     fun plainText(): String = blocks.joinToString("\n") { it.text }
+
+    /** Lossless Markdown representation for the editor's supported block and inline styles. */
+    fun toMarkdown(): String = blocks.joinToString("\n") { block ->
+        val prefix = when (block.type) {
+            RichBlockType.HEADING_1 -> "# "
+            RichBlockType.HEADING_2 -> "## "
+            RichBlockType.HEADING_3 -> "### "
+            RichBlockType.CHECKLIST -> if (block.checked) "- [x] " else "- [ ] "
+            RichBlockType.PARAGRAPH -> if (block.bullet) "- " else ""
+        }
+        prefix + block.toInlineMarkdown()
+    }
+
+    private fun RichBlock.toInlineMarkdown(): String {
+        if (spans.isEmpty() || text.isEmpty()) return text
+        val order = listOf(
+            InlineStyle.BOLD, InlineStyle.ITALIC, InlineStyle.UNDERLINE,
+            InlineStyle.HIGHLIGHT, InlineStyle.ACCENT
+        )
+        val markers = mapOf(
+            InlineStyle.BOLD to "**", InlineStyle.ITALIC to "~",
+            InlineStyle.UNDERLINE to "__", InlineStyle.HIGHLIGHT to "==",
+            InlineStyle.ACCENT to "^^"
+        )
+        val result = StringBuilder()
+        var start = 0
+        while (start < text.length) {
+            val active = order.filter { style -> spans.any { style in it.styles && start >= it.start && start < it.end } }.toSet()
+            var end = start + 1
+            while (end < text.length) {
+                val next = order.filter { style -> spans.any { style in it.styles && end >= it.start && end < it.end } }.toSet()
+                if (next != active) break
+                end++
+            }
+            val activeOrder = order.filter { it in active }
+            activeOrder.forEach { result.append(markers.getValue(it)) }
+            result.append(text.substring(start, end))
+            activeOrder.asReversed().forEach { result.append(markers.getValue(it)) }
+            start = end
+        }
+        return result.toString()
+    }
+
     fun hasRichContent(): Boolean = blocks.any { it.type != RichBlockType.PARAGRAPH || it.bullet || it.checked || it.spans.isNotEmpty() }
 
     fun encode(): String {
@@ -158,34 +201,50 @@ data class RichNoteDocument(val blocks: List<RichBlock>) {
         }
 
         private fun importInlineMarkdown(block: RichBlock): RichBlock {
-            val token = Regex("\\*\\*(.*?)\\*\\*|__(.*?)__|==(.*?)==|\\^\\^(.*?)\\^\\^|~(.*?)~|(?<!_)_([^_]+)_(?!_)")
-            val clean = StringBuilder()
-            val spans = mutableListOf<RichSpan>()
-            var cursor = 0
-            token.findAll(block.text).forEach { match ->
-                clean.append(block.text.substring(cursor, match.range.first))
-                val value = (1..6).firstNotNullOfOrNull { match.groups[it]?.value }.orEmpty()
-                val style = when {
-                    match.groups[1] != null -> InlineStyle.BOLD
-                    match.groups[2] != null -> InlineStyle.UNDERLINE
-                    match.groups[3] != null -> InlineStyle.HIGHLIGHT
-                    match.groups[4] != null -> InlineStyle.ACCENT
-                    else -> InlineStyle.ITALIC
+            val tokens = listOf(
+                "**" to InlineStyle.BOLD,
+                "__" to InlineStyle.UNDERLINE,
+                "_" to InlineStyle.ITALIC,
+                "==" to InlineStyle.HIGHLIGHT,
+                "^^" to InlineStyle.ACCENT,
+                "~" to InlineStyle.ITALIC
+            )
+            data class Parsed(val text: String, val spans: List<RichSpan>)
+            fun parse(source: String, inherited: Set<InlineStyle> = emptySet()): Parsed {
+                val clean = StringBuilder()
+                val spans = mutableListOf<RichSpan>()
+                var cursor = 0
+                while (cursor < source.length) {
+                    val token = tokens.firstOrNull { (marker, _) -> source.startsWith(marker, cursor) }
+                    val closing = token?.let { (marker, _) -> source.indexOf(marker, cursor + marker.length) } ?: -1
+                    if (token != null && closing > cursor + token.first.length) {
+                        val inner = parse(source.substring(cursor + token.first.length, closing), inherited + token.second)
+                        val start = clean.length
+                        clean.append(inner.text)
+                        if (inner.text.isNotEmpty()) spans += RichSpan(start, clean.length, inherited + token.second)
+                        spans += inner.spans.map { it.copy(start = it.start + start, end = it.end + start) }
+                        cursor = closing + token.first.length
+                    } else {
+                        clean.append(source[cursor])
+                        cursor++
+                    }
                 }
-                val start = clean.length
-                clean.append(value)
-                if (value.isNotEmpty()) spans += RichSpan(start, clean.length, setOf(style))
-                cursor = match.range.last + 1
+                return Parsed(clean.toString(), spans)
             }
-            clean.append(block.text.substring(cursor))
-            return block.copy(text = clean.toString(), spans = spans)
+            val parsed = parse(block.text)
+            return block.copy(text = parsed.text, spans = normalizeSpans(parsed.spans, parsed.text.length))
         }
 
-        private fun normalizeSpans(spans: List<RichSpan>, length: Int): List<RichSpan> = spans.mapNotNull { span ->
-            val start = span.start.coerceIn(0, length)
-            val end = span.end.coerceIn(start, length)
-            if (start == end || span.styles.isEmpty()) null else span.copy(start = start, end = end)
-        }.sortedWith(compareBy<RichSpan> { it.start }.thenBy { it.end })
+        private fun normalizeSpans(spans: List<RichSpan>, length: Int): List<RichSpan> =
+            spans.mapNotNull { span ->
+                val start = span.start.coerceIn(0, length)
+                val end = span.end.coerceIn(start, length)
+                if (start == end || span.styles.isEmpty()) null else span.copy(start = start, end = end)
+            }.groupBy { it.start to it.end }
+                .map { (range, sameRange) ->
+                    RichSpan(range.first, range.second, sameRange.flatMapTo(linkedSetOf()) { it.styles })
+                }
+                .sortedWith(compareBy<RichSpan> { it.start }.thenBy { it.end })
     }
 }
 

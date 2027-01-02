@@ -2,7 +2,6 @@ package com.marufallammahim.thoughtsdrafts.ui
 
 import com.marufallammahim.thoughtsdrafts.diagnostics.AppDiagnostics
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -34,10 +33,8 @@ import com.marufallammahim.thoughtsdrafts.ui.components.MotionSpecs
 import com.marufallammahim.thoughtsdrafts.ui.components.SkeletonRows
 import com.marufallammahim.thoughtsdrafts.ui.components.maskingTape
 import com.marufallammahim.thoughtsdrafts.ui.components.TapeAnchor
-import com.marufallammahim.thoughtsdrafts.ui.components.PaperPillToggle
 import com.marufallammahim.thoughtsdrafts.ui.components.tornPaperHeader
 import com.marufallammahim.thoughtsdrafts.ui.components.softExtruded
-import com.marufallammahim.thoughtsdrafts.ui.components.dotGridBackground
 import com.marufallammahim.thoughtsdrafts.ui.components.paperPress
 import com.marufallammahim.thoughtsdrafts.ui.theme.PaperPalette
 
@@ -46,13 +43,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
-import androidx.compose.material.icons.automirrored.rounded.Redo
-import androidx.compose.material.icons.automirrored.rounded.Undo
-import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material3.IconButton
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MoreVert
@@ -66,11 +58,16 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -78,9 +75,6 @@ import androidx.compose.ui.unit.sp
 import com.marufallammahim.thoughtsdrafts.data.NoteEntity
 import com.marufallammahim.thoughtsdrafts.data.ProjectEntity
 import com.marufallammahim.thoughtsdrafts.data.TaskEntity
-import com.marufallammahim.thoughtsdrafts.data.VoiceMemoEntity
-import com.marufallammahim.thoughtsdrafts.media.AndroidVoicePlayback
-import com.marufallammahim.thoughtsdrafts.media.VoiceMemoPanel
 import com.marufallammahim.thoughtsdrafts.ui.theme.LocalThoughtsDraftsColors
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -168,7 +162,7 @@ fun BatchBTodoContent(tasks: List<TaskEntity>, status: ContentStatus, onToggle: 
                     }
                     Box {
                         IconButton(onClick = { menuTaskId = task.id }, modifier = Modifier.size(48.dp)) {
-                            Icon(Icons.Outlined.MoreVert, contentDescription = "Task actions", tint = colors.ink, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Outlined.MoreVert, contentDescription = "More actions for ${task.title}", tint = colors.ink, modifier = Modifier.size(20.dp))
                         }
                         DropdownMenu(expanded = menuTaskId == task.id, onDismissRequest = { menuTaskId = null }) {
                             DropdownMenuItem(text = { Text("Edit") }, onClick = {
@@ -198,12 +192,20 @@ private fun PaperInput(value: String, onValueChange: (String) -> Unit, modifier:
         decorationBox = { inner -> Box { if (value.isEmpty()) Text(hint, color = colors.mutedInk, fontSize = fontSize); inner() } })
 }
 @Composable
-private fun PaperChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun PaperChoiceChip(label: String, selected: Boolean, onSelect: () -> Unit) {
     val colors = LocalThoughtsDraftsColors.current
-    Box(Modifier.height(36.dp)
+    Box(Modifier.heightIn(min = 48.dp)
         .background(if (colors.isAmoled) (if (selected) colors.surface else colors.canvas) else if (selected) Color(0xFFEFE6D4) else Color(0xFFF3F2ED), RoundedCornerShape(50))
         .border(1.dp, if (colors.isAmoled) (if (selected) colors.ink else colors.border) else if (selected) Color(0xFFCFC5B2) else colors.border, RoundedCornerShape(50))
-        .paperPress(onClick = onClick).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+        .paperPress(onClick = onSelect)
+        .semantics {
+            role = Role.RadioButton
+            this.selected = selected
+            contentDescription = label
+            stateDescription = if (selected) "Selected" else "Not selected"
+            onClick(label = "Select $label") { onSelect(); true }
+        }
+        .padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
         Text(label, color = if (colors.isAmoled && !selected) colors.mutedInk else colors.ink, style = MaterialTheme.typography.labelMedium)
     }
 }
@@ -212,6 +214,12 @@ fun PaperCheckbox(checked: Boolean, onChecked: (Boolean) -> Unit, modifier: Modi
     val colors = LocalThoughtsDraftsColors.current
     val progress by androidx.compose.animation.core.animateFloatAsState(if (checked) 1f else 0f, animationSpec = androidx.compose.animation.core.tween(MotionSpecs.CheckboxMillis), label = "paper-checkbox")
     val touchModifier = modifier.size(48.dp).paperPress(onClick = { onChecked(!checked) })
+        .semantics {
+            role = Role.Checkbox
+            toggleableState = if (checked) ToggleableState.On else ToggleableState.Off
+            stateDescription = if (checked) "Checked" else "Not checked"
+            onClick(label = if (checked) "Uncheck" else "Check") { onChecked(!checked); true }
+        }
         .drawWithCache {
             val boxSize = 20.dp.toPx()
             val left = (size.width - boxSize) / 2f
@@ -268,7 +276,9 @@ fun BatchBProjectContent(
             item(key = "project-grid") {
                 AnimatedVisibility(visible = selectedProjectId == null, enter = slideInHorizontally(tween(180)) { -it / 5 } + fadeIn(tween(180)), exit = slideOutHorizontally(tween(160)) { -it } + fadeOut(tween(140))) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                projects.chunked(3).forEach { rowProjects ->
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val columnCount = if (maxWidth < 420.dp) 2 else 3
+                    projects.chunked(columnCount).forEach { rowProjects ->
                 Row(Modifier.animateItem().fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     rowProjects.forEach { p ->
                         val countFlow = remember(p.id) { observeActiveNoteCount(p.id) }
@@ -296,7 +306,7 @@ fun BatchBProjectContent(
                                     Text(p.name, Modifier.weight(1f), color = colors.ink, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Box {
                                         IconButton(onClick = { menuProjectId = p.id }, modifier = Modifier.size(48.dp)) {
-                                            Icon(Icons.Outlined.MoreVert, contentDescription = "Project actions", tint = colors.ink, modifier = Modifier.size(17.dp))
+                                            Icon(Icons.Outlined.MoreVert, contentDescription = "More actions for ${p.name}", tint = colors.ink, modifier = Modifier.size(17.dp))
                                         }
                                         DropdownMenu(expanded = menuProjectId == p.id, onDismissRequest = { menuProjectId = null }) {
                                             DropdownMenuItem(text = { Text("Rename") }, onClick = { menuProjectId = null; editing = p; name = p.name })
@@ -312,8 +322,9 @@ fun BatchBProjectContent(
                             }
                         }
                     }
-                    repeat(3 - rowProjects.size) { Spacer(Modifier.weight(1f)) }
+                    repeat(columnCount - rowProjects.size) { Spacer(Modifier.weight(1f)) }
                 }
+                    }
                 }
                 }
                 }
@@ -407,174 +418,4 @@ fun BatchBProjectContent(
         }
     }
     deleting?.let { p -> AlertDialog(onDismissRequest = { deleting = null }, title = { Text("Delete project?") }, text = { Text("Notes will be kept and detached from this project.") }, confirmButton = { TextButton(onClick = { deleting = null; onDelete(p.id) }) { Text("Delete") } }, dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } }) }
-}
-
-@Composable
-fun BatchBEditorContent(note: NoteEntity?, category: String, sessionKey: String, projects: List<ProjectEntity>, attachments: List<VoiceMemoEntity>, onSave: (NoteEntity) -> Unit, onAutosave: suspend (NoteEntity) -> Unit, onDelete: (NoteEntity) -> Unit, onDirty: (Boolean) -> Unit, onAttach: suspend (String, String) -> Unit, onDeleteAttachment: (String) -> Unit, onDiscard: () -> Unit) {
-    val colors = LocalThoughtsDraftsColors.current
-    val scope = rememberCoroutineScope()
-    var title by rememberSaveable(sessionKey) { mutableStateOf(note?.title.orEmpty()) }
-    var tags by rememberSaveable(sessionKey) { mutableStateOf(note?.tags.orEmpty()) }
-    var bodyValue by rememberSaveable(sessionKey, stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(note?.body.orEmpty(), TextRange(note?.body.orEmpty().length))) }
-    val body = bodyValue.text
-    var draftId by rememberSaveable(sessionKey) { mutableStateOf(note?.id ?: sessionKey) }
-    var pinned by rememberSaveable(sessionKey) { mutableStateOf(note?.pinned ?: false) }
-    var archived by rememberSaveable(sessionKey) { mutableStateOf(note?.archived ?: false) }
-    var projectId by rememberSaveable(sessionKey) { mutableStateOf(note?.projectId) }
-    var projectMenuExpanded by remember { mutableStateOf(false) }
-    var savedLabel by rememberSaveable(sessionKey) { mutableStateOf("Saved") }
-    var confirmDelete by remember { mutableStateOf(false) }
-    var confirmDiscard by remember { mutableStateOf(false) }
-    var historyEntries by rememberSaveable(sessionKey) { mutableStateOf(listOf(body)) }
-    var historyIndex by rememberSaveable(sessionKey) { mutableIntStateOf(0) }
-    val history = EditorTextHistory(historyEntries, historyIndex)
-    LaunchedEffect(note?.id) {
-        if (note != null && draftId == sessionKey && title.isEmpty() && tags.isEmpty() &&
-            body.isEmpty() && historyEntries == listOf("")) {
-            draftId = note.id
-            title = note.title
-            tags = note.tags
-            bodyValue = TextFieldValue(note.body, TextRange(note.body.length))
-            pinned = note.pinned
-            archived = note.archived
-            projectId = note.projectId
-            historyEntries = listOf(note.body)
-            historyIndex = 0
-        }
-    }
-    val dirty = title != note?.title.orEmpty() || tags != note?.tags.orEmpty() || body != note?.body.orEmpty() || pinned != (note?.pinned ?: false) || archived != (note?.archived ?: false) || projectId != note?.projectId
-    fun updateBody(value: TextFieldValue) {
-        bodyValue = value
-        val next = history.push(value.text)
-        historyEntries = next.entries
-        historyIndex = next.index
-    }
-    fun format(mark: String) { updateBody(EditorFormatting.apply(bodyValue, mark)) }
-    LaunchedEffect(dirty) { onDirty(dirty) }
-    BackHandler(dirty) { confirmDiscard = true }
-    LaunchedEffect(title, tags, body, pinned, archived, projectId, category, note?.id) {
-        if (!dirty) return@LaunchedEffect
-        if (title.isBlank() && body.isBlank()) { savedLabel = "Draft"; return@LaunchedEffect }
-        savedLabel = "Saving…"
-        delay(650)
-        val now = System.currentTimeMillis()
-        onAutosave(NoteEntity(note?.id ?: draftId, title.trim().ifBlank { "Untitled" }, body, category, projectId, pinned, archived, note?.createdAt ?: now, now, tags.trim()))
-        savedLabel = "Saved ✓"
-    }
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp)
-            .softExtruded(cornerRadius = 3.dp)
-            .background(if (colors.isAmoled) colors.paper else PaperPalette.WarmIvory, RoundedCornerShape(3.dp))
-            .then(if (colors.isAmoled) Modifier else Modifier.dotGridBackground(Color(0x40A9A497), 12.dp, .65.dp))
-            .then(if (colors.isAmoled) Modifier else Modifier
-                .maskingTape(widthFraction = .18f, angleDegrees = -28f, anchor = TapeAnchor.TopStart)
-                .maskingTape(widthFraction = .23f, angleDegrees = -1f, anchor = TapeAnchor.TopCenter)
-                .maskingTape(widthFraction = .18f, angleDegrees = -26f, anchor = TapeAnchor.BottomEnd))) {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(category, color = colors.coral, fontWeight = FontWeight.Bold)
-                Text(if (dirty) "Unsaved" else savedLabel.removeSuffix(" ✓"), color = if (dirty) colors.coral else colors.mutedInk)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Pinned", Modifier.weight(1f), color = colors.ink); PaperPillToggle(pinned) { pinned = it }
-                Text("Archived", Modifier.weight(1f), color = colors.ink); PaperPillToggle(archived) { archived = it }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                PaperInput(title, { title = it }, Modifier.weight(1f), "Title", 22.sp)
-                tags.split(',').map { it.trim() }.filter { it.isNotEmpty() }.take(3).forEachIndexed { index, tag ->
-                    Box(Modifier.background(if (colors.isAmoled) colors.surface else listOf(colors.mustard, colors.coral, colors.teal)[index % 3], RoundedCornerShape(50))
-                        .border(1.dp, if (colors.isAmoled) colors.border else Color.Transparent, RoundedCornerShape(50))
-                        .padding(horizontal = 7.dp, vertical = 4.dp)) {
-                        Text("#$tag", color = colors.ink, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                    }
-                }
-            }
-            PaperInput(tags, { tags = it }, Modifier.fillMaxWidth(), "#tags")
-            Box {
-                OutlinedButton(onClick = { projectMenuExpanded = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Text(projects.firstOrNull { it.id == projectId }?.name ?: "No project")
-                }
-                DropdownMenu(expanded = projectMenuExpanded, onDismissRequest = { projectMenuExpanded = false }) {
-                    DropdownMenuItem(text = { Text("No project") }, onClick = { projectId = null; projectMenuExpanded = false })
-                    projects.filterNot { it.archived }.forEach { project ->
-                        DropdownMenuItem(text = { Text(project.name) }, onClick = { projectId = project.id; projectMenuExpanded = false })
-                    }
-                }
-            }
-            BasicTextField(value = bodyValue, onValueChange = ::updateBody, modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp).padding(vertical = 8.dp), textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.ink), decorationBox = { inner -> Column { if (bodyValue.text.isEmpty()) Text("Write your thought...", color = colors.mutedInk); inner() } })
-            VoiceMemoPanel(onSaved = { path ->
-                scope.launch {
-                    val ownerId = note?.id ?: draftId
-                    if (note == null) {
-                        val now = System.currentTimeMillis()
-                        onAutosave(NoteEntity(ownerId, title.trim().ifBlank { "Untitled" }, body, category, projectId, pinned, archived, now, now, tags.trim()))
-                    }
-                    onAttach(ownerId, path)
-                }
-            })
-            if (attachments.isNotEmpty()) {
-                attachments.forEach { attachment -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    VoiceMemoPlaybackRow(attachment.filePath)
-                    IconButton(onClick = { onDeleteAttachment(attachment.id) }, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Outlined.Delete, contentDescription = "Delete voice memo", tint = PaperPalette.Ink, modifier = Modifier.size(20.dp))
-                    }
-                } }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp), onClick = {
-                    val now = System.currentTimeMillis()
-                    onSave(NoteEntity(note?.id ?: draftId, title.trim().ifBlank { "Untitled" }, body, category, projectId, pinned, archived, note?.createdAt ?: now, now, tags.trim()))
-                }, modifier = Modifier.weight(1f), enabled = title.isNotBlank() || body.isNotBlank()) { Text("Save note") }
-                if (note != null) TextButton(onClick = { confirmDelete = true }) { Text("Delete") }
-            }
-        }
-        }
-        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).softExtruded(cornerRadius = 12.dp)
-            .background(if (colors.isAmoled) colors.surface else Color(0xFFF2F1EC), RoundedCornerShape(12.dp))
-            .border(1.dp, colors.border, RoundedCornerShape(12.dp))
-            .horizontalScroll(rememberScrollState()).padding(horizontal = 3.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Start) {
-            PaperDockButton("Bold", onClick = { format("**") }) { Text("B", color = colors.ink, fontWeight = FontWeight.Bold) }
-            PaperDockButton("Italic", onClick = { format("_") }) { Text("I", color = colors.ink, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic) }
-            PaperDockButton("Heading", onClick = { format("### ") }) { Text("H", color = colors.ink, fontWeight = FontWeight.Bold) }
-            PaperDockButton("Bulleted list", onClick = { format("- ") }) { Icon(Icons.AutoMirrored.Rounded.FormatListBulleted, contentDescription = null, tint = colors.ink, modifier = Modifier.size(19.dp)) }
-            PaperDockButton("Code block", onClick = { format("CODE") }) { Icon(Icons.Rounded.Code, contentDescription = null, tint = colors.ink, modifier = Modifier.size(19.dp)) }
-            PaperDockButton("Vault privacy is managed separately", enabled = false, onClick = {}) { Icon(Icons.Outlined.Lock, contentDescription = null, tint = colors.mutedInk, modifier = Modifier.size(18.dp)) }
-            Box(Modifier.width(1.dp).height(20.dp).background(colors.border))
-            PaperDockButton("Undo", enabled = history.canUndo, onClick = { val previous = history.undo(); historyEntries = previous.entries; historyIndex = previous.index; bodyValue = TextFieldValue(previous.current, TextRange(previous.current.length)) }) { Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = null, tint = colors.ink, modifier = Modifier.size(19.dp)) }
-            PaperDockButton("Redo", enabled = history.canRedo, onClick = { val next = history.redo(); historyEntries = next.entries; historyIndex = next.index; bodyValue = TextFieldValue(next.current, TextRange(next.current.length)) }) { Icon(Icons.AutoMirrored.Rounded.Redo, contentDescription = null, tint = colors.ink, modifier = Modifier.size(19.dp)) }
-        }
-    }
-    if (confirmDelete && note != null) AlertDialog(onDismissRequest = { confirmDelete = false }, title = { Text("Delete note?") }, text = { Text("This note will be permanently deleted.") }, confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete(note) }) { Text("Delete") } }, dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } })
-    if (confirmDiscard) AlertDialog(onDismissRequest = { confirmDiscard = false }, title = { Text("Discard changes?") }, text = { Text("Unsaved editor changes will be discarded.") }, confirmButton = { TextButton(onClick = { confirmDiscard = false; onDiscard() }) { Text("Discard") } }, dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Keep editing") } })
-}
-
-
-@Composable
-private fun PaperDockButton(description: String, enabled: Boolean = true, onClick: () -> Unit, content: @Composable () -> Unit) {
-    Box(Modifier.size(48.dp).then(if (enabled) Modifier.paperPress(onClick = onClick) else Modifier)
-        .semantics { contentDescription = description }, contentAlignment = Alignment.Center) { content() }
-}
-
-@Composable
-private fun VoiceMemoPlaybackRow(path: String) {
-    val playback = remember(path) { AndroidVoicePlayback() }
-    var playing by remember(path) { mutableStateOf(false) }
-    DisposableEffect(playback) { onDispose { playback.stop() } }
-    TextButton(
-        onClick = {
-            if (playing) {
-                playback.stop()
-                playing = false
-            } else {
-                val file = java.io.File(path)
-                if (file.isFile && file.length() > 0L) {
-                    playback.play(file) { playing = false }
-                    playing = true
-                }
-            }
-        },
-        modifier = Modifier.heightIn(min = 48.dp)
-    ) { Text(if (playing) "Stop" else "Play") }
 }

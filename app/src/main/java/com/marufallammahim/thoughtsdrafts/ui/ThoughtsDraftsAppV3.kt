@@ -93,6 +93,15 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextRange
@@ -112,6 +121,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel as composeViewModel
 import com.marufallammahim.thoughtsdrafts.data.AppPreferences
 import com.marufallammahim.thoughtsdrafts.data.BackupFormat
 import com.marufallammahim.thoughtsdrafts.data.BackupRestorePreview
@@ -142,11 +152,11 @@ import java.text.DateFormat
 import java.util.Date
 import java.util.UUID
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -177,6 +187,9 @@ fun ThoughtsDraftsAppV3(
     initialWidgetAction: String? = null,
     onWidgetActionConsumed: () -> Unit = {}
 ) {
+    val vaultDraft: VaultDraftViewModel = composeViewModel()
+    // Drop private plaintext as soon as the Vault locks, on any screen.
+    LaunchedEffect(vaultUnlocked) { if (!vaultUnlocked) vaultDraft.clear() }
     val colors = LocalThoughtsDraftsColors.current
     val hapticTick = rememberHapticTick()
     val focusInteraction = remember { MutableInteractionSource() }
@@ -354,8 +367,6 @@ fun ThoughtsDraftsAppV3(
             quickActionsExpanded -> quickActionsExpanded = false
             sortMenuExpanded -> sortMenuExpanded = false
             selectedNoteIds.isNotEmpty() -> selectedNoteIds = emptySet()
-            pendingNoteDelete != null -> pendingNoteDelete = null
-            pendingBatchDelete.isNotEmpty() -> pendingBatchDelete = emptyList()
             calendarOpen -> calendarOpen = false
             openVaultSection -> openVaultSection = false
             selectedProjectId != null -> selectedProjectId = null
@@ -374,10 +385,11 @@ fun ThoughtsDraftsAppV3(
 
     LaunchedEffect(initialNoteId) {
         if (!initialNoteId.isNullOrBlank()) {
+            val openedNote = runCatching { viewModel.observeNoteById(initialNoteId).first() }.getOrNull()
             editorNoteId = initialNoteId
             editorSessionIsNew = false
             editorSessionId = UUID.randomUUID().toString()
-            editorCategory = "Note"
+            editorCategory = openedNote?.category ?: "Note"
             editorOpen = true
             onInitialNoteConsumed()
         }
@@ -407,9 +419,9 @@ fun ThoughtsDraftsAppV3(
     val currentTransactionsFlow = remember(currentMonthStart, currentMonthEnd) { viewModel.observeTransactions(currentMonthStart, currentMonthEnd) }
     val currentIncomeFlow = remember(currentMonthStart, currentMonthEnd) { viewModel.observeTransactionSum(currentMonthStart, currentMonthEnd, TransactionEntity.TYPE_INCOME) }
     val currentExpenseFlow = remember(currentMonthStart, currentMonthEnd) { viewModel.observeTransactionSum(currentMonthStart, currentMonthEnd, TransactionEntity.TYPE_EXPENSE) }
-    val currentTransactions by currentTransactionsFlow.collectAsStateWithLifecycle(initialValue = emptyList())
     val currentIncome by currentIncomeFlow.collectAsStateWithLifecycle(initialValue = 0L)
     val currentExpense by currentExpenseFlow.collectAsStateWithLifecycle(initialValue = 0L)
+    val currentTransactions by currentTransactionsFlow.collectAsStateWithLifecycle(initialValue = emptyList())
     val transactionFlow = remember(monthStart, monthEnd) { viewModel.observeTransactions(monthStart, monthEnd) }
     val incomeFlow = remember(monthStart, monthEnd) { viewModel.observeTransactionSum(monthStart, monthEnd, TransactionEntity.TYPE_INCOME) }
     val expenseFlow = remember(monthStart, monthEnd) { viewModel.observeTransactionSum(monthStart, monthEnd, TransactionEntity.TYPE_EXPENSE) }
@@ -456,18 +468,13 @@ fun ThoughtsDraftsAppV3(
 
     fun showUndoSnackbar(onUndo: () -> Unit, onExpire: () -> Unit) {
         activeSnackbarJob = scope.launch {
-            val result = coroutineScope {
-                val pending = async {
-                    snackbarHostState.showSnackbar(
-                        message = "Deleted • Undo",
-                        actionLabel = "Undo",
-                        withDismissAction = true,
-                        duration = SnackbarDuration.Indefinite
-                    )
-                }
-                delay(MotionSpecs.UndoSnackbarMillis)
-                snackbarHostState.currentSnackbarData?.dismiss()
-                pending.await()
+            val result = withTimeoutOrNull(MotionSpecs.UndoSnackbarMillis) {
+                snackbarHostState.showSnackbar(
+                    message = "Deleted • Undo",
+                    actionLabel = "Undo",
+                    withDismissAction = true,
+                    duration = SnackbarDuration.Indefinite
+                )
             }
             if (result == SnackbarResult.ActionPerformed) onUndo() else onExpire()
             pendingNoteDelete = null
@@ -527,6 +534,7 @@ fun ThoughtsDraftsAppV3(
                 note = editingNote,
                 isNewNoteSession = editorSessionIsNew,
                 sessionId = editorSessionId,
+                historyOwner = viewModel,
                 category = editorCategory,
                 projects = projects,
                 attachments = voiceMemos,
@@ -544,11 +552,12 @@ fun ThoughtsDraftsAppV3(
                 initialBody = editorInitialBody,
                 initialProjectId = editorInitialProjectId,
                 startAudioPanel = editorStartAudio,
-                onBack = { editorOpen = false; editorNoteId = null; editorSessionId = UUID.randomUUID().toString() },
+                onBack = { viewModel.clearEditorHistory(editorSessionId); editorOpen = false; editorNoteId = null; editorSessionId = UUID.randomUUID().toString() },
                 onTagClick = { tag ->
                     query = tag
                     searchRevealed = true
                     filter = "All"
+                    viewModel.clearEditorHistory(editorSessionId)
                     editorOpen = false
                     editorNoteId = null
                     editorSessionId = UUID.randomUUID().toString()
@@ -563,9 +572,10 @@ fun ThoughtsDraftsAppV3(
     val pendingBatchDeleteIds = remember(pendingBatchDelete) { pendingBatchDelete.mapTo(hashSetOf()) { it.id } }
     val filteredNotes = remember(notes, archivedNotes, filter, query, pendingDeleteId, pendingBatchDeleteIds) {
         val base = if (filter == "Archived") archivedNotes else notes
+        // NotesViewModel already applies the Room FTS4 / LIKE query. Do not
+        // post-filter its results with substring matching (breaks token and #tag search).
         NoteBatchActions.excludePendingDeletes(base, pendingDeleteId, pendingBatchDeleteIds).filter { note ->
-            (filter == "All" || filter == "Archived" || (filter == "Pinned" && note.pinned) || note.category == filter) &&
-                (query.isBlank() || note.title.contains(query, true) || note.body.contains(query, true) || note.tags.contains(query, true))
+            filter == "All" || filter == "Archived" || (filter == "Pinned" && note.pinned) || note.category == filter
         }
     }
     val sortedFilteredNotes = remember(filteredNotes, preferences.sortMode) {
@@ -685,14 +695,19 @@ fun ThoughtsDraftsAppV3(
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                             IconButton(onClick = { selectedNoteIds = emptySet() }, modifier = Modifier.size(48.dp)) { Icon(Icons.Rounded.Close, "Close selection", tint = colors.ink) }
                             Text("${selectedNoteIds.size} selected", Modifier.weight(1f), color = colors.ink, fontWeight = FontWeight.SemiBold)
-                            IconButton(onClick = { scope.launch { viewModel.saveNotesBatch(NoteBatchActions.pin(selectedNotes)); selectedNoteIds = emptySet() } }, enabled = selectedNotes.isNotEmpty(), modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.PushPin, "Pin selected", tint = colors.ink) }
+                            IconButton(onClick = { scope.launch { viewModel.saveNotesBatch(selectedNotes.map { it.copy(pinned = true, updatedAt = System.currentTimeMillis()) }); selectedNoteIds = emptySet() } }, enabled = selectedNotes.isNotEmpty(), modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.PushPin, "Pin selected", tint = colors.ink) }
+                            if (selectedNotes.isNotEmpty() && selectedNotes.all { it.archived }) {
+                                IconButton(onClick = { scope.launch { viewModel.saveNotesBatch(selectedNotes.map { it.copy(archived = false, updatedAt = System.currentTimeMillis()) }); selectedNoteIds = emptySet() } }, modifier = Modifier.size(48.dp)) {
+                                    Icon(Icons.Outlined.Archive, "Unarchive selected", tint = colors.ink)
+                                }
+                            }
                             IconButton(onClick = { batchBackgroundKey = NoteColorPalette.decode(selectedNotes.firstOrNull()?.paperColorKey).backgroundKey; batchColorOpen = true }, enabled = selectedNotes.isNotEmpty(), modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.Palette, "Color selected", tint = colors.ink) }
                             IconButton(onClick = { batchProjectOpen = true }, enabled = selectedNotes.isNotEmpty(), modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.Folder, "Move to project", tint = colors.ink) }
                             IconButton(onClick = {
                                 val snapshot = selectedNotes
                                 scope.launch {
                                     viewModel.saveNotesBatch(NoteBatchActions.archive(snapshot))
-                                    val result = coroutineScope { val pending = async { snackbarHostState.showSnackbar("Archived ${snapshot.size} notes", "Undo", true, SnackbarDuration.Indefinite) }; delay(5_000); snackbarHostState.currentSnackbarData?.dismiss(); pending.await() }
+                                    val result = withTimeoutOrNull(5_000) { snackbarHostState.showSnackbar("Archived ${snapshot.size} notes", "Undo", true, SnackbarDuration.Indefinite) }
                                     if (result == SnackbarResult.ActionPerformed) viewModel.saveNotesBatch(snapshot)
                                 }
                                 selectedNoteIds = emptySet()
@@ -702,7 +717,7 @@ fun ThoughtsDraftsAppV3(
                                 pendingBatchDelete = snapshot
                                 selectedNoteIds = emptySet()
                                 scope.launch {
-                                    val result = coroutineScope { val pending = async { snackbarHostState.showSnackbar("Deleted ${snapshot.size} notes", "Undo", true, SnackbarDuration.Indefinite) }; delay(5_000); snackbarHostState.currentSnackbarData?.dismiss(); pending.await() }
+                                    val result = withTimeoutOrNull(5_000) { snackbarHostState.showSnackbar("Deleted ${snapshot.size} notes", "Undo", true, SnackbarDuration.Indefinite) }
                                     if (result != SnackbarResult.ActionPerformed) snapshot.forEach { viewModel.deleteNoteAndWait(it.id) }
                                     pendingBatchDelete = emptyList()
                                 }
@@ -801,8 +816,8 @@ fun ThoughtsDraftsAppV3(
                                 onLongPress = { id -> hapticTick(); selectedNoteIds = selectedNoteIds + id },
                                 onSwipeAction = { note, action ->
                                     if (action == "DELETE") { AppDiagnostics.recordTap("Home", "delete_note"); beginNoteDelete(note) }
-                                    else if (action == "ARCHIVE") { AppDiagnostics.recordTap("Home", "archive_note"); scope.launch { viewModel.saveNotesBatch(listOf(note.copy(archived = true, updatedAt = System.currentTimeMillis()))); val result = coroutineScope { val pending = async { snackbarHostState.showSnackbar("Note archived", "Undo", true, SnackbarDuration.Indefinite) }; delay(5_000); snackbarHostState.currentSnackbarData?.dismiss(); pending.await() }; if (result == SnackbarResult.ActionPerformed) viewModel.saveNotesBatch(listOf(note)) } }
-                                    else { AppDiagnostics.recordTap("Home", "pin_note"); viewModel.updateNoteFlags(note.id, !note.pinned, false) }
+                                    else if (action == "ARCHIVE") { AppDiagnostics.recordTap("Home", "archive_note"); scope.launch { viewModel.saveNotesBatch(listOf(note.copy(archived = true, updatedAt = System.currentTimeMillis()))); val result = withTimeoutOrNull(5_000) { snackbarHostState.showSnackbar("Note archived", "Undo", true, SnackbarDuration.Indefinite) }; if (result == SnackbarResult.ActionPerformed) viewModel.saveNotesBatch(listOf(note)) } }
+                                    else { AppDiagnostics.recordTap("Home", "pin_note"); viewModel.updateNoteFlags(note.id, !note.pinned, note.archived) }
                                 },
                                 onOpen = { note ->
                                     if (!NoteBatchActions.isPendingDelete(note.id, pendingDeleteId, pendingBatchDeleteIds)) {
@@ -818,7 +833,9 @@ fun ThoughtsDraftsAppV3(
                             if (calendarOpen) {
                                 CalendarDiaryView(
                                     notes = notes,
-                                    transactions = currentTransactions,
+                                    transactions = transactions,
+                                    month = month,
+                                    onMonthChange = { month = it },
                                     currencySymbol = preferences.currencySymbol,
                                     onOpenNote = { note ->
                                         if (!NoteBatchActions.isPendingDelete(note.id, pendingDeleteId, pendingBatchDeleteIds)) {
@@ -863,6 +880,7 @@ fun ThoughtsDraftsAppV3(
                             },
                             onDelete = ::beginTransactionDelete,
                             quickAddSignal = quickAddSignal,
+                            onQuickAddConsumed = { quickAddSignal = 0 },
                             isLoading = !transactionsLoaded
                         )
                         V3Tab.PROJECT -> Column(Modifier.fillMaxSize()) {
@@ -1107,7 +1125,7 @@ private fun HomeNotes(
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Outlined.Description, contentDescription = null, tint = colors.mutedInk, modifier = Modifier.size(36.dp).graphicsLayer { translationY = floatY.dp.toPx() })
-                Text("Nothing here yet.", color = colors.mutedInk)
+                Text(if (query.isNotBlank()) "No matches" else "Nothing here yet.", color = colors.mutedInk)
                 Text("Tap + to capture a thought.", color = colors.mutedInk)
                 Button(elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp), onClick = { AppDiagnostics.recordTap("Home", "create_note_empty_state"); onCreate() }, modifier = Modifier.graphicsLayer { scaleX = ctaScale; scaleY = ctaScale }) { Text("Create a note") }
             }
@@ -1347,7 +1365,14 @@ private fun V3SettingsContent(
         }
         item {
             SettingsCardV3("Privacy & Vault") {
-                ToggleLineV3("Biometric lock", preferences.biometricLock) { checked -> onChange { it.copy(biometricLock = checked) } }
+                ToggleLineV3("Biometric lock", preferences.biometricLock) { checked ->
+                    if (!checked && !vaultUnlocked) {
+                        Toast.makeText(context, "Unlock the Vault before turning biometric lock off.", Toast.LENGTH_LONG).show()
+                    } else {
+                        if (checked) onVaultLock()
+                        onChange { it.copy(biometricLock = checked) }
+                    }
+                }
                 ToggleLineV3("Hide previews", preferences.hidePreviews) { checked -> onChange { it.copy(hidePreviews = checked) } }
                 if (!vaultUnlocked) {
                     Button(elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp), onClick = { AppDiagnostics.recordTap("Vault", "unlock"); onVaultUnlock() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Unlock Vault") }
@@ -1535,14 +1560,26 @@ private fun V3VaultScreen(
         if (vaultUnlocked) delay(MotionSpecs.VaultRevealMillis.toLong())
         AppDiagnostics.recordAnim("Vault", if (vaultUnlocked) "reveal" else "secure_hide", if (vaultUnlocked) MotionSpecs.VaultRevealMillis.toLong() else 0L)
     }
-    var search by rememberSaveable { mutableStateOf("") }
-    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
-    var title by rememberSaveable { mutableStateOf("") }
-    var tags by rememberSaveable { mutableStateOf("") }
-    var bodyValue by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
-    var bodyHistory by remember { mutableStateOf(EditorTextHistory("")) }
-    var originalBodyDocument by rememberSaveable { mutableStateOf("") }
-    var bodyChanged by rememberSaveable { mutableStateOf(false) }
+    val draft: VaultDraftViewModel = composeViewModel()
+    var search by draft::search
+    var editingId by draft::editingId
+    var title by draft::title
+    var tags by draft::tags
+    var bodyValue by draft::bodyValue
+    var bodyHistory by remember { mutableStateOf(EditorTextHistory(draft.bodyValue.text)) }
+    var originalBodyDocument by draft::originalBodyDocument
+    var bodyChanged by draft::bodyChanged
+    var discardAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    androidx.activity.compose.BackHandler(enabled = vaultUnlocked && editingId != null) { discardAction = { draft.clear() } }
+    discardAction?.let { discard ->
+        AlertDialog(
+            onDismissRequest = { discardAction = null },
+            title = { Text("Discard private note changes?") },
+            text = { Text("Unsaved text will be lost.") },
+            confirmButton = { TextButton(onClick = { discardAction = null; discard() }) { Text("Discard") } },
+            dismissButton = { TextButton(onClick = { discardAction = null }) { Text("Keep editing") } }
+        )
+    }
     val body = bodyValue.text
     fun updatePrivateBody(next: TextFieldValue) {
         bodyValue = next
@@ -1577,7 +1614,7 @@ private fun V3VaultScreen(
 
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { AppDiagnostics.recordTap("Vault", "back"); onBack() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Back") }
+            TextButton(onClick = { AppDiagnostics.recordTap("Vault", "back"); if (vaultUnlocked && editingId != null) discardAction = { draft.clear(); onBack() } else onBack() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Back") }
             Text("Vault Notes", Modifier.weight(1f), color = colors.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             if (vaultUnlocked) TextButton(onClick = { AppDiagnostics.recordTap("Vault", "lock"); onLock() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Lock") }
         }
@@ -1770,6 +1807,13 @@ private fun SettingsCardV3(title: String, content: @Composable ColumnScope.() ->
     }
 }
 
+private fun Modifier.paperFocusRing(color: Color): Modifier = composed {
+    var focused by remember { mutableStateOf(false) }
+    onFocusChanged { focused = it.isFocused }
+        .focusable()
+        .then(if (focused) Modifier.border(2.dp, color, RoundedCornerShape(8.dp)) else Modifier)
+}
+
 @Composable
 private fun SettingLineV3(title: String, options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
     if (options.isEmpty()) return
@@ -1784,7 +1828,18 @@ private fun SettingLineV3(title: String, options: List<Pair<String, String>>, se
             Box(Modifier.offset(x = offset).width(slotWidth).fillMaxHeight().padding(2.dp).background(selectedBg, RoundedCornerShape(8.dp)))
             Row(Modifier.fillMaxSize()) {
                 options.forEach { (value, label) ->
-                    Box(Modifier.weight(1f).fillMaxHeight().paperPress(onClick = { onSelect(value) }), contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier.weight(1f).fillMaxHeight()
+                            .paperFocusRing(colors.coral)
+                            .paperPress(onClick = { onSelect(value) })
+                            .semantics {
+                                role = Role.RadioButton
+                                this.selected = value == selected
+                                contentDescription = "$title: $label"
+                                stateDescription = if (value == selected) "Selected" else "Not selected"
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
                         Text(label, color = colors.ink, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -1801,7 +1856,14 @@ private fun SettingLineV3(title: String, options: List<Pair<String, String>>, se
 private fun ToggleLineV3(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     val colors = LocalThoughtsDraftsColors.current
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).paperPress(onClick = { onChange(!checked) }),
+        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .paperFocusRing(colors.coral)
+            .paperPress(onClick = { onChange(!checked) })
+            .semantics {
+                role = Role.Switch
+                contentDescription = label
+                stateDescription = if (checked) "On" else "Off"
+            },
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(label, Modifier.weight(1f), color = colors.ink)

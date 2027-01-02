@@ -10,8 +10,6 @@ import android.provider.Settings
 import com.marufallammahim.thoughtsdrafts.BuildConfig
 import java.io.File
 import java.io.FileOutputStream
-import java.io.PrintWriter
-import java.io.StringWriter
 import java.text.SimpleDateFormat
 import java.util.Base64
 import java.util.Date
@@ -169,21 +167,30 @@ object AppDiagnostics {
 
     @Suppress("UNUSED_PARAMETER")
     fun recordError(source: String, message: String, throwable: Throwable? = null) {
-        val trace = throwable?.let { error ->
-            StringWriter().also { writer -> error.printStackTrace(PrintWriter(writer)) }.toString()
-        }.orEmpty()
         val details = buildString {
             append("exception=").append(throwable?.javaClass?.name ?: "unknown")
-            if (trace.isNotBlank()) append("\n").append(trace.take(12_000))
+            throwable?.stackTrace?.take(40)?.forEach { frame ->
+                append("\n at ").append(frame.className).append(".").append(frame.methodName)
+                    .append("(").append(frame.fileName ?: "Unknown Source")
+                    .append(":").append(frame.lineNumber).append(")")
+            }
         }
         record(DiagnosticsCategory.ERROR, safeLabel(source), "operation_failed", "ERROR", details = details, immediate = true)
     }
 
     fun recordCrash(threadName: String, throwable: Throwable) {
-        val trace = StringWriter().also { throwable.printStackTrace(PrintWriter(it)) }.toString()
+        val details = buildString {
+            append("thread=").append(safeLabel(threadName))
+                .append(" exception=").append(throwable.javaClass.name)
+            throwable.stackTrace.take(60).forEach { frame ->
+                append("\n at ").append(frame.className).append(".").append(frame.methodName)
+                    .append("(").append(frame.fileName ?: "Unknown Source")
+                    .append(":").append(frame.lineNumber).append(")")
+            }
+        }
         record(
             DiagnosticsCategory.CRASH, "App", "uncaught_exception", "CRASH",
-            details = "thread=${safeLabel(threadName)} exception=${throwable.javaClass.name}\n${trace.take(16_000)}",
+            details = details,
             immediate = true
         )
     }

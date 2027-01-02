@@ -35,10 +35,15 @@ class ReminderScheduler(context: Context) {
             "Could not create reminder PendingIntent"
         }
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && alarmManager.canScheduleExactAlarms()) {
+            val exactAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                alarmManager.canScheduleExactAlarms()
+            if (exactAllowed) {
                 alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
             } else {
+                // Android 12+ can revoke special exact-alarm access. Keep reminders functional
+                // with an inexact idle-compatible fallback until the user grants access.
                 alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+                AppDiagnostics.recordEvent("Reminder", "Exact alarm access unavailable; scheduled inexact fallback")
             }
             AppDiagnostics.recordEvent("Reminder", "Scheduled local reminder")
         } catch (error: Exception) {
@@ -195,7 +200,12 @@ class ReminderReceiver : BroadcastReceiver() {
 /** Recreates future note alarms after Android clears alarms during device shutdown. */
 class ReminderBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
+        if (intent.action !in setOf(
+                Intent.ACTION_BOOT_COMPLETED,
+                Intent.ACTION_MY_PACKAGE_REPLACED,
+                AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED
+            )
+        ) return
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {

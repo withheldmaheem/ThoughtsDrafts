@@ -49,4 +49,10 @@ class EditorFormattingTest {
         assertEquals("- [ ] task", checklist)
         assertEquals("task", EditorFormatting.apply(checklist, "- [ ] "))
     }
+    @Test fun togglingBetweenTwoBoldRunsDoesNotRemoveTheirMarkers() {
+        val value = TextFieldValue("**a** b **c**", TextRange(6))
+        val toggled = EditorFormatting.apply(value, "**")
+        assertEquals("**a** ****b **c**", toggled.text)
+    }
+
 }

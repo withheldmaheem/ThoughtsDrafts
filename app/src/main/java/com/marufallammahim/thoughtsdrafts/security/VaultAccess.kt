@@ -26,32 +26,57 @@ class VaultSession {
 }
 
 class VaultAutoLockObserver(private val session: VaultSession) : DefaultLifecycleObserver {
+    @Volatile private var autoLockMinutes = 1
+    @Volatile private var stoppedAtElapsedRealtime: Long? = null
     private val handler = Handler(Looper.getMainLooper())
-    private val lockAction = Runnable { session.lock() }
-    private var autoLockMinutes = 1
-    private var stopped = false
+    private val lockAction = Runnable { lockIfExpired() }
 
+    @Synchronized
     fun updateAutoLockMinutes(minutes: Int) {
         autoLockMinutes = minutes.coerceIn(0, 5)
-        handler.removeCallbacks(lockAction)
-        if (stopped) scheduleLock()
+        if (stoppedAtElapsedRealtime != null) {
+            handler.removeCallbacks(lockAction)
+            lockIfExpired()
+            if (stoppedAtElapsedRealtime != null) scheduleRemainingLock()
+        }
     }
+
     override fun onStart(owner: LifecycleOwner) {
-        stopped = false
         handler.removeCallbacks(lockAction)
+        lockIfExpired()
+        stoppedAtElapsedRealtime = null
     }
+
     override fun onStop(owner: LifecycleOwner) {
-        stopped = true
-        scheduleLock()
+        stoppedAtElapsedRealtime = android.os.SystemClock.elapsedRealtime()
+        handler.removeCallbacks(lockAction)
+        lockIfExpired()
+        if (stoppedAtElapsedRealtime != null) scheduleRemainingLock()
     }
+
+    @Synchronized
+    private fun lockIfExpired() {
+        val stoppedAt = stoppedAtElapsedRealtime ?: return
+        val limitMs = autoLockMinutes * 60_000L
+        val elapsed = (android.os.SystemClock.elapsedRealtime() - stoppedAt).coerceAtLeast(0L)
+        if (autoLockMinutes == 0 || elapsed >= limitMs) {
+            session.lock()
+            stoppedAtElapsedRealtime = null
+            handler.removeCallbacks(lockAction)
+        }
+    }
+
+    @Synchronized
+    private fun scheduleRemainingLock() {
+        val stoppedAt = stoppedAtElapsedRealtime ?: return
+        val remaining = (autoLockMinutes * 60_000L -
+            (android.os.SystemClock.elapsedRealtime() - stoppedAt)).coerceAtLeast(0L)
+        if (remaining == 0L) lockIfExpired() else handler.postDelayed(lockAction, remaining)
+    }
+
     fun dispose() {
         handler.removeCallbacks(lockAction)
-        stopped = false
-    }
-    private fun scheduleLock() {
-        handler.removeCallbacks(lockAction)
-        if (autoLockMinutes == 0) session.lock()
-        else handler.postDelayed(lockAction, autoLockMinutes * 60_000L)
+        stoppedAtElapsedRealtime = null
     }
 }
 

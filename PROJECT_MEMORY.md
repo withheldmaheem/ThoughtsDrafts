@@ -288,3 +288,19 @@ Root cause: icon symbol unavailable through the declared Material icons artifact
 - The full-screen Vault editor now includes the rich formatting toolbar, checklist handling, undo/redo, search, create/edit/delete, and encrypted save. Vault payload parsing/serialization is dispatched to `Dispatchers.Default`; repository crypto/DAO operations remain on `Dispatchers.IO`.
 - `FLAG_SECURE` is managed with a Compose `DisposableEffect` and cleared on disposal when the hide-previews preference does not require it.
 - These are code-level implementations only; Bengali/MIUI physical-device validation and the final CI gate remain outstanding.
+
+## Audit remediation continuation — 2027-01-02
+
+- Active branch remains `audit/full-codebase-remediation`; keep `main` untouched and do not merge without explicit approval.
+- O16 reference audit scanned all 88 Kotlin files under `app/src`; `BatchBEditorContent` had only its own declaration and was removed. No call sites or test references were found.
+- F11 partial fixes: sticky-widget configuration now fails closed while preferences load and redacts note titles/previews when hidePreviews is enabled; hidden/empty widget surfaces use the selected Light/Paper/AMOLED palette; Project grid adapts between two and three columns; To-Do chips have 48dp minimum height and overflow controls use item-specific labels.
+- Added a widget theme-palette JVM test. Reminder chooser/date-time form visibility now uses session-keyed saveable state for Activity recreation.
+- These continuation changes are prepared for one consolidated commit/push and require a fresh CI run. Widget, reminder rotation, screenshot, accessibility and physical-device acceptance remain unverified until performed.
+
+
+## Audit continuation — 2027-01-02
+- Reminder storage is epoch milliseconds only. Null and non-positive legacy values mean no reminder; positive values are never heuristically converted from seconds.
+- Existing reminder date/time initializes the picker from the local calendar date and local hour/minute, with Material DatePicker's UTC-midnight bridge. Reminder dialog visibility is session-saveable; Activity recreation still needs device verification.
+- Settings segmented controls and toggles expose RadioButton/Switch roles, selected/on-off descriptions and visible 2dp focus rings. To-Do chips and drawn checkboxes expose RadioButton/Checkbox semantics and state.
+- Every manual note text/background palette pair resolves to at least 4.5:1 contrast; exhaustive JVM coverage was added. Low-contrast manual text choices fall back to the higher-contrast neutral.
+- CI run #1021 (53328457043) passed Debug build, JVM tests, Android-test source compilation, lint, Release assembly, Debug APK upload and Room schema artifact upload. Device instrumentation and physical Xiaomi/MIUI visual/accessibility/security QA remain outstanding.

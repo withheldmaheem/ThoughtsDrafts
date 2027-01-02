@@ -18,7 +18,7 @@ Never remove items. Add new items and use [~] only with an explanation.
 9. [x] Shared recessed Search notes field.
 10. [x] Shared horizontal Category chip row.
 11. [x] Shared compact content viewport and responsive scrolling.
-12. [x] Exactly five tabs: Home, To-Do, Create (+), Project, Settings.
+12. [x] Exactly five tabs: Home, To-Do, Transaction, Project, Settings.
 13. [x] Remove duplicate FAB/search/header controls.
 14. [x] Paper Cutout Zine + Neumorphism component system.
 15. [x] Light theme.
@@ -507,3 +507,44 @@ Do not mark any unchecked item complete based on source inspection alone. Do not
 - [ ] Final five-stage GitHub Actions run green on the final commit, with Debug APK artifact confirmed.
 - [ ] Complete animation/reduced-motion/accessibility audit and performance profile on mid-range hardware.
 - [ ] Physical Xiaomi/MIUI QA for Bengali IME composition, checklist soft-keyboard behavior, SAF ZIP, microphone lifecycle/waveform, Vault `FLAG_SECURE`, and Back navigation.
+
+
+## Audit remediation — 2027-01-02
+- [x] Preserve archived state when editing notes (F6; source change committed, CI pending).
+- [x] Redact exception messages from diagnostics (O14; source change committed, CI pending).
+- [x] Gate biometric-lock disable on Vault unlocked state and lock session when enabling (F1; CI pending).
+- [x] Move Vault auto-lock observer to Application / ProcessLifecycleOwner and validate elapsedRealtime (F9; CI/device QA pending).
+- [x] Restore reminders on boot, package replacement and exact-alarm permission grant; exact scheduling on API 26–30 and permitted API 31+ (F10/O5; inexact fallback implemented; settings prompt still pending).
+- [x] Normalize blank titles in backup export snapshots without changing BackupCodec (F7; export test pending).
+- [x] Run complete Gradle test, Android-test compilation, lint, Debug APK and Release assembly CI on audit/full-codebase-remediation (run #1021 / 53328457043 passed; Debug APK and Room schema artifacts uploaded).
+- [ ] Complete remaining P0/P1/P2/P3 audit findings and regression tests before release.
+### Implemented source fixes (2027-01-02; verification pending)
+- [x] F1 biometric-lock disable gate and immediate VaultSession lock on enable.
+- [x] F2 all four undo snackbar paths use timeout cancellation instead of a sibling delay.
+- [x] F3 Back no longer clears pending-delete UI without cancelling the deletion.
+- [x] F4 archived selection offers Unarchive; pinning preserves archived state.
+- [x] F5 Transaction Quick Add request is consumed after opening.
+- [x] F6 editor preserves the archived flag.
+- [x] F7 blank note titles are normalized only in the export snapshot; export test still pending.
+- [x] F9 Application-owned ProcessLifecycleObserver uses elapsedRealtime; automated timing test still pending.
+- [x] F10/O5 reminder restore covers boot, package replacement and exact-alarm grant; API 26–30 exact alarms and API 31+ fallback are implemented. Settings permission prompt still pending.
+- [x] O3 remove duplicate Home substring filtering after FTS/LIKE results and add “No matches” state; FTS regression tests still pending.
+- [x] O4 load the persisted category for reminder/widget-opened notes.
+- [x] O6 stop active recording on lifecycle ON_STOP; device/background delivery QA still pending.
+- [x] O11 restore Material ripple and default focus indication; explicit 2dp focus ring still pending.
+
+### Still open
+- [x] O1 move up-to-80-entry editor undo/redo history from rememberSaveable into NotesViewModel, retaining only a lightweight draft ID.
+- [x] O2 lossless RichNoteDocument-to-Markdown Vault edit serialization and round-trip tests.
+- [x] O7 Vault plaintext draft memory-only state, immediate clearing on lock, and unsaved Back confirmation.
+- [x] O8 unified export action with encrypt-toggle behavior and passphrase confirmation; CI #1017 passed.
+- [x] O9 displayed-month transaction query for Diary; O10 convert Diary sheet to one LazyColumn.
+- [x] O11 Settings segmented controls and toggles expose explicit 2dp focus rings plus RadioButton/Switch roles, selected/on-off descriptions and readable labels; device TalkBack/focus traversal QA remains.
+- [x] O12 reminder storage is epoch milliseconds only; null/non-positive values are invalid, and positive values are never guessed as seconds. Local picker-date conversion and unit tests cover the policy.
+- [x] O13 reminder picker preserves existing local date/time and session-keyed dialog visibility; Activity recreation/rotation still needs device verification.
+- [x] O15 in-memory ViewModel retention and empty-output cleanup; CI #1017 passed.
+- [x] O16 scanned all 88 app Kotlin source/test files; BatchBEditorContent had only its own declaration and was removed.
+- [/] F11 widget privacy/theme, responsive Project grid, 48dp To-Do targets, custom-control semantics and WCAG-AA fallback for manual note text/background combinations are implemented and unit-tested; visual typography/card sizing, motion and widget acceptance still require emulator/device QA.
+- [x] O16 reference audit: scanned all 88 Kotlin source/test files; no call sites or test references remained after deleting the unused editor.
+- [/] F11 follow-up: widget setup redacts titles/previews while preferences load fail-closed; hidden/empty surfaces follow Light/Paper/AMOLED; Project grid adapts to width; To-Do chips are 48dp and overflow controls have item-specific labels. Contrast/semantics regression tests are added; visual/device acceptance remains open.
+- [/] Added reminder epoch-millisecond/invalid-value tests and exhaustive WCAG-AA text/background pair tests; latest CI #1021 passed. Remaining instrumentation, physical-device and visual acceptance are still open.
