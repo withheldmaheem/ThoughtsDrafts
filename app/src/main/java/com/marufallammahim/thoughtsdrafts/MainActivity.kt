@@ -382,8 +382,6 @@ class MainActivity : ComponentActivity() {
         frameMetricsListener = null
         frameMetricsThread?.quitSafely()
         frameMetricsThread = null
-        ProcessLifecycleOwner.get().lifecycle.removeObserver(vaultAutoLock)
-        vaultAutoLock.dispose()
         super.onDestroy()
     }
     companion object {
