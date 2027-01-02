@@ -221,10 +221,15 @@ class NotesViewModel private constructor(
     suspend fun deleteTransactionAndWait(id: String) =
         database.transactionDao().delete(id)
 
-    suspend fun exportSnapshot(): BackupSnapshot =
-        repository.exportSnapshot(projectRepository.exportProjects()).copy(
+    suspend fun exportSnapshot(): BackupSnapshot {
+        val snapshot = repository.exportSnapshot(projectRepository.exportProjects())
+        return snapshot.copy(
+            notes = snapshot.notes.map { note ->
+                if (note.title.isBlank()) note.copy(title = "Untitled") else note
+            },
             transactions = database.transactionDao().getAll()
         )
+    }
 
     suspend fun previewRestore(snapshot: BackupSnapshot): BackupRestorePreview =
         repository.previewRestore(
