@@ -194,6 +194,7 @@ fun NoteReaderEditorScreen(
     var vaultConfirmOpen by remember { mutableStateOf(false) }
     var deleteConfirmOpen by remember { mutableStateOf(false) }
     var showAudioPanel by rememberSaveable(sessionId) { mutableStateOf(false) }
+    var startAudioHandled by rememberSaveable(sessionId) { mutableStateOf(false) }
     var voicePermissionDenied by rememberSaveable(sessionId) { mutableStateOf(false) }
     var voicePermissionPermanentlyDenied by rememberSaveable(sessionId) { mutableStateOf(false) }
     var audioRecordingActive by rememberSaveable(sessionId) { mutableStateOf(false) }
@@ -376,9 +377,11 @@ fun NoteReaderEditorScreen(
 
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(startAudioPanel, lifecycleOwner, sessionId) {
-        if (startAudioPanel) {
+        if (startAudioPanel && !startAudioHandled) {
             suspend fun requestAfterResume() {
                 androidx.compose.runtime.withFrameNanos { }
+                // The Audio quick action applies once; recreation must not reopen the panel.
+                startAudioHandled = true
                 requestVoicePanel()
             }
             if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
