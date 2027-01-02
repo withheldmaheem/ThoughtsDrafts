@@ -15,6 +15,12 @@ class WidgetRequestCodesTest {
         assertEquals(false, WidgetRequestCodes.ownsWidget(9, intArrayOf(7, 8)))
         assertEquals(false, WidgetRequestCodes.ownsWidget(AppWidgetManager.INVALID_APPWIDGET_ID, intArrayOf(AppWidgetManager.INVALID_APPWIDGET_ID, 7)))
     }
+    @Test fun widgetThemePaletteFollowsSelectedTheme() {
+        assertEquals(WidgetThemePalette.Light, WidgetThemePalette.forTheme("LIGHT"))
+        assertEquals(WidgetThemePalette.Paper, WidgetThemePalette.forTheme("PAPER"))
+        assertEquals(WidgetThemePalette.Amoled, WidgetThemePalette.forTheme("AMOLED"))
+        assertEquals(WidgetThemePalette.Paper, WidgetThemePalette.forTheme("unknown"))
+    }
     @Test fun stickyPreferenceKeyIsStablePerWidget() {
         assertEquals("note_7", WidgetRequestCodes.stickyPreferenceKey(7))
     }

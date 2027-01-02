@@ -537,12 +537,14 @@ Do not mark any unchecked item complete based on source inspection alone. Do not
 - [x] O1 move up-to-80-entry editor undo/redo history from rememberSaveable into NotesViewModel, retaining only a lightweight draft ID.
 - [x] O2 lossless RichNoteDocument-to-Markdown Vault edit serialization and round-trip tests.
 - [x] O7 Vault plaintext draft memory-only state, immediate clearing on lock, and unsaved Back confirmation.
-- [/] O8 unified export action with encrypt-toggle behavior and passphrase confirmation (source implemented; latest CI pending).
+- [x] O8 unified export action with encrypt-toggle behavior and passphrase confirmation; CI #1017 passed.
 - [x] O9 displayed-month transaction query for Diary; O10 convert Diary sheet to one LazyColumn.
 - [/] O11 explicit 2dp focus ring on Settings segmented controls and toggles; remaining custom controls still need coverage.
 - [/] O12 local-date conversion implemented and unit-tested; legacy-row policy remains.
 - [/] O13 reminder time preservation implemented and unit-tested; edit ID/form rotation restoration remains.
-- [/] O15 in-memory ViewModel retention and empty-output cleanup implemented; latest CI pending.
-- [ ] O16 prove BatchBEditorContent unused across source/tests, then remove if safe.
-- [ ] F11 widget ownership/privacy/theme/configuration intent; exact contrast, target size, typography, card sizing, semantics, motion, Projects responsive columns, Advanced diagnostics and To-Do “More” polish.
+- [x] O15 in-memory ViewModel retention and empty-output cleanup; CI #1017 passed.
+- [x] O16 scanned all 88 app Kotlin source/test files; BatchBEditorContent had only its own declaration and was removed.
+- [/] F11 widget ownership/privacy/theme/configuration and Projects responsive columns partially remediated; remaining contrast, target size, typography, card sizing, semantics, motion, Advanced diagnostics and To-Do “More” polish still open.
+- [x] O16 reference audit: scanned all 88 Kotlin source/test files; no call sites or test references remained after deleting the unused editor.
+- [/] F11 follow-up: sticky-widget setup now redacts note titles/previews when hidePreviews is enabled (fail-closed while preferences load); hidden/empty widget surfaces use the selected Light/Paper/AMOLED theme; Project grid adapts between two and three columns; To-Do chips meet 48dp minimum height and overflow controls have item-specific labels.
 - [ ] Add and run regression tests for every completed item; run all CI gates and physical-device QA.

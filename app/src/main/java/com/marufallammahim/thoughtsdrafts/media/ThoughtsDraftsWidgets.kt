@@ -23,6 +23,20 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
+internal data class WidgetThemeColors(val background: Int, val ink: Int, val mutedInk: Int)
+
+internal object WidgetThemePalette {
+    val Light = WidgetThemeColors(0xFFFFFFFF.toInt(), 0xFF252522.toInt(), 0xFF62625D.toInt())
+    val Paper = WidgetThemeColors(0xFFEEEDE7.toInt(), 0xFF252522.toInt(), 0xFF62625D.toInt())
+    val Amoled = WidgetThemeColors(0xFF141414.toInt(), 0xFFF4F2EA.toInt(), 0xFFB7B7B0.toInt())
+
+    fun forTheme(theme: String): WidgetThemeColors = when (theme.uppercase()) {
+        "LIGHT" -> Light
+        "AMOLED" -> Amoled
+        else -> Paper
+    }
+}
+
 internal object WidgetRequestCodes {
     fun quickCapture(widgetId: Int, action: String): Int {
         val index = when (action) { "NOTE" -> 0; "VOICE" -> 1; "EXPENSE" -> 2; else -> 0 }
@@ -103,25 +117,32 @@ class StickyNoteWidgetProvider : AppWidgetProvider() {
                 return
             }
             val noteId = preferences.getString(WidgetRequestCodes.stickyPreferenceKey(appWidgetId), null)
-            val hidePreviews = runCatching {
-                UserPreferences(context.applicationContext).preferences.first().hidePreviews
-            }.getOrDefault(true)
+            val appPreferences = try {
+                UserPreferences(context.applicationContext).preferences.first()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                AppDiagnostics.recordError("Widget", "Could not read widget preferences", error)
+                null
+            }
+            val hidePreviews = appPreferences?.hidePreviews ?: true
+            val themeColors = WidgetThemePalette.forTheme(appPreferences?.theme ?: "PAPER")
             // NotesDao reads only the public notes table; Vault ciphertext is never queried.
             val note = noteId?.let { NotesDatabase.get(context).notesDao().getNote(it) }?.takeUnless { it.archived }
             val views = RemoteViews(context.packageName, R.layout.widget_sticky_note)
             if (hidePreviews && note != null) {
                 views.setTextViewText(R.id.widget_sticky_title, "ThoughtsDrafts Note")
                 views.setTextViewText(R.id.widget_sticky_body, "Preview hidden for privacy")
-                views.setInt(R.id.widget_sticky_root, "setBackgroundColor", Color.rgb(250, 244, 225))
-                views.setTextColor(R.id.widget_sticky_title, Color.rgb(31, 31, 28))
-                views.setTextColor(R.id.widget_sticky_body, Color.rgb(31, 31, 28))
+                views.setInt(R.id.widget_sticky_root, "setBackgroundColor", themeColors.background)
+                views.setTextColor(R.id.widget_sticky_title, themeColors.ink)
+                views.setTextColor(R.id.widget_sticky_body, themeColors.mutedInk)
                 views.setOnClickPendingIntent(R.id.widget_sticky_root, openNoteIntent(context, appWidgetId, note.id))
             } else if (note == null) {
                 views.setTextViewText(R.id.widget_sticky_title, "Tap to choose a note")
                 views.setTextViewText(R.id.widget_sticky_body, "Keep one thought close.")
-                views.setInt(R.id.widget_sticky_root, "setBackgroundColor", Color.rgb(250, 244, 225))
-                views.setTextColor(R.id.widget_sticky_title, Color.rgb(31, 31, 28))
-                views.setTextColor(R.id.widget_sticky_body, Color.rgb(66, 66, 62))
+                views.setInt(R.id.widget_sticky_root, "setBackgroundColor", themeColors.background)
+                views.setTextColor(R.id.widget_sticky_title, themeColors.ink)
+                views.setTextColor(R.id.widget_sticky_body, themeColors.mutedInk)
                 views.setOnClickPendingIntent(R.id.widget_sticky_root, configureIntent(context, appWidgetId))
             } else {
                 val selection = NoteColorPalette.decode(note.paperColorKey)

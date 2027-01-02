@@ -9,9 +9,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -38,7 +39,7 @@ import kotlinx.coroutines.withContext
 
 class StickyNoteWidgetConfigureActivity : ComponentActivity() {
     private var notes by mutableStateOf<List<NoteEntity>>(emptyList())
-    private var preferences by mutableStateOf(AppPreferences())
+    private var preferences by mutableStateOf(AppPreferences(hidePreviews = true))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -71,17 +72,24 @@ class StickyNoteWidgetConfigureActivity : ComponentActivity() {
                         Text("Only regular notes are listed. Vault notes are not available to widgets.", style = MaterialTheme.typography.bodySmall)
                         if (notes.isEmpty()) Text("No regular notes yet. Create one first.")
                         LazyColumn {
-                            items(notes, key = { it.id }) { note ->
+                            itemsIndexed(notes, key = { _, note -> note.id }) { index, note ->
                                 TextButton(onClick = {
                                     getSharedPreferences("thoughtsdrafts_sticky_widgets", MODE_PRIVATE)
                                         .edit().putString("note_$widgetId", note.id).apply()
                                     StickyNoteWidgetProvider.refreshOne(this@StickyNoteWidgetConfigureActivity, widgetId)
                                     setResult(RESULT_OK, intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
                                     finish()
-                                }, modifier = Modifier.fillMaxWidth()) {
+                                }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                                     Column(Modifier.fillMaxWidth()) {
-                                        Text(NotePresentation.homeCardTitle(note.title, note.body), color = MaterialTheme.colorScheme.onSurface)
-                                        Text(NotePresentation.homePreview(note.body).take(90), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(
+                                            if (preferences.hidePreviews) "Private note ${index + 1}" else NotePresentation.homeCardTitle(note.title, note.body),
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            if (preferences.hidePreviews) "Preview hidden by privacy settings" else NotePresentation.homePreview(note.body).take(90),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                     }
                                 }
                             }

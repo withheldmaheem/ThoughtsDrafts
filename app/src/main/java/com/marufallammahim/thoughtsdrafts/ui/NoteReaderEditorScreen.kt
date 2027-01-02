@@ -185,10 +185,11 @@ fun NoteReaderEditorScreen(
     var menuExpanded by remember { mutableStateOf(false) }
     var memoMenuId by remember { mutableStateOf<String?>(null) }
     var pendingMemoDeleteId by remember { mutableStateOf<String?>(null) }
-    var reminderPermissionDenied by remember { mutableStateOf(false) }
+    var reminderPermissionDenied by rememberSaveable(sessionId) { mutableStateOf(false) }
     var paletteSheetOpen by remember { mutableStateOf(false) }
-    var reminderSheetOpen by remember { mutableStateOf(false) }
-    var pickDateTimeOpen by remember { mutableStateOf(false) }
+    // Keep reminder form visibility with the saved note/session across Activity recreation.
+    var reminderSheetOpen by rememberSaveable(sessionId) { mutableStateOf(false) }
+    var pickDateTimeOpen by rememberSaveable(sessionId) { mutableStateOf(false) }
     var projectPickerOpen by remember { mutableStateOf(false) }
     var vaultConfirmOpen by remember { mutableStateOf(false) }
     var deleteConfirmOpen by remember { mutableStateOf(false) }
