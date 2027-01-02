@@ -1,5 +1,6 @@
 package com.marufallammahim.thoughtsdrafts.media
 
+import android.appwidget.AppWidgetManager
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -12,7 +13,7 @@ class WidgetRequestCodesTest {
     @Test fun stickyRefreshRejectsWidgetIdsNotOwnedByProvider() {
         assertEquals(true, WidgetRequestCodes.ownsWidget(7, intArrayOf(7, 8)))
         assertEquals(false, WidgetRequestCodes.ownsWidget(9, intArrayOf(7, 8)))
-        assertEquals(false, WidgetRequestCodes.ownsWidget(-1, intArrayOf(-1, 7)))
+        assertEquals(false, WidgetRequestCodes.ownsWidget(AppWidgetManager.INVALID_APPWIDGET_ID, intArrayOf(AppWidgetManager.INVALID_APPWIDGET_ID, 7)))
     }
     @Test fun stickyPreferenceKeyIsStablePerWidget() {
         assertEquals("note_7", WidgetRequestCodes.stickyPreferenceKey(7))
