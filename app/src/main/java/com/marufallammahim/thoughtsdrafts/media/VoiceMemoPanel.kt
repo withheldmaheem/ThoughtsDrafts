@@ -47,6 +47,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.marufallammahim.thoughtsdrafts.ui.theme.LocalThoughtsDraftsColors
 import com.marufallammahim.thoughtsdrafts.diagnostics.AppDiagnostics
@@ -74,6 +77,7 @@ fun VoiceMemoPanel(
     permissionState: String = "unknown"
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val colors = LocalThoughtsDraftsColors.current
     SideEffect { AppDiagnostics.recordRecompose("VoiceMemoPanel") }
     val durableScope = remember(context) { CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate) }
@@ -81,6 +85,19 @@ fun VoiceMemoPanel(
         VoiceMemoController(AndroidVoiceRecorder(context), AndroidVoicePlayback(), durableScope)
     }
     val state by controller.state.collectAsStateWithLifecycle()
+    DisposableEffect(controller, lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                val current = controller.state.value
+                if (current.recording || current.starting) {
+                    AppDiagnostics.recordAudioMetrics("record_stop_background", permissionState)
+                    controller.stop()
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val latestOnSaved = rememberUpdatedState(onSaved)
     var recordingStartedAt by remember { mutableLongStateOf(0L) }
     LaunchedEffect(state.recording) {
