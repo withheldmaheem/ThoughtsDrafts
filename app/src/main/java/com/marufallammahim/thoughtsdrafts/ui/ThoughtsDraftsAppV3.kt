@@ -683,7 +683,7 @@ fun ThoughtsDraftsAppV3(
                             IconButton(onClick = { scope.launch { viewModel.saveNotesBatch(selectedNotes.map { it.copy(pinned = true, updatedAt = System.currentTimeMillis()) }); selectedNoteIds = emptySet() } }, enabled = selectedNotes.isNotEmpty(), modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.PushPin, "Pin selected", tint = colors.ink) }
                             if (selectedNotes.isNotEmpty() && selectedNotes.all { it.archived }) {
                                 IconButton(onClick = { scope.launch { viewModel.saveNotesBatch(selectedNotes.map { it.copy(archived = false, updatedAt = System.currentTimeMillis()) }); selectedNoteIds = emptySet() } }, modifier = Modifier.size(48.dp)) {
-                                    Icon(Icons.Outlined.Unarchive, "Unarchive selected", tint = colors.ink)
+                                    Icon(Icons.Outlined.Archive, "Unarchive selected", tint = colors.ink)
                                 }
                             }
                             IconButton(onClick = { batchBackgroundKey = NoteColorPalette.decode(selectedNotes.firstOrNull()?.paperColorKey).backgroundKey; batchColorOpen = true }, enabled = selectedNotes.isNotEmpty(), modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.Palette, "Color selected", tint = colors.ink) }
