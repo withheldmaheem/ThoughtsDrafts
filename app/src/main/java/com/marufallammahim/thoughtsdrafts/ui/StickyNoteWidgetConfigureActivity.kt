@@ -28,6 +28,7 @@ import com.marufallammahim.thoughtsdrafts.data.NotesDatabase
 import com.marufallammahim.thoughtsdrafts.data.AppPreferences
 import com.marufallammahim.thoughtsdrafts.data.UserPreferences
 import com.marufallammahim.thoughtsdrafts.media.StickyNoteWidgetProvider
+import com.marufallammahim.thoughtsdrafts.media.WidgetRequestCodes
 import com.marufallammahim.thoughtsdrafts.ui.theme.PaperTheme
 import com.marufallammahim.thoughtsdrafts.ui.theme.ThoughtsDraftsTheme
 import kotlinx.coroutines.Dispatchers
