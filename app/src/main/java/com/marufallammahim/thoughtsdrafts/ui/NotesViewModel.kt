@@ -225,7 +225,7 @@ class NotesViewModel private constructor(
         val snapshot = repository.exportSnapshot(projectRepository.exportProjects())
         return snapshot.copy(
             notes = snapshot.notes.map { note ->
-                if (note.title.isBlank()) note.copy(title = "Untitled") else note
+                note.copy(title = NotePresentation.homeCardTitle(note.title, note.body))
             },
             transactions = database.transactionDao().getAll()
         )
