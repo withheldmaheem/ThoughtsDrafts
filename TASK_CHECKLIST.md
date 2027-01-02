@@ -518,3 +518,31 @@ Do not mark any unchecked item complete based on source inspection alone. Do not
 - [x] Normalize blank titles in backup export snapshots without changing BackupCodec (F7; export test pending).
 - [ ] Run complete Gradle test, Android-test compilation, lint, Debug APK and Release assembly CI on audit/full-codebase-remediation.
 - [ ] Complete remaining P0/P1/P2/P3 audit findings and regression tests before release.
+### Implemented source fixes (2027-01-02; verification pending)
+- [x] F1 biometric-lock disable gate and immediate VaultSession lock on enable.
+- [x] F2 all four undo snackbar paths use timeout cancellation instead of a sibling delay.
+- [x] F3 Back no longer clears pending-delete UI without cancelling the deletion.
+- [x] F4 archived selection offers Unarchive; pinning preserves archived state.
+- [x] F5 Transaction Quick Add request is consumed after opening.
+- [x] F6 editor preserves the archived flag.
+- [x] F7 blank note titles are normalized only in the export snapshot; export test still pending.
+- [x] F9 Application-owned ProcessLifecycleObserver uses elapsedRealtime; automated timing test still pending.
+- [x] F10/O5 reminder restore covers boot, package replacement and exact-alarm grant; API 26–30 exact alarms and API 31+ fallback are implemented. Settings permission prompt still pending.
+- [x] O3 remove duplicate Home substring filtering after FTS/LIKE results and add “No matches” state; FTS regression tests still pending.
+- [x] O4 load the persisted category for reminder/widget-opened notes.
+- [x] O6 stop active recording on lifecycle ON_STOP; device/background delivery QA still pending.
+- [x] O11 restore Material ripple and default focus indication; explicit 2dp focus ring still pending.
+
+### Still open
+- [ ] O1 move up-to-80-entry editor undo/redo history from rememberSaveable into NotesViewModel, retaining only a lightweight draft ID.
+- [ ] O2 lossless RichNoteDocument-to-Markdown Vault edit serialization and round-trip tests.
+- [ ] O7 Vault plaintext draft memory-only state, immediate clearing on lock, and unsaved Back confirmation.
+- [ ] O8 unified export action with encrypt-toggle behavior and passphrase confirmation.
+- [ ] O9 displayed-month transaction query for Diary; O10 convert Diary sheet to one LazyColumn.
+- [ ] O11 explicit 2dp focus ring on custom controls.
+- [ ] O12 local-date conversion for date-picker UTC-midnight values and legacy-row policy.
+- [ ] O13 save edit ID/form state through rotation and preserve time when changing date.
+- [ ] O15 retain backup passphrase through SAF picker recreation and delete empty output on lost passphrase.
+- [ ] O16 prove BatchBEditorContent unused across source/tests, then remove if safe.
+- [ ] F11 widget ownership/privacy/theme/configuration intent; exact contrast, target size, typography, card sizing, semantics, motion, Projects responsive columns, Advanced diagnostics and To-Do “More” polish.
+- [ ] Add and run regression tests for every completed item; run all CI gates and physical-device QA.
