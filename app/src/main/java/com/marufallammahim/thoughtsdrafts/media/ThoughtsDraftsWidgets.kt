@@ -10,6 +10,8 @@ import android.graphics.Color
 import android.widget.RemoteViews
 import com.marufallammahim.thoughtsdrafts.MainActivity
 import com.marufallammahim.thoughtsdrafts.R
+import com.marufallammahim.thoughtsdrafts.diagnostics.AppDiagnostics
+import kotlinx.coroutines.CancellationException
 import com.marufallammahim.thoughtsdrafts.data.NotesDatabase
 import com.marufallammahim.thoughtsdrafts.data.UserPreferences
 import kotlinx.coroutines.flow.first
@@ -60,6 +62,8 @@ class StickyNoteWidgetProvider : AppWidgetProvider() {
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try { ids.forEach { updateOneNow(context, it) } }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (error: Exception) { AppDiagnostics.recordError("Widget", "Widget refresh failed", error) }
             finally { pending.finish() }
         }
     }
@@ -70,11 +74,19 @@ class StickyNoteWidgetProvider : AppWidgetProvider() {
         @JvmStatic fun refresh(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, StickyNoteWidgetProvider::class.java))
-            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { ids.forEach { updateOneNow(context, it) } }
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                try { ids.forEach { updateOneNow(context, it) } }
+                catch (cancelled: CancellationException) { throw cancelled }
+                catch (error: Exception) { AppDiagnostics.recordError("Widget", "Widget refresh failed", error) }
+            }
         }
 
         @JvmStatic fun refreshOne(context: Context, appWidgetId: Int) {
-            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { updateOneNow(context, appWidgetId) }
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                try { updateOneNow(context, appWidgetId) }
+                catch (cancelled: CancellationException) { throw cancelled }
+                catch (error: Exception) { AppDiagnostics.recordError("Widget", "Single widget refresh failed", error) }
+            }
         }
 
         private suspend fun updateOneNow(context: Context, appWidgetId: Int) {

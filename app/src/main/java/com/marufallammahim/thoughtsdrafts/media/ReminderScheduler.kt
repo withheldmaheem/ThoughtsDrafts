@@ -14,6 +14,8 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.marufallammahim.thoughtsdrafts.MainActivity
 import com.marufallammahim.thoughtsdrafts.R
+import com.marufallammahim.thoughtsdrafts.diagnostics.AppDiagnostics
+import kotlinx.coroutines.CancellationException
 import com.marufallammahim.thoughtsdrafts.data.NotesDatabase
 import com.marufallammahim.thoughtsdrafts.data.UserPreferences
 import kotlinx.coroutines.flow.first
@@ -29,30 +31,44 @@ class ReminderScheduler(context: Context) {
     fun scheduleReminder(noteId: String, title: String, triggerAtMillis: Long) {
         require(noteId.isNotBlank()) { "A note id is required" }
         require(title.isNotBlank()) { "A reminder title is required" }
-        val pendingIntent = reminderPendingIntent(noteId, title, triggerAtMillis)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && alarmManager.canScheduleExactAlarms()) {
-            alarmManager.setExactAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                triggerAtMillis,
-                pendingIntent
-            )
-        } else {
-            alarmManager.setAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                triggerAtMillis,
-                pendingIntent
-            )
+        val pendingIntent = requireNotNull(reminderPendingIntent(noteId, title, triggerAtMillis)) {
+            "Could not create reminder PendingIntent"
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && alarmManager.canScheduleExactAlarms()) {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+            } else {
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+            }
+            AppDiagnostics.recordEvent("Reminder", "Scheduled local reminder")
+        } catch (error: Exception) {
+            AppDiagnostics.recordError("Reminder", "Could not schedule local reminder", error)
         }
     }
 
     fun cancelReminder(noteId: String) {
         if (noteId.isBlank()) return
-        val pendingIntent = reminderPendingIntent(noteId, "", 0L)
-        alarmManager.cancel(pendingIntent)
-        pendingIntent.cancel()
+        try {
+            val pendingIntent = reminderPendingIntent(
+                noteId,
+                "",
+                0L,
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+            ) ?: return
+            alarmManager.cancel(pendingIntent)
+            pendingIntent.cancel()
+            AppDiagnostics.recordEvent("Reminder", "Cancelled local reminder")
+        } catch (error: Exception) {
+            AppDiagnostics.recordError("Reminder", "Could not cancel local reminder", error)
+        }
     }
 
-    private fun reminderPendingIntent(noteId: String, title: String, scheduledAt: Long): PendingIntent {
+    private fun reminderPendingIntent(
+        noteId: String,
+        title: String,
+        scheduledAt: Long,
+        flags: Int = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    ): PendingIntent? {
         val intent = Intent(appContext, ReminderReceiver::class.java).apply {
             action = ACTION_SHOW_REMINDER
             putExtra(EXTRA_NOTE_ID, noteId)
@@ -63,7 +79,7 @@ class ReminderScheduler(context: Context) {
             appContext,
             requestCode(appContext, noteId),
             intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            flags
         )
     }
 
@@ -165,6 +181,10 @@ class ReminderReceiver : BroadcastReceiver() {
                     ReminderScheduler.requestCode(context, noteId),
                     notification
                 )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                AppDiagnostics.recordError("ReminderReceiver", "Could not deliver local reminder", error)
             } finally {
                 pendingResult.finish()
             }
@@ -186,6 +206,10 @@ class ReminderBootReceiver : BroadcastReceiver() {
                     val trigger = note.reminderAt ?: return@forEach
                     scheduler.scheduleReminder(note.id, note.title.ifBlank { "Note reminder" }, trigger)
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                AppDiagnostics.recordError("ReminderBootReceiver", "Could not restore reminder alarms", error)
             } finally {
                 pendingResult.finish()
             }

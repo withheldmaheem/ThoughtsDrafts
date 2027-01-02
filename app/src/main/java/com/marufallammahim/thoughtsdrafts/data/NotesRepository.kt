@@ -3,6 +3,10 @@ package com.marufallammahim.thoughtsdrafts.data
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.CancellationException
+import com.marufallammahim.thoughtsdrafts.diagnostics.AppDiagnostics
 import kotlinx.coroutines.withContext
 import androidx.room.RoomDatabase
 import androidx.room.withTransaction
@@ -17,12 +21,26 @@ class NotesRepository(
     fun observeTasks(): Flow<List<TaskEntity>> = dao.observeTasks().flowOn(dispatchers.io)
 
     fun searchNotes(query: String, includeArchived: Boolean = false): Flow<List<NoteEntity>> {
-        val matchQuery = FtsQuerySanitizer.toMatchQuery(query) ?: return flowOf(emptyList())
-        return dao.searchNotes(matchQuery, query.trim().removePrefix("#"), includeArchived).flowOn(dispatchers.io)
+        val matchQuery = FtsQuerySanitizer.toMatchQuery(query) ?: return searchNotesLike(query, includeArchived)
+        return dao.searchNotes(matchQuery, query.trim().removePrefix("#"), includeArchived)
+            .flowOn(dispatchers.io)
+            .catch { error ->
+                if (error is CancellationException) throw error
+                AppDiagnostics.recordError("Search", "FTS query failed (length=${query.length}, archived=$includeArchived)", error)
+                emitAll(searchNotesLike(query, includeArchived))
+            }
     }
 
     fun searchNotesLike(query: String, includeArchived: Boolean = false): Flow<List<NoteEntity>> =
-        if (query.isBlank()) flowOf(emptyList()) else dao.searchNotesLike(query.trim().removePrefix("#"), includeArchived).flowOn(dispatchers.io)
+        if (query.isBlank()) flowOf(emptyList()) else {
+            dao.searchNotesLike(query.trim().removePrefix("#"), includeArchived)
+                .flowOn(dispatchers.io)
+                .catch { error ->
+                    if (error is CancellationException) throw error
+                    AppDiagnostics.recordError("Search", "LIKE fallback failed (length=${query.length}, archived=$includeArchived)", error)
+                    emit(emptyList())
+                }
+        }
 
     suspend fun saveNote(note: NoteEntity) = withContext(dispatchers.io) { dao.upsertNote(note) }
     suspend fun deleteNote(id: String) = withContext(dispatchers.io) { dao.deleteNote(id) }

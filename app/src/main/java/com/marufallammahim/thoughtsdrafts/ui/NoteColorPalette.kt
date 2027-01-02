@@ -1,5 +1,7 @@
 package com.marufallammahim.thoughtsdrafts.ui
 
+import androidx.compose.ui.graphics.Color
+
 data class NoteColorChoice(val key: String, val label: String, val hex: String)
 data class NoteColorSelection(val backgroundKey: String, val textKey: String)
 
@@ -85,4 +87,19 @@ object NoteColorPalette {
         }
         return 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4)
     }
+}
+
+/** Safe parser for persisted palette values. */
+fun parseColorOr(hex: String?, fallback: Color): Color {
+    val value = hex?.removePrefix("#") ?: return fallback
+    val argb = try {
+        when (value.length) {
+            3 -> 0xFF000000L or value.map { it.toString().repeat(2) }.joinToString("").toLong(16)
+            4 -> value.map { it.toString().repeat(2) }.joinToString("").toLong(16)
+            6 -> 0xFF000000L or value.toLong(16)
+            8 -> value.toLong(16)
+            else -> return fallback
+        }
+    } catch (_: NumberFormatException) { return fallback }
+    return Color(argb)
 }

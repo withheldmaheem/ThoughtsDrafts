@@ -273,3 +273,30 @@ Format: Date | Branch Name | Base | Purpose | Status | Key Files Touched
 6. **Reminder identity:** Each alarm carries its exact scheduled timestamp. The receiver rejects missing, stale, archived, cleared and implausibly early reminder intents.
 7. **Voice recorder lifecycle:** Recorder state transitions are serialized under one lock; blocking MediaRecorder operations run on IO. Audio-focus loss pauses recording; amplitude read failures produce a zero meter sample without terminating the recording.
 8. **Project delete:** Note detachment and project deletion execute inside one Room database transaction.
+
+
+## Stability/editor decisions — 2026-12-31
+
+- Continue implementation only on `fix/v5-master-stability-editor-ux`; preserve `main`.
+- Keep Room database version at 5 and do not alter schema snapshots `1.json`–`5.json`, `data/BackupCodec.kt`, or `security/VaultCrypto.kt`.
+- Keep rich-note serialization versioned behind the `RichNoteDocument` model; use plain-text conversion for previews, sharing, and counts so raw Markdown markers are not exposed.
+- FTS cancellation is control flow, not a search failure: propagate `CancellationException`; only non-cancellation FTS failures may trigger LIKE fallback.
+- Active and archived note flows use the same recovery policy: log non-cancellation failures and emit an empty list rather than terminating collection.
+- Diagnostics persistence belongs on `Dispatchers.IO`; UI report reads are memory-only. Crash logs use a background writer while preserving the process uncaught-exception chain.
+- `MediaPlayer` instances are thread-confined. Use `prepareAsync()` with callbacks rather than blocking the UI thread in `prepare()`.
+- Use Compose `LocalClipboard` and its suspending clipboard API for diagnostic copy actions.
+- Mind map, Image/Gallery, and Doodle are explicitly out of scope.
+
+### Vault screen implementation note
+
+- The Settings Vault entry routes to a dedicated full-screen list/editor surface; the encrypted repository remains the sole persistence path.
+- Keep crypto and Vault DAO work on the repository's IO dispatcher; never expose Vault content to the public Notes FTS, widgets, reminders, or backup flow.
+- Preserve an existing encoded rich body when only title/tags are changed. The current Vault body editor remains plain text pending full rich-editor integration.
+
+### Rich editor implementation decisions
+
+- Inline formatting uses cursor-wrapped markers so a collapsed toolbar action establishes an active typing style; repeating the action inside that span removes it. Supported styles are bold, italic, underline, highlight, and accent color.
+- The rich visual transformation preserves source length and uses identity offset mapping; it hides formatting syntax while retaining source offsets. IME composing values are not rewritten by checklist continuation logic.
+- Checklist continuation preserves indentation; empty task rows terminate cleanly; both hardware Backspace and soft-input deletion at a task's content start convert the row to a paragraph.
+- Public and Vault editors share formatting and history helpers. Vault payload decoding/encoding uses `Dispatchers.Default`; encryption and DAO access remain on the repository's `Dispatchers.IO`.
+- The secure window flag is owned by a `DisposableEffect` keyed to the window, hide-preview preference, and Vault unlock state.

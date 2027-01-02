@@ -1,13 +1,15 @@
 package com.marufallammahim.thoughtsdrafts.security
 
-import androidx.biometric.BiometricManager
-import androidx.biometric.BiometricPrompt
-import androidx.core.content.ContextCompat
-import androidx.fragment.app.FragmentActivity
 import android.os.Handler
 import android.os.Looper
+import androidx.biometric.AuthenticationRequest
+import androidx.biometric.AuthenticationRequest.Biometric
+import androidx.biometric.AuthenticationRequest.Companion.biometricRequest
+import androidx.biometric.AuthenticationResultLauncher
+import androidx.biometric.BiometricManager
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
+import com.marufallammahim.thoughtsdrafts.diagnostics.AppDiagnostics
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -53,34 +55,46 @@ class VaultAutoLockObserver(private val session: VaultSession) : DefaultLifecycl
     }
 }
 
-class BiometricVaultAuthenticator(private val activity: FragmentActivity) {
-    fun authenticate(onResult: (Boolean, String?) -> Unit) {
+/**
+ * Builds and launches the stable Biometric 1.4.0 request through a launcher registered
+ * unconditionally by ComponentActivity during initialization.
+ */
+class BiometricVaultAuthenticator(
+    private val activity: androidx.activity.ComponentActivity,
+    private val launcher: AuthenticationResultLauncher
+) {
+    fun authenticate(onLaunchFailure: (String) -> Unit) {
         val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or
             BiometricManager.Authenticators.DEVICE_CREDENTIAL
         val availability = BiometricManager.from(activity).canAuthenticate(authenticators)
         if (availability != BiometricManager.BIOMETRIC_SUCCESS) {
             val message = when (availability) {
-                BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE -> "No supported biometric sensor is available. Use a secure device screen lock instead."
-                BiometricManager.BIOMETRIC_ERROR_HW_UNAVAILABLE -> "Biometric authentication is temporarily unavailable. Try again shortly."
-                BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> "No biometric or device screen lock is enrolled. Set up a fingerprint, face unlock, PIN, pattern or password first."
-                BiometricManager.BIOMETRIC_ERROR_SECURITY_UPDATE_REQUIRED -> "Update device security before unlocking the Vault."
+                BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE ->
+                    "No supported biometric sensor is available. Use a secure device screen lock instead."
+                BiometricManager.BIOMETRIC_ERROR_HW_UNAVAILABLE ->
+                    "Biometric authentication is temporarily unavailable. Try again shortly."
+                BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED ->
+                    "No biometric or device screen lock is enrolled. Set up a fingerprint, face unlock, PIN, pattern or password first."
+                BiometricManager.BIOMETRIC_ERROR_SECURITY_UPDATE_REQUIRED ->
+                    "Update device security before unlocking the Vault."
                 else -> "Vault authentication is unavailable on this device."
             }
-            onResult(false, message)
+            onLaunchFailure(message)
             return
         }
-        val prompt = BiometricPrompt(activity, ContextCompat.getMainExecutor(activity),
-            object : BiometricPrompt.AuthenticationCallback() {
-                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) { onResult(true, null) }
-                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) { onResult(false, errString.toString()) }
-                override fun onAuthenticationFailed() { onResult(false, "Authentication was not recognized. Try again.") }
-            })
-        val info = BiometricPrompt.PromptInfo.Builder()
-            .setTitle("Unlock Vault")
-            .setSubtitle("Use biometrics or your device screen lock")
-            .setAllowedAuthenticators(authenticators)
-            .build()
-        runCatching { prompt.authenticate(info) }
-            .onFailure { onResult(false, it.message ?: "Vault authentication could not start.") }
+
+        val request: AuthenticationRequest = biometricRequest(
+            title = "Unlock Vault",
+            Biometric.Fallback.DeviceCredential
+        ) {
+            setSubtitle("Use biometrics or your device screen lock")
+            setMinStrength(Biometric.Strength.Class3())
+        }
+
+        runCatching { launcher.launch(request) }
+            .onFailure { error ->
+                AppDiagnostics.recordError("Vault", "Biometric authentication could not start", error)
+                onLaunchFailure("Vault authentication could not start. Please try again.")
+            }
     }
 }

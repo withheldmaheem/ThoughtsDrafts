@@ -2,6 +2,8 @@ package com.marufallammahim.thoughtsdrafts.media
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.os.SystemClock
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -47,6 +49,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.marufallammahim.thoughtsdrafts.ui.theme.LocalThoughtsDraftsColors
+import com.marufallammahim.thoughtsdrafts.diagnostics.AppDiagnostics
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -66,17 +70,35 @@ fun VoiceMemoPanel(
     autoStart: Boolean = false,
     onRecordingStateChanged: (Boolean) -> Unit = {},
     onRequestPermission: () -> Unit = {},
-    onSaved: suspend (String) -> Unit = {}
+    onSaved: suspend (String) -> Unit = {},
+    permissionState: String = "unknown"
 ) {
     val context = LocalContext.current
     val colors = LocalThoughtsDraftsColors.current
+    SideEffect { AppDiagnostics.recordRecompose("VoiceMemoPanel") }
     val durableScope = remember(context) { CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate) }
     val controller = remember(context, durableScope) {
         VoiceMemoController(AndroidVoiceRecorder(context), AndroidVoicePlayback(), durableScope)
     }
     val state by controller.state.collectAsStateWithLifecycle()
     val latestOnSaved = rememberUpdatedState(onSaved)
-    LaunchedEffect(state.recording) { onRecordingStateChanged(state.recording) }
+    var recordingStartedAt by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(state.recording) {
+        onRecordingStateChanged(state.recording)
+        if (state.recording && recordingStartedAt == 0L) {
+            recordingStartedAt = SystemClock.elapsedRealtime()
+            AppDiagnostics.recordAudioMetrics("record_start", permissionState, sampleRate = state.sampleRateHz)
+            AppDiagnostics.recordMemorySnapshot("audio_record_start")
+        } else if (!state.recording && recordingStartedAt > 0L) {
+            val fileBytes = withContext(Dispatchers.IO) { state.file?.length() }
+            AppDiagnostics.recordAudioMetrics(
+                "record_stop", permissionState, sampleRate = state.sampleRateHz,
+                durationMs = state.elapsedMillis, fileBytes = fileBytes
+            )
+            AppDiagnostics.recordMemorySnapshot("audio_record_stop")
+            recordingStartedAt = 0L
+        }
+    }
 
     val pulse = rememberInfiniteTransition(label = "memo-recording-pulse")
     val pulseAlpha by pulse.animateFloat(.35f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "memo-pulse")
@@ -96,7 +118,10 @@ fun VoiceMemoPanel(
             try {
                 latestOnSaved.value(path)
                 deliveredPath = path
-            } catch (_: Exception) {
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                AppDiagnostics.recordError("VoiceMemo", "Recorded audio could not be attached", error)
                 android.widget.Toast.makeText(
                     context,
                     "Voice memo recorded but could not be attached. Audio remains saved in app storage.",
@@ -108,9 +133,9 @@ fun VoiceMemoPanel(
         job.join()
     }
 
-    LaunchedEffect(state.file, state.recording, state.stopping) {
-        val completed = state.file?.takeIf { it.isFile && it.length() > 0L }
-        if (!state.recording && !state.stopping && completed != null) deliverSaved(completed.absolutePath)
+    LaunchedEffect(state.file, state.recording, state.starting, state.stopping) {
+        val completed = state.file
+        if (!state.recording && !state.starting && !state.stopping && completed != null) deliverSaved(completed.absolutePath)
     }
 
     fun startRecording() {
@@ -119,6 +144,7 @@ fun VoiceMemoPanel(
             onRequestPermission()
             return
         }
+        AppDiagnostics.recordTap("Audio", "record_start")
         isStarting = true
         deliveredPath = null
         controller.start(File(context.filesDir, "voice-memos/" + UUID.randomUUID().toString() + ".m4a"))
@@ -136,7 +162,7 @@ fun VoiceMemoPanel(
         onDispose {
             durableScope.launch {
                 val saved = withContext(NonCancellable) { controller.finishAndRelease() }
-                if (saved != null && saved.isFile && saved.length() > 0L) {
+                if (saved != null) {
                     deliverSaved(saved.absolutePath)
                 }
                 durableScope.cancel()
@@ -147,30 +173,32 @@ fun VoiceMemoPanel(
     val targetLevel by rememberUpdatedState(normalizeVoiceLevel(state.amplitude))
     var animatedLevel by remember { mutableFloatStateOf(.06f) }
     LaunchedEffect(state.recording, state.paused) {
+        if (!state.recording || state.paused) {
+            animatedLevel = .06f
+            return@LaunchedEffect
+        }
         while (true) {
-            val frame = androidx.compose.runtime.withFrameNanos { it }
-            if (state.recording && !state.paused) {
-                val target = targetLevel
-                val factor = if (target > animatedLevel) .45f else .18f
-                animatedLevel += (target - animatedLevel) * factor
-            } else {
-                val phase = frame / 1_000_000_000f
-                animatedLevel = .07f + ((sin(phase * 1.7f) + 1f) * .5f * .035f)
-            }
+            androidx.compose.runtime.withFrameNanos { }
+            val target = targetLevel
+            val factor = if (target > animatedLevel) .45f else .18f
+            animatedLevel += (target - animatedLevel) * factor
         }
     }
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                .background(colors.surface, RoundedCornerShape(18.dp))
-                .border(1.dp, colors.border, RoundedCornerShape(18.dp))
-                .padding(horizontal = 4.dp),
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             IconButton(
                 onClick = {
+                    AppDiagnostics.recordTap("Audio", when {
+                        state.recording && state.paused -> "resume_recording"
+                        state.recording -> "pause_recording"
+                        state.playing -> "stop_playback"
+                        else -> "play_recording"
+                    })
                     if (state.recording) {
                         if (state.paused) controller.resume() else controller.pause()
                     } else if (state.file != null && state.playing) controller.stopPlayback()
@@ -241,19 +269,30 @@ fun VoiceMemoPanel(
             }
             IconButton(
                 onClick = {
-                    if (state.recording || state.starting) controller.stop()
-                    else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startRecording()
-                    else onRequestPermission()
+                    if (state.recording || state.starting) {
+                        AppDiagnostics.recordTap("Audio", "record_stop")
+                        controller.stop()
+                    } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startRecording()
+                    else {
+                        AppDiagnostics.recordTap("Audio", "request_microphone_permission")
+                        onRequestPermission()
+                    }
                 },
                 enabled = !isStarting && !state.starting && !state.stopping,
                 modifier = Modifier.size(48.dp)
             ) {
-                Icon(
-                    if (state.recording || state.starting) Icons.Rounded.Stop else Icons.Outlined.Mic,
-                    contentDescription = if (state.recording || state.starting) "Stop and save recording" else "Start a new voice recording",
-                    tint = colors.ink,
-                    modifier = Modifier.size(20.dp).alpha(if (state.recording && !state.paused) pulseAlpha else 1f)
-                )
+                Crossfade(
+                    targetState = state.recording || state.starting,
+                    animationSpec = tween(130),
+                    label = "memo-record-stop-morph"
+                ) { recording ->
+                    Icon(
+                        if (recording) Icons.Rounded.Stop else Icons.Outlined.Mic,
+                        contentDescription = if (recording) "Stop and save recording" else "Start a new voice recording",
+                        tint = colors.ink,
+                        modifier = Modifier.size(20.dp).alpha(if (state.recording && !state.paused) pulseAlpha else 1f)
+                    )
+                }
             }
         }
         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }

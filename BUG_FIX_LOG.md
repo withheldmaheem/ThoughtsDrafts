@@ -150,3 +150,61 @@ Format: ID | Date | Branch | File/Component | Error/Mismatch | Root Cause | Exac
 - Editor: metadata extraction is asynchronous; playback failures are surfaced as friendly messages; attachment labels no longer expose UUID filenames; note-background text uses the resolved text color.
 - UI: Home-only pull-down search starts collapsed; main-shell header uses deterministic torn-paper rendering; filter tap targets are 48dp.
 - Verification status must be updated only from actual CI/device results. No physical-device behavior is claimed verified by source changes alone.
+
+
+## Stability/editor fixes — 2026-12-31
+
+- Corrected the FTS cancellation regression test to assert propagated `CancellationException` type/message rather than object identity across `flowOn` stack-trace recovery; it also verifies LIKE fallback is not called.
+- Strengthened the punctuation-only search test to verify neither FTS nor LIKE DAO search is invoked when sanitization produces no searchable terms.
+- Added an explicit deprecation suppression only around the legacy pre-API-28 package `versionCode` access.
+- Migrated diagnostics copy from deprecated `LocalClipboardManager` to suspending Compose `LocalClipboard`.
+- Moved diagnostics file load/write/clear persistence to an IO coroutine scope; crash persistence uses a dedicated background writer.
+- Changed voice memo playback from blocking `MediaPlayer.prepare()` to `prepareAsync()`, with prepared/error callbacks and diagnostics.
+- Added a shared cancellation-safe note Flow recovery helper and JVM tests for active and archived error recovery.
+- These changes are not a claim of final CI success or physical-device verification; check the latest workflow for the exact final SHA.
+
+### Vault screen progress
+
+- Replaced the inline Settings Vault list/editor with a dedicated full-screen Vault surface including search, create/edit/delete, lock, and Back navigation.
+- Vault writes continue through `VaultRepository` encryption and IO dispatch. Metadata-only edits preserve the existing encoded rich body.
+- Rich WYSIWYG editing inside the Vault remains a known gap; this screen is not yet considered feature-complete or device-verified.
+
+### Rich editor / performance follow-up
+
+- Added persistent active typing wrappers for bold, italic, underline, highlight, and accent formatting, with cursor-aware toggling and selection formatting.
+- Extended `RichNoteDocument` parsing/serialization and reader presentation for the new inline styles; shared text and character counts use clean plain text.
+- Added IME composition guards, nested checklist continuation, and soft-keyboard Backspace recovery in addition to hardware-keyboard handling.
+- Replaced the Vault's inline settings editor with a full-screen rich private editor, including search, selection formatting, history, checklist handling, and encrypted save.
+- Moved Vault payload parse/encode and Settings storage-size scans off the main thread; removed redundant UI-thread voice memo file-stat checks.
+- Added lifecycle-scoped `FLAG_SECURE` cleanup and asynchronous MediaPlayer preparation.
+- Final CI and physical-device QA are still required; no release-complete claim is made here.
+
+
+## Biometric / Activity Result crash remediation — 2026-12-31
+
+- Root cause from the Xiaomi Redmi Note 9 Pro Max API 31 crash log: `MainActivity` extended `FragmentActivity`, whose legacy `startActivityForResult()` validation rejects request codes using bits above the lower 16. The Activity Result registry can allocate wider request codes, so SAF backup and microphone permission launches could throw `IllegalArgumentException: Can only use lower 16 bits for requestCode`.
+- Upgraded the version-catalog Biometric dependency from 1.1.0 to stable 1.4.0. The existing app dependency alias was already declared in `app/build.gradle.kts`; no redundant dependency line or unrelated Gradle/plugin version change was needed.
+- Migrated `MainActivity` to `ComponentActivity` and registered the Biometric 1.4.0 `registerForAuthenticationResult()` launcher unconditionally during Activity initialization. `VaultAccess.kt` now builds an `AuthenticationRequest.Biometric` with strong biometric authentication and device-credential fallback, and launches it through that registered result launcher. Success unlocks the existing in-memory Vault session; terminal errors are diagnosed and shown to the user. The existing process-background auto-lock observer and encrypted Vault storage path remain unchanged.
+- Broadened the microphone permission launch guard to catch runtime exceptions, record a VoiceMemo diagnostic, and retain the existing friendly permission-denied UI state.
+- Reminder cancellation now looks up an existing broadcast PendingIntent with `FLAG_NO_CREATE`; it cancels and logs only when one is found, avoiding repeated autosave cancellation noise.
+- Verification status: source edits only at this point. Do not treat compilation, unit/instrumentation tests, CI, or physical Xiaomi device QA as passed until independently confirmed by the corresponding workflow/device results.
+
+
+## Biometric 1.4.0 compile SDK compatibility follow-up — 2026-12-31
+
+- CI run 52847339659 confirmed Biometric 1.4.0's AAR metadata requires compile SDK 36.1 or later; the original project compiled against Android 36 and failed at `:app:checkDebugAarMetadata` before Kotlin compilation.
+- Updated only the compile SDK to API 36 minor level 1 using the official AGP `compileSdk { version = release(36) { minorApiLevel = 1 } }` DSL, and updated CI to install `platforms;android-36.1`.
+- Kept AGP 9.4.0, Kotlin 2.5.0, Compose BOM 2026.06.00, Room 2.8.5, targetSdk 36, minSdk 26 and database version 5 unchanged. This compile SDK update does not raise the app's minimum supported Android version or opt users into new target SDK behavior.
+- The failed run did not reach Kotlin compilation, unit tests, lint, Android-test compilation or APK assembly; the workflow must be rerun and verified after this correction.
+
+
+| OBS-063 | 2027-01-01 | fix/v5-master-stability-editor-ux | CalendarDiaryView LazyVerticalGrid | Opening Calendar Diary crashed on Xiaomi Redmi Note 9 Pro Max (API 31) with `IllegalArgumentException: Key "null" was already used` | Leading calendar padding cells were represented by repeated null values, while `items(days, key = { it.toString() })` converted every blank cell to the same `"null"` key | Switched to `itemsIndexed` and `calendarDayCellKey(month, index, date)`, producing deterministic `blank-$month-$index` keys for empty cells and date-string keys for real days; blank and date cells now have distinct content types; added a JVM test covering all 12 months of 2027, uniqueness, and absence of a literal null key | Source and test committed; final CI verification pending. Official LazyGridScope API requires keys to be stable and unique. No physical-device retest claimed. |
+
+| OBS-064 | 2027-01-01 | fix/v5-master-stability-editor-ux | NoteReaderEditorScreen / ThoughtsDraftsAppV3 autosave session | Creating a note and typing could switch from Edit to View, briefly unmounting the editor while Room Flow caught up and remounting it with View as the initial mode | Parent replaced the editor with a loading indicator whenever a saved note ID had no Flow emission yet; editor mode was initialized from the transient `note == null` value | Keep the editor composable mounted for the full session; persist whether the session began as new or existing; show the initial existing-note loading state inside the mounted editor; initialize mode from session type; autosave and lifecycle saves remain silent and never mutate mode; only the explicit Save action switches EDIT to VIEW; Back saves and exits instead of silently changing mode | Added JVM mode-helper tests for autosave stability and explicit-save transition. CI pending; no device retest claimed. |
+| OBS-065 | 2027-01-01 | fix/v5-master-stability-editor-ux | Material touch feedback / project folder / paper cutout | Material ripple overlays and press-time/dynamic shadow elevations produced grey halos or lingering shadows after taps | Default Material ripple indication and custom dynamic shadow elevation were active alongside scale feedback | Disable Material ripple in the app theme subtree, set `paperPress` indication to null while retaining spring scale and haptics, remove project-folder press shadow, set paper cutout shadow elevation to zero, and use zero elevation for Material Buttons across Home, Projects, Settings, Vault and Transactions | Source changes committed; CI and physical-device visual QA pending. |
+| OBS-066 | 2027-01-01 | fix/v5-master-stability-editor-ux | Secondary-screen motion polish | Calendar, Settings, Projects, Editor, Transactions and Vault had inconsistent or missing micro-transition feedback | Several surfaces had static content changes or only partial state animations | Added 180 ms month/day transitions and selected-day scale feedback in Calendar; expandable Diagnostics with copied feedback and animated settings-card sizing; project empty-state reveal; editor mode/format/tag/audio sizing and save confirmation feedback; 220 ms Vault reveal with zero-duration hide; retained existing Home search focus, item placement, project focus, transaction type-pill and total-counter animations | Source changes committed; CI pending. Existing calendar unique-cell keys retained. |
+
+
+| OBS-067 | 2027-01-02 | fix/v5-master-stability-editor-ux | AppDiagnostics / Settings Diagnostics | Diagnostics previously relied on a file-backed report refreshed manually and did not expose structured action latency or confirmed disk persistence | Legacy events did not have a bounded structured snapshot, lifecycle-aware live UI, or separate pending-versus-persisted state | Added a 500-entry DiagnosticsSnapshot StateFlow ring buffer; structured categories and screen/action IDs; synchronous and suspend action timers with the >= 100 ms SLOW flag; throttled > 32 ms frame jank; serialized IO-only 500 ms batch writes with synced temp-file replacement, immediate error/crash/lifecycle flushes, and a 500-entry / ~512 KB cap; real-time Settings filters, latency/memory summary, pending/saved status, Copy Report, Flush Now, and Clear. Added device/session, cold-start, memory/trim, StatFs, battery-saver, animator-scale, IME, database/search, voice sample-rate/recording/playback, backup/SAF, lifecycle and debug recomposition metrics. Legacy free-text event messages are redacted; diagnostics exclude user content, search queries, credentials, filenames, URIs and Vault payloads. | JVM tests added for ring limit, filters, slow threshold, sync/suspend outcomes, recomposition batching, StateFlow updates and message redaction. CI and physical-device QA pending; no test pass or device result claimed. |
+
+| OBS-068 | 2027-01-02 | fix/v5-master-stability-editor-ux | Loading placeholders across app surfaces | Loading states could show plain text/spinners or a blank content area while Room/Flow/decryption work completed | Loading UI was inconsistent and did not share reduced-motion behavior | Added reusable alpha-pulse SkeletonBlock / SkeletonRows primitives that stop when their loading branch leaves composition and remain static when animator scale is zero; applied to Home, Todos/Projects, Transactions, Calendar entries, Vault decryption/list, and existing-note editor loading while preserving the mounted editor session and existing autosave behavior. | Source and JVM test updates committed; CI and Xiaomi physical-device QA pending. |

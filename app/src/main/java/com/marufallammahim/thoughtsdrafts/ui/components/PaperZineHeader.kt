@@ -134,7 +134,8 @@ fun PaperZineHeader(modifier: Modifier = Modifier) {
                         fontSize = 21.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = (-0.3).sp,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                     )
                     Text(
                         "Pocket Paper",
@@ -142,7 +143,8 @@ fun PaperZineHeader(modifier: Modifier = Modifier) {
                         fontFamily = FontFamily.Monospace,
                         fontSize = 10.5.sp,
                         letterSpacing = .4.sp,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                     )
                 }
             }

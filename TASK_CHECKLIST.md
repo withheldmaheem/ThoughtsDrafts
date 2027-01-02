@@ -457,3 +457,53 @@ Implementation and CI checks are marked [x] where verified. Device/instrumentati
 - [x] Confirm feature-branch GitHub Actions run 52521126624 passed and Debug APK artifact 18144157803 was uploaded.
 - [x] Keep R8 minification and resource shrinking disabled; no verified keep-rule set exists yet.
 - [ ] Physical-device checks remain pending until performed; Android-test source compilation does not count as instrumentation execution.
+
+
+## Stability/editor completion gate — 2026-12-31
+
+### Implemented in code (still require CI confirmation on the final SHA)
+- [x] Versioned rich-note document model and plain-text conversion exist.
+- [x] FTS search fallback preserves LIKE fallback behavior; cancellation is rethrown.
+- [x] Active and archived note flows share cancellation-safe recovery and diagnostic callbacks.
+- [x] Transaction amount limits/overflow guards and related JVM tests exist.
+- [x] Diagnostics persistence is dispatched to `Dispatchers.IO`; UI reads use the in-memory snapshot.
+- [x] Voice playback uses asynchronous `MediaPlayer.prepareAsync()` with prepared/error/completion callbacks.
+- [x] Compose diagnostics copy uses the newer suspending `LocalClipboard` API.
+- [x] Protected Room schema, backup codec, vault crypto, and database version constraints remain in force.
+
+### Still required before 100% completion
+- [ ] Finish persistent active typing styles, selection formatting, rich undo/redo, and checklist keyboard behavior in the editor.
+- [ ] Verify Bengali/IME composition and cursor mapping with robust tests and physical devices.
+- [ ] Finish the dedicated full-screen Vault Notes list and private rich editor; verify lifecycle-safe `FLAG_SECURE`.
+- [ ] Complete the inline nameless audio pill and real-amplitude waveform UX.
+- [ ] Complete remaining ViewModel, Vault, transaction, and serialization regression coverage.
+- [ ] Complete performance, animation, accessibility, and static-hygiene audits.
+- [ ] Run all five CI stages green on the final commit and confirm the Debug APK artifact.
+- [ ] Perform Xiaomi/MIUI physical-device QA.
+
+Do not mark any unchecked item complete based on source inspection alone. Do not add Mind map, Image/Gallery, or Doodle.
+
+### Vault UI progress
+
+- [x] Dedicated full-screen Vault Notes list, search, create/edit/delete actions, lock action, and Back navigation are implemented.
+- [x] Vault save/delete actions use the existing encrypted repository path; existing rich body is preserved for metadata-only edits.
+- [ ] Full WYSIWYG rich editor inside Vault (selection styles, persistent typing styles, history, IME/checklist behavior).
+- [ ] Verify `FLAG_SECURE` transitions on real devices and across Activity lifecycle/configuration changes.
+
+### Latest code-level completion update
+
+- [x] Public editor cursor-anchored active formatting for bold/italic/underline/highlight/accent and selection-based formatting.
+- [x] Rich note serialization imports/round-trips the added inline styles; view/share/count paths remove raw markers.
+- [x] Shared undo/redo history is wired in the public and private editor surfaces.
+- [x] Checklist Enter continuation preserves nested indentation; empty-row Enter, hardware Backspace, and soft-keyboard marker deletion are guarded. IME composing text is not rewritten.
+- [x] Dedicated full-screen Vault list and rich private editor with search, create/edit/delete, lock, and Back navigation.
+- [x] `FLAG_SECURE` is applied/cleared through a Compose lifecycle effect; repository encryption and DB operations remain off main.
+- [x] Audio amplitude waveform, nameless attachment playback controls, record/stop morph, keyboard dismissal, and asynchronous playback preparation are wired.
+- [x] Active/archived Flow recovery regression tests and FTS fallback/cancellation tests added.
+- [x] All five root documentation files updated to reflect current implementation and remaining verification.
+
+### Still required before release sign-off
+
+- [ ] Final five-stage GitHub Actions run green on the final commit, with Debug APK artifact confirmed.
+- [ ] Complete animation/reduced-motion/accessibility audit and performance profile on mid-range hardware.
+- [ ] Physical Xiaomi/MIUI QA for Bengali IME composition, checklist soft-keyboard behavior, SAF ZIP, microphone lifecycle/waveform, Vault `FLAG_SECURE`, and Back navigation.

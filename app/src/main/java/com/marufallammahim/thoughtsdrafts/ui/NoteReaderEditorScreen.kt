@@ -16,8 +16,8 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.scaleIn
@@ -27,7 +27,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.animateColorAsState
@@ -57,6 +56,7 @@ import androidx.compose.material.icons.outlined.CheckBox
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Palette
@@ -67,6 +67,14 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.FormatBold
+import androidx.compose.material.icons.rounded.FormatItalic
+import androidx.compose.material.icons.rounded.FormatUnderlined
+import androidx.compose.material.icons.rounded.Highlight
+import androidx.compose.material.icons.rounded.FormatColorText
+import androidx.compose.material.icons.rounded.Title
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -76,15 +84,24 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.app.ActivityCompat
 import com.marufallammahim.thoughtsdrafts.data.NoteEntity
+import com.marufallammahim.thoughtsdrafts.diagnostics.AppDiagnostics
+import com.marufallammahim.thoughtsdrafts.data.RichNoteDocument
 import com.marufallammahim.thoughtsdrafts.security.VaultNotePayload
 import androidx.core.app.NotificationManagerCompat
 import com.marufallammahim.thoughtsdrafts.data.ProjectEntity
@@ -92,33 +109,37 @@ import com.marufallammahim.thoughtsdrafts.data.VoiceMemoEntity
 import com.marufallammahim.thoughtsdrafts.media.AndroidVoicePlayback
 import com.marufallammahim.thoughtsdrafts.media.VoiceMemoPanel
 import com.marufallammahim.thoughtsdrafts.ui.components.MotionSpecs
+import com.marufallammahim.thoughtsdrafts.ui.components.SkeletonRows
 import com.marufallammahim.thoughtsdrafts.ui.components.dotGridBackground
 import com.marufallammahim.thoughtsdrafts.ui.components.paperPress
 import com.marufallammahim.thoughtsdrafts.ui.components.softExtruded
 import com.marufallammahim.thoughtsdrafts.ui.theme.LocalThoughtsDraftsColors
 import com.marufallammahim.thoughtsdrafts.ui.theme.PaperPalette
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import java.io.File
 import java.text.DateFormat
-import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
-import java.util.UUID
 import kotlin.coroutines.resume
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import com.marufallammahim.thoughtsdrafts.media.friendlyVoiceMemoLabel
 import android.media.MediaMetadataRetriever
 import java.time.ZoneId
 import java.time.ZoneOffset
 
-private enum class ReaderMode { VIEW, EDIT }
+internal enum class ReaderMode { VIEW, EDIT }
+
+internal fun readerModeAfterSave(current: ReaderMode, explicitSave: Boolean): ReaderMode =
+    if (explicitSave) ReaderMode.VIEW else current
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NoteReaderEditorScreen(
     note: NoteEntity?,
+    isNewNoteSession: Boolean,
     sessionId: String,
     category: String,
     projects: List<ProjectEntity>,
@@ -132,15 +153,22 @@ fun NoteReaderEditorScreen(
     onDeletePermanently: suspend (String) -> Unit,
     onVaultUnlock: () -> Unit,
     initialBody: String = "",
+    initialProjectId: String? = null,
     startAudioPanel: Boolean = false,
     onBack: () -> Unit,
     onTagClick: (String) -> Unit = {}
 ) {
     val colors = LocalThoughtsDraftsColors.current
+    SideEffect { AppDiagnostics.recordRecompose("NoteReaderEditorScreen") }
+    val modeShiftPx = with(androidx.compose.ui.platform.LocalDensity.current) { 8.dp.roundToPx() }
     val context = LocalContext.current
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val scope = rememberCoroutineScope()
-    var mode by rememberSaveable(sessionId) { mutableStateOf(if (note == null) ReaderMode.EDIT else ReaderMode.VIEW) }
+    var mode by rememberSaveable(sessionId) { mutableStateOf(if (isNewNoteSession) ReaderMode.EDIT else ReaderMode.VIEW) }
+    LaunchedEffect(mode) {
+        delay(180)
+        AppDiagnostics.recordAnim("Editor", "edit_view_transition", 180L)
+    }
     var title by rememberSaveable(sessionId) { mutableStateOf(note?.title.orEmpty()) }
     var tags by rememberSaveable(sessionId) { mutableStateOf(note?.tags.orEmpty()) }
     var bodyValue by rememberSaveable(sessionId, stateSaver = TextFieldValue.Saver) {
@@ -149,9 +177,9 @@ fun NoteReaderEditorScreen(
     var paperColorKey by rememberSaveable(sessionId) { mutableStateOf(note?.paperColorKey ?: "DEFAULT") }
     var reminderAt by rememberSaveable(sessionId) { mutableStateOf(note?.reminderAt) }
     var pinned by rememberSaveable(sessionId) { mutableStateOf(note?.pinned ?: false) }
-    var projectId by rememberSaveable(sessionId) { mutableStateOf(note?.projectId) }
+    var projectId by rememberSaveable(sessionId) { mutableStateOf(note?.projectId ?: initialProjectId) }
     var noteId by rememberSaveable(sessionId) { mutableStateOf(note?.id ?: sessionId) }
-    var initialized by rememberSaveable(sessionId) { mutableStateOf(note == null) }
+    var initialized by rememberSaveable(sessionId) { mutableStateOf(isNewNoteSession) }
     var historyEntries by rememberSaveable(sessionId) { mutableStateOf(listOf(note?.body ?: initialBody)) }
     var historyIndex by rememberSaveable(sessionId) { mutableIntStateOf(0) }
     var menuExpanded by remember { mutableStateOf(false) }
@@ -169,6 +197,10 @@ fun NoteReaderEditorScreen(
     var voicePermissionPermanentlyDenied by rememberSaveable(sessionId) { mutableStateOf(false) }
     var audioRecordingActive by rememberSaveable(sessionId) { mutableStateOf(false) }
     var showFormatStrip by remember { mutableStateOf(false) }
+    LaunchedEffect(showFormatStrip) {
+        delay(180)
+        AppDiagnostics.recordAnim("Editor", "format_bar_transition", 180L)
+    }
     var checkedExpanded by rememberSaveable(sessionId) { mutableStateOf(false) }
     val checklistSnackbarHostState = remember { SnackbarHostState() }
     var reminderShakeTrigger by remember { mutableIntStateOf(0) }
@@ -186,6 +218,10 @@ fun NoteReaderEditorScreen(
         val activity = context.findActivityForVoicePermission()
         voicePermissionPermanentlyDenied = !granted && activity != null &&
             !ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.RECORD_AUDIO)
+        AppDiagnostics.recordAudioMetrics(
+            "permission_result",
+            if (granted) "granted" else if (voicePermissionPermanentlyDenied) "permanently_denied" else "denied"
+        )
         if (granted) {
             voicePermissionPermanentlyDenied = false
             showAudioPanel = true
@@ -198,27 +234,36 @@ fun NoteReaderEditorScreen(
             showAudioPanel = true
         } else {
             voicePermissionDenied = false
+            AppDiagnostics.recordAudioMetrics(
+                "permission_request",
+                if (voicePermissionPermanentlyDenied) "permanently_denied" else "denied"
+            )
             try {
                 microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-            } catch (_: IllegalStateException) {
+            } catch (error: Exception) {
+                AppDiagnostics.recordError("VoiceMemo", "Microphone permission request could not be launched", error)
                 voicePermissionDenied = true
                 voicePermissionPermanentlyDenied = false
+                showAudioPanel = false
             }
         }
     }
     val titleFocus = remember { FocusRequester() }
     val bodyFocus = remember { FocusRequester() }
     val body = bodyValue.text
+    val bodyPlainText = remember(body) { RichNoteDocument.toPlainText(body) }
+    val bodyCharacterCount = remember(bodyPlainText) { bodyPlainText.length }
+    val metadataLabel = remember(note?.updatedAt) { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(note?.updatedAt ?: System.currentTimeMillis())) }
     val history = EditorTextHistory(historyEntries, historyIndex)
     val paletteSelection = NoteColorPalette.decode(paperColorKey)
     val selectedBackgroundHex = NoteColorPalette.backgroundHex(paletteSelection.backgroundKey)
-    val paperAccent = selectedBackgroundHex?.let { Color(android.graphics.Color.parseColor(it)) } ?: PaperPalette.WarmIvory
+    val paperAccent = selectedBackgroundHex?.let { parseColorOr(it, PaperPalette.WarmIvory) } ?: PaperPalette.WarmIvory
     val rawBg = when {
         paletteSelection.backgroundKey == "DEFAULT" && colors.isAmoled -> colors.canvas
-        selectedBackgroundHex != null -> Color(android.graphics.Color.parseColor(selectedBackgroundHex))
+        selectedBackgroundHex != null -> parseColorOr(selectedBackgroundHex, PaperPalette.WarmIvory)
         else -> PaperPalette.WarmIvory
     }
-    val rawTextColor = if (selectedBackgroundHex != null) Color(android.graphics.Color.parseColor(NoteColorPalette.textHex(paletteSelection.textKey, selectedBackgroundHex))) else colors.ink
+    val rawTextColor = if (selectedBackgroundHex != null) parseColorOr(NoteColorPalette.textHex(paletteSelection.textKey, selectedBackgroundHex), colors.ink) else colors.ink
     val bg by animateColorAsState(rawBg, tween(MotionSpecs.PaperBgMillis), label = "paper-bg-color")
     val animatedAccent by animateColorAsState(paperAccent, tween(MotionSpecs.PaperBgMillis), label = "paper-accent-color")
     val animatedTextColor by animateColorAsState(rawTextColor, tween(250), label = "paper-text-color")
@@ -291,9 +336,10 @@ fun NoteReaderEditorScreen(
                 mode = ReaderMode.VIEW
                 return@launch
             }
+            AppDiagnostics.recordTap("Editor", "save_note")
             saveStatus = "Saving…"
             val saved = makeNote()
-            onSave(saved)
+            AppDiagnostics.measureActionSuspend("Editor", "save_note") { onSave(saved) }
             noteId = saved.id
             saveStatus = "Saved"
             saveCompleted = true
@@ -301,7 +347,7 @@ fun NoteReaderEditorScreen(
             savePulse.animateTo(1.22f, tween(90))
             savePulse.animateTo(1f, tween(90))
             saveCompleted = false
-            mode = ReaderMode.VIEW
+            mode = readerModeAfterSave(mode, explicitSave = true)
             showAudioPanel = false
             showFormatStrip = false
         }
@@ -311,21 +357,20 @@ fun NoteReaderEditorScreen(
         scope.launch {
             val hasContent = title.isNotBlank() || body.isNotBlank() || tags.isNotBlank() || attachments.isNotEmpty()
             if (dirty && (note != null || hasContent)) {
+                AppDiagnostics.recordTap("Editor", "save_and_leave")
                 saveStatus = "Saving…"
-                onSave(makeNote())
+                AppDiagnostics.measureActionSuspend("Editor", "save_before_exit") { onSave(makeNote()) }
                 saveStatus = "Saved"
             }
-            if (mode == ReaderMode.EDIT && note != null) mode = ReaderMode.VIEW else onBack()
+            onBack()
         }
     }
 
     LaunchedEffect(title, tags, body, paperColorKey, reminderAt, pinned, projectId, attachments.size, dirty) {
         val hasContent = title.isNotBlank() || body.isNotBlank() || tags.isNotBlank() || attachments.isNotEmpty()
         if (!dirty || (note == null && !hasContent)) return@LaunchedEffect
-        saveStatus = "Saving…"
         kotlinx.coroutines.delay(700)
-        onSave(makeNote())
-        saveStatus = "Saved"
+        AppDiagnostics.measureActionSuspend("Editor", "autosave") { onSave(makeNote()) }
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -361,9 +406,7 @@ fun NoteReaderEditorScreen(
         val observer = LifecycleEventObserver { _, event ->
             if ((event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) && currentDirty.value && currentHasContent.value) {
                 scope.launch {
-                    saveStatus = "Saving…"
                     onSave(currentMakeNote.value())
-                    saveStatus = "Saved"
                 }
             }
         }
@@ -395,7 +438,7 @@ fun NoteReaderEditorScreen(
                 if (actionMode == ReaderMode.VIEW) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         IconButton(onClick = { paletteSheetOpen = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.Palette, contentDescription = "Paper color", tint = colors.ink) }
-                        val shareText = listOf(title.trim(), body.trim()).filter { it.isNotBlank() }.joinToString("\n\n")
+                        val shareText = listOf(title.trim(), RichNoteDocument.toPlainText(body).trim()).filter { it.isNotBlank() }.joinToString("\n\n")
                         val shareEnabled = shareText.isNotBlank()
                         IconButton(enabled = shareEnabled, onClick = {
                             if (!shareEnabled) {
@@ -424,6 +467,7 @@ fun NoteReaderEditorScreen(
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         IconButton(onClick = {
+                            AppDiagnostics.recordTap("Editor", "undo")
                             scope.launch { undoNudge.animateTo(-4f, tween(60)); undoNudge.animateTo(0f, tween(60)) }
                             val previous = history.undo(); historyEntries = previous.entries; historyIndex = previous.index
                             val cursor = bodyValue.selection.start.coerceIn(0, previous.current.length)
@@ -433,6 +477,7 @@ fun NoteReaderEditorScreen(
                             Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = "Undo", tint = colors.ink.copy(alpha = undoAlpha), modifier = Modifier.graphicsLayer { translationX = undoNudge.value.dp.toPx() })
                         }
                         IconButton(onClick = {
+                            AppDiagnostics.recordTap("Editor", "redo")
                             scope.launch { redoNudge.animateTo(4f, tween(60)); redoNudge.animateTo(0f, tween(60)) }
                             val next = history.redo(); historyEntries = next.entries; historyIndex = next.index
                             val cursor = bodyValue.selection.start.coerceIn(0, next.current.length)
@@ -443,8 +488,10 @@ fun NoteReaderEditorScreen(
                         }
                         Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp), contentAlignment = Alignment.Center) {
                             Row(Modifier.heightIn(min = 40.dp).background(colors.coral, RoundedCornerShape(20.dp)).paperPress(onClick = ::saveAndView).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                                Text("Save", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp).graphicsLayer { scaleX = savePulse.value; scaleY = savePulse.value })
+                                AnimatedContent(targetState = saveCompleted, transitionSpec = { fadeIn(tween(100)) togetherWith fadeOut(tween(80)) }, label = "save-confirmation-label") { completed ->
+                                    Text(if (completed) "Saved" else "Save", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                }
                             }
                         }
                     }
@@ -455,20 +502,22 @@ fun NoteReaderEditorScreen(
         AnimatedContent(
             targetState = mode,
             transitionSpec = {
-                (fadeIn(tween(MotionSpecs.EditorModeMillis)) + slideInVertically(tween(MotionSpecs.EditorModeMillis)) { it / 30 }) togetherWith
-                    (fadeOut(tween(MotionSpecs.EditorModeMillis)) + slideOutVertically(tween(MotionSpecs.EditorModeMillis)) { -it / 30 })
+                (fadeIn(tween(180)) + slideInVertically(tween(180)) { modeShiftPx }) togetherWith
+                    (fadeOut(tween(180)) + slideOutVertically(tween(180)) { -modeShiftPx })
             },
             label = "note-reader-editor-mode",
             modifier = Modifier.weight(1f).fillMaxWidth()
         ) { activeMode ->
-            if (activeMode == ReaderMode.VIEW) {
+            if (note == null && !isNewNoteSession) {
+                SkeletonRows(count = 4, modifier = Modifier.fillMaxSize().padding(18.dp))
+            } else if (activeMode == ReaderMode.VIEW) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
                     Text(NotePresentation.homeCardTitle(title, body), color = animatedTextColor, fontSize = 24.sp, fontWeight = FontWeight.Bold, textDecoration = if (NotePresentation.allChecklistItemsChecked(body)) androidx.compose.ui.text.style.TextDecoration.LineThrough else androidx.compose.ui.text.style.TextDecoration.None,
                         modifier = Modifier.fillMaxWidth().clickable { mode = ReaderMode.EDIT; scope.launch { titleFocus.requestFocus() } })
                     Spacer(Modifier.height(6.dp))
-                    val metadata = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(note?.updatedAt ?: System.currentTimeMillis()))
+                    val metadata = metadataLabel
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(metadata + " • " + body.length + " chars • " + saveStatus, color = animatedTextColor.copy(alpha = .68f), fontSize = 11.sp)
+                        Text(metadata + " • " + bodyCharacterCount.toString() + " chars • " + saveStatus, color = animatedTextColor.copy(alpha = .68f), fontSize = 11.sp)
                         AnimatedVisibility(visible = reminderAt != null, enter = fadeIn(tween(160)) + scaleIn(tween(160)), exit = fadeOut(tween(120))) {
                             reminderAt?.let {
                             Surface(color = if (colors.isAmoled) colors.surface else PaperPalette.WarmIvory, shape = RoundedCornerShape(50)) {
@@ -481,7 +530,7 @@ fun NoteReaderEditorScreen(
                         }
                     }
                     if (tags.isNotBlank()) {
-                        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(Modifier.padding(top = 10.dp).animateContentSize(MotionSpecs.ContentSpring).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             tags.split(',').map { it.trim() }.filter { it.isNotBlank() }.forEach { tag ->
                                 Surface(modifier = Modifier.clickable { onTagClick(tag) }, color = if (colors.isAmoled) colors.surface else PaperPalette.WarmIvory, shape = RoundedCornerShape(50)) {
                                     Text("#" + tag, Modifier.padding(horizontal = 8.dp, vertical = 4.dp), color = colors.ink, fontSize = 12.sp)
@@ -490,29 +539,17 @@ fun NoteReaderEditorScreen(
                         }
                     }
                     if (attachments.isNotEmpty()) {
-                        Spacer(Modifier.height(18.dp))
-                        Text("Voice memos", color = animatedTextColor, fontWeight = FontWeight.Bold)
-                        attachments.forEachIndexed { memoIndex, memo ->
+                        Spacer(Modifier.height(8.dp))
+                        attachments.forEach { memo ->
                             Row(
-                                Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                    .background(colors.surface, RoundedCornerShape(14.dp))
-                                    .border(1.dp, colors.border, RoundedCornerShape(14.dp))
-                                    .padding(horizontal = 9.dp, vertical = 5.dp),
+                                Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Outlined.GraphicEq, contentDescription = "Voice memo", tint = colors.ink)
-                                Text(friendlyVoiceMemoLabel(memoIndex, attachments.size), Modifier.weight(1f).padding(start = 8.dp), color = colors.ink, maxLines = 1)
+                                Icon(Icons.Outlined.GraphicEq, contentDescription = "Audio attachment", tint = colors.ink)
+                                Spacer(Modifier.weight(1f))
                                 VoiceMemoPlaybackRowV3(memo.filePath)
-                                Box {
-                                    IconButton(onClick = { memoMenuId = memo.id }, modifier = Modifier.size(48.dp)) {
-                                        Icon(Icons.Rounded.MoreVert, contentDescription = "Voice memo actions", tint = colors.ink)
-                                    }
-                                    DropdownMenu(expanded = memoMenuId == memo.id, onDismissRequest = { memoMenuId = null }) {
-                                        DropdownMenuItem(text = { Text("Remove") }, onClick = {
-                                            memoMenuId = null
-                                            pendingMemoDeleteId = memo.id
-                                        })
-                                    }
+                                IconButton(onClick = { AppDiagnostics.recordTap("Audio", "delete_voice_memo"); pendingMemoDeleteId = memo.id }, modifier = Modifier.size(48.dp)) {
+                                    Icon(Icons.Outlined.Delete, contentDescription = "Delete audio attachment", tint = colors.coral)
                                 }
                             }
                         }
@@ -531,13 +568,14 @@ fun NoteReaderEditorScreen(
                                     scope.launch { onSave(makeNote(bodyOverride = updated)) }
                                 }, verticalAlignment = Alignment.CenterVertically) {
                                     PaperCheckbox(checked = checked, onChecked = { value ->
+                                        AppDiagnostics.recordTap("Editor", "toggle_checklist")
                                         val updated = NotePresentation.toggleChecklistLine(body, lineIndex, value)
                                         updateBody(TextFieldValue(updated, TextRange(updated.length)))
                                         scope.launch { onSave(makeNote(bodyOverride = updated)) }
                                     })
                                     val strikeProgress by animateFloatAsState(if (checked) 1f else 0f, tween(MotionSpecs.CheckboxMillis), label = "check-strike")
                                     val textAlpha by animateFloatAsState(if (checked) .5f else 1f, tween(MotionSpecs.CheckboxMillis), label = "check-alpha")
-                                    Text(label, Modifier.weight(1f).drawWithContent {
+                                    Text(NotePresentation.markdownAnnotatedLine(label), Modifier.weight(1f).drawWithContent {
                                         drawContent()
                                         if (strikeProgress > 0f) drawLine(animatedTextColor.copy(alpha = .65f), androidx.compose.ui.geometry.Offset(0f, size.height / 2f), androidx.compose.ui.geometry.Offset(size.width * strikeProgress, size.height / 2f), 1.5.dp.toPx())
                                     }.graphicsLayer { alpha = textAlpha }.clickable { mode = ReaderMode.EDIT; scope.launch { bodyFocus.requestFocus(); bodyFlash.snapTo(1f); bodyFlash.animateTo(0f, tween(240)) } }, color = animatedTextColor, fontSize = 16.sp)
@@ -562,6 +600,7 @@ fun NoteReaderEditorScreen(
                         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text("Checked items (" + checkedChecklistItems.size + ")", Modifier.weight(1f), color = animatedTextColor.copy(alpha = .72f), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                             TextButton(onClick = {
+                                AppDiagnostics.recordTap("Editor", "delete_checked_checklist_items")
                                 val previousBody = body
                                 val updated = NotePresentation.deleteCheckedItems(body)
                                 updateBody(TextFieldValue(updated, TextRange(updated.length)))
@@ -587,6 +626,7 @@ fun NoteReaderEditorScreen(
                             Column {
                                 checkedChecklistItems.forEach { item ->
                                     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable {
+                                        AppDiagnostics.recordTap("Editor", "toggle_checked_checklist_item")
                                         val updated = NotePresentation.toggleChecklistLine(body, item.lineIndex, false)
                                         updateBody(TextFieldValue(updated, TextRange(updated.length)))
                                         scope.launch { onSave(makeNote(bodyOverride = updated)) }
@@ -596,7 +636,7 @@ fun NoteReaderEditorScreen(
                                             updateBody(TextFieldValue(updated, TextRange(updated.length)))
                                             scope.launch { onSave(makeNote(bodyOverride = updated)) }
                                         })
-                                        Text(item.text, Modifier.weight(1f), color = animatedTextColor.copy(alpha = .55f), textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough, fontSize = 15.sp)
+                                        Text(NotePresentation.markdownAnnotatedLine(item.text), Modifier.weight(1f), color = animatedTextColor.copy(alpha = .55f), textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough, fontSize = 15.sp)
                                     }
                                 }
                             }
@@ -614,7 +654,7 @@ fun NoteReaderEditorScreen(
                         cursorBrush = SolidColor(animatedTextColor),
                         decorationBox = { inner -> Box { if (title.isEmpty()) Text("Title", color = animatedTextColor.copy(alpha = .50f), fontSize = 24.sp, fontWeight = FontWeight.Bold); inner() } }
                     )
-                    Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(note?.updatedAt ?: System.currentTimeMillis())) + " • " + body.length + " chars • " + saveStatus, color = animatedTextColor.copy(alpha = .68f), fontSize = 11.sp)
+                    Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(note?.updatedAt ?: System.currentTimeMillis())) + " • " + bodyCharacterCount.toString() + " chars • " + saveStatus, color = animatedTextColor.copy(alpha = .68f), fontSize = 11.sp)
                     BasicTextField(
                         value = tags,
                         onValueChange = { tags = it },
@@ -626,11 +666,20 @@ fun NoteReaderEditorScreen(
                     )
                     BasicTextField(
                         value = bodyValue,
-                        onValueChange = { value -> updateBody(ChecklistFormatting.continueChecklistOnEnter(value)) },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 300.dp).background(paperAccent.copy(alpha = .14f * bodyFlash.value), RoundedCornerShape(6.dp)).focusRequester(bodyFocus),
+                        onValueChange = { value ->
+                            val recovered = ChecklistFormatting.recoverBackspaceFromIme(bodyValue, value)
+                            updateBody(recovered ?: ChecklistFormatting.continueChecklistOnEnter(value))
+                        },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 300.dp).background(paperAccent.copy(alpha = .14f * bodyFlash.value), RoundedCornerShape(6.dp)).focusRequester(bodyFocus).onPreviewKeyEvent { event ->
+                            if (event.type == KeyEventType.KeyDown && event.key == Key.Backspace) {
+                                val updated = ChecklistFormatting.backspaceAtChecklistStart(bodyValue)
+                                if (updated != null) { updateBody(updated); true } else false
+                            } else false
+                        },
                         textStyle = MaterialTheme.typography.bodyLarge.copy(color = animatedTextColor, fontSize = 16.sp, lineHeight = 24.sp),
                         cursorBrush = SolidColor(animatedTextColor),
-                        decorationBox = { inner -> Column { if (body.isEmpty()) Text("Start typing...", color = animatedTextColor.copy(alpha = .50f), fontSize = 16.sp); inner() } }
+                        visualTransformation = RichNoteVisualTransformation,
+                        decorationBox = { inner -> Box(contentAlignment = Alignment.TopStart) { if (body.isEmpty()) Text("Start typing...", color = animatedTextColor.copy(alpha = .50f), fontSize = 16.sp); inner() } }
                     )
                     Spacer(Modifier.height(70.dp))
                 }
@@ -645,25 +694,58 @@ fun NoteReaderEditorScreen(
                         if (voicePermissionPermanentlyDenied) {
                             TextButton(onClick = {
                                 val settingsIntent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))
-                                try { context.startActivity(settingsIntent) } catch (_: Exception) { }
+                                try { context.startActivity(settingsIntent) } catch (error: Exception) {
+                                    AppDiagnostics.recordError("VoiceMemo", "Could not open app settings", error)
+                                    voicePermissionDenied = true
+                                }
                             }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Open Settings", color = colors.coral) }
                         } else {
                             TextButton(onClick = ::requestVoicePanel, modifier = Modifier.heightIn(min = 48.dp)) { Text("Try again", color = colors.coral) }
                         }
                     }
                 }
-                AnimatedVisibility(visible = showAudioPanel, enter = expandVertically(tween(180)) + fadeIn(tween(160)), exit = shrinkVertically(tween(140)) + fadeOut(tween(110))) {
-                    VoiceMemoPanel(autoStart = showAudioPanel, onRequestPermission = ::requestVoicePanel, onRecordingStateChanged = { audioRecordingActive = it }, onSaved = { path ->
-                        val draft = makeNote().copy(title = title.trim().ifBlank { "Voice Note" })
-                        onSave(draft)
-                        onAttach(draft.id, path)
-                        noteId = draft.id
-                    })
+                AnimatedVisibility(visible = showAudioPanel, modifier = Modifier.animateContentSize(MotionSpecs.ContentSpring), enter = expandVertically(tween(180)) + fadeIn(tween(160)), exit = shrinkVertically(tween(140)) + fadeOut(tween(110))) {
+                    VoiceMemoPanel(
+                        autoStart = showAudioPanel,
+                        onRequestPermission = ::requestVoicePanel,
+                        permissionState = when {
+                            voicePermissionPermanentlyDenied -> "permanently_denied"
+                            voicePermissionDenied -> "denied"
+                            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> "granted"
+                            else -> "denied"
+                        },
+                        onRecordingStateChanged = { recording -> audioRecordingActive = recording; if (recording) keyboard?.hide() },
+                        onSaved = { path ->
+                            val draft = makeNote().copy(title = title.trim().ifBlank { "Voice Note" })
+                            onSave(draft)
+                            onAttach(draft.id, path)
+                            noteId = draft.id
+                        }
+                    )
                 }
                 AnimatedVisibility(visible = showFormatStrip, enter = expandVertically(tween(160)) + fadeIn(tween(140)), exit = shrinkVertically(tween(120)) + fadeOut(tween(100))) {
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("Bold" to "**", "Italic" to "_", "Heading" to "### ", "Bullet" to "- ", "Code" to "CODE").forEach { pair ->
-                            TextButton(onClick = { updateBody(EditorFormatting.apply(bodyValue, pair.second)) }, modifier = Modifier.sizeIn(minWidth = 44.dp, minHeight = 44.dp)) { Text(pair.first, color = colors.ink) }
+                    Row(Modifier.fillMaxWidth().animateContentSize(MotionSpecs.ContentSpring).horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val formats = listOf(
+                            Triple("Bold", "**", Icons.Rounded.FormatBold), Triple("Italic", "~", Icons.Rounded.FormatItalic),
+                            Triple("Underline", "__", Icons.Rounded.FormatUnderlined), Triple("Highlight", "==", Icons.Rounded.Highlight),
+                            Triple("Accent", "^^", Icons.Rounded.FormatColorText), Triple("Heading", "### ", Icons.Rounded.Title),
+                            Triple("Bullet", "- ", Icons.AutoMirrored.Rounded.FormatListBulleted), Triple("Code", "CODE", Icons.Rounded.Code)
+                        )
+                        val activeFormats = EditorFormatting.activeFormats(bodyValue)
+                        formats.forEach { (label, marker, icon) ->
+                            val active = label in activeFormats
+                            val fillTarget = if (active) { if (colors.isAmoled) colors.mustard.copy(alpha = .24f) else colors.mustard } else colors.surface
+                            val borderTarget = if (active) { if (colors.isAmoled) colors.mustard else colors.ink } else colors.border
+                            val fill by animateColorAsState(fillTarget, tween(150), label = "format-${label.lowercase()}-fill")
+                            val borderColor by animateColorAsState(borderTarget, tween(150), label = "format-${label.lowercase()}-border")
+                            Box(Modifier.sizeIn(minWidth = 44.dp, minHeight = 44.dp).background(fill, RoundedCornerShape(10.dp))
+                                .border(if (active) 1.5.dp else 1.dp, borderColor, RoundedCornerShape(10.dp))
+                                .semantics { selected = active }
+                                .clickable {
+                                    AppDiagnostics.recordTap("Editor", "format_${label.lowercase()}")
+                                    updateBody(EditorFormatting.apply(bodyValue, marker))
+                                }, contentAlignment = Alignment.Center
+                            ) { Icon(icon, contentDescription = label, tint = if (active) colors.ink else colors.mutedInk, modifier = Modifier.size(20.dp)) }
                         }
                     }
                 }
@@ -677,7 +759,11 @@ fun NoteReaderEditorScreen(
                     }
                     IconButton(onClick = { updateBody(EditorFormatting.apply(bodyValue, "- [ ] ")) }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.CheckBox, contentDescription = "Checklist", tint = colors.ink) }
                     IconButton(onClick = { paletteSheetOpen = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.Palette, contentDescription = "Color", tint = colors.ink) }
-                    TextButton(onClick = { showFormatStrip = !showFormatStrip }, modifier = Modifier.size(48.dp)) { Text("T", color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 20.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif) }
+                    val tFill by animateColorAsState(if (showFormatStrip) { if (colors.isAmoled) colors.mustard.copy(alpha = .24f) else colors.mustard } else colors.surface, tween(150), label = "format-t-fill")
+                    val tBorder by animateColorAsState(if (showFormatStrip) { if (colors.isAmoled) colors.mustard else colors.ink } else colors.border, tween(150), label = "format-t-border")
+                    Box(Modifier.size(48.dp).background(tFill, RoundedCornerShape(10.dp)).border(if (showFormatStrip) 1.5.dp else 1.dp, tBorder, RoundedCornerShape(10.dp)).semantics { selected = showFormatStrip }.clickable { showFormatStrip = !showFormatStrip }, contentAlignment = Alignment.Center) {
+                        Text("T", color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 20.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif)
+                    }
                 }
             }
         }
@@ -817,9 +903,18 @@ fun NoteReaderEditorScreen(
                     if (!vaultUnlocked) onVaultUnlock()
                     else scope.launch {
                         val source = note ?: makeNote()
-                        onVaultSave(VaultNotePayload.encode(title, body, tags), noteId)
-                        onDeletePermanently(source.id)
-                        onBack()
+                        try {
+                            val privateBody = withContext(Dispatchers.Default) { RichNoteDocument.fromMarkdown(body).encode() }
+                            val encryptedPayloadInput = withContext(Dispatchers.Default) { VaultNotePayload.encode(title, privateBody, tags) }
+                            onVaultSave(encryptedPayloadInput, noteId)
+                            onDeletePermanently(source.id)
+                            onBack()
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            AppDiagnostics.recordError("Vault", "Could not move note into Vault", error)
+                            checklistSnackbarHostState.showSnackbar("Could not secure this note. The original note was kept.")
+                        }
                     }
                 }) { Text(if (vaultUnlocked) "Encrypt and hide" else "Unlock Vault") }
             },
@@ -832,7 +927,7 @@ fun NoteReaderEditorScreen(
             onDismissRequest = { pendingMemoDeleteId = null },
             title = { Text("Remove voice memo?") },
             text = { Text("This permanently removes the attached audio file.") },
-            confirmButton = { TextButton(onClick = { pendingMemoDeleteId = null; onDeleteAttachment(memoId) }) { Text("Remove", color = colors.coral) } },
+            confirmButton = { TextButton(onClick = { AppDiagnostics.recordTap("Audio", "confirm_delete_voice_memo"); pendingMemoDeleteId = null; onDeleteAttachment(memoId) }) { Text("Remove", color = colors.coral) } },
             dismissButton = { TextButton(onClick = { pendingMemoDeleteId = null }) { Text("Cancel") } }
         )
     }
@@ -861,7 +956,7 @@ fun NoteReaderEditorScreen(
                                 paletteSheetOpen = false
                                 scope.launch { onSave(makeNote(paperColorOverride = nextKey)) }
                             }), contentAlignment = Alignment.Center) {
-                                Box(Modifier.size(40.dp).background(Color(android.graphics.Color.parseColor(choice.hex)), CircleShape).border(if (selected) 2.dp else 1.dp, colors.border, CircleShape), contentAlignment = Alignment.Center) {
+                                Box(Modifier.size(40.dp).background(parseColorOr(choice.hex, colors.paper), CircleShape).border(if (selected) 2.dp else 1.dp, colors.border, CircleShape), contentAlignment = Alignment.Center) {
                                     val scale by animateFloatAsState(if (selected) 1f else 0f, MotionSpecs.TactileSpring, label = "palette-bg-check")
                                     if (selected) Icon(Icons.Rounded.Check, contentDescription = "Selected " + choice.label, tint = if (NoteColorPalette.contrastRatio("#1F1F1C", choice.hex) > 4.5) Color(0xFF1F1F1C) else Color(0xFFF4F2EA), modifier = Modifier.size(18.dp).graphicsLayer { scaleX = scale; scaleY = scale })
                                 }
@@ -881,8 +976,8 @@ fun NoteReaderEditorScreen(
                             paletteSheetOpen = false
                             scope.launch { onSave(makeNote(paperColorOverride = nextKey)) }
                         }), contentAlignment = Alignment.Center) {
-                            Box(Modifier.size(36.dp).background(Color(android.graphics.Color.parseColor(swatchHex)), CircleShape).border(if (selected) 2.dp else 1.dp, if (selected) colors.coral else colors.border, CircleShape), contentAlignment = Alignment.Center) {
-                                Text(if (choice.key == "AUTO") "Auto" else "A", color = if (choice.key == "AUTO") Color(0xFF1F1F1C) else Color(android.graphics.Color.parseColor(choice.hex)), fontSize = if (choice.key == "AUTO") 9.sp else 16.sp, fontWeight = FontWeight.Bold)
+                            Box(Modifier.size(36.dp).background(parseColorOr(swatchHex, colors.paper), CircleShape).border(if (selected) 2.dp else 1.dp, if (selected) colors.coral else colors.border, CircleShape), contentAlignment = Alignment.Center) {
+                                Text(if (choice.key == "AUTO") "Auto" else "A", color = if (choice.key == "AUTO") Color(0xFF1F1F1C) else parseColorOr(choice.hex, colors.paper), fontSize = if (choice.key == "AUTO") 9.sp else 16.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -908,7 +1003,7 @@ private fun VoiceMemoPlaybackRowV3(path: String) {
             } catch (_: Exception) {
                 0L
             } finally {
-                try { retriever.release() } catch (_: Exception) { }
+                try { retriever.release() } catch (error: Exception) { AppDiagnostics.recordError("VoiceMemo", "Metadata retriever release failed", error) }
             }
         }
         durationLabel = "%d:%02d".format(java.util.Locale.getDefault(), duration / 60_000L, (duration / 1_000L) % 60L)
@@ -921,16 +1016,14 @@ private fun VoiceMemoPlaybackRowV3(path: String) {
             if (playing) { playback.stop(); playing = false }
             else {
                 val file = File(path)
-                if (!file.isFile || file.length() <= 0L) {
-                    android.widget.Toast.makeText(context, "Voice memo is missing or empty", android.widget.Toast.LENGTH_SHORT).show()
-                } else {
-                    try {
-                        playback.play(file) { playing = false }
-                        playing = true
-                    } catch (_: Exception) {
-                        playing = false
-                        android.widget.Toast.makeText(context, "Could not play this voice memo", android.widget.Toast.LENGTH_SHORT).show()
-                    }
+                try {
+                    AppDiagnostics.recordTap("Audio", "play_voice_memo")
+                    playback.play(file) { playing = false }
+                    playing = true
+                } catch (error: Exception) {
+                    AppDiagnostics.recordError("VoiceMemo", "Voice memo playback could not start", error)
+                    playing = false
+                    android.widget.Toast.makeText(context, "Could not play this voice memo", android.widget.Toast.LENGTH_SHORT).show()
                 }
             }
         }, modifier = Modifier.size(48.dp)) {
@@ -960,4 +1053,106 @@ private fun Context.findActivityForVoicePermission(): Activity? {
         current = next
     }
     return current as? Activity
+}
+
+
+internal object RichNoteVisualTransformation : androidx.compose.ui.text.input.VisualTransformation {
+    private val headingPattern = Regex("(?m)^(#{1,3})\\s+")
+    private val checklistPattern = Regex("(?m)^(\\s*)-\\s*\\[([ xX])\\]\\s*")
+    private val bulletPattern = Regex("(?m)^(\\s*)[-*]\\s+(?!\\[)")
+    private val boldPattern = Regex("\\*\\*(.*?)\\*\\*")
+    private val underlinePattern = Regex("__(.*?)__")
+    private val highlightPattern = Regex("==(.*?)==")
+    private val accentPattern = Regex("\\^\\^(.*?)\\^\\^")
+    private val tildeItalicPattern = Regex("(?<!~)~([^~]+)~(?!~)")
+    private val italicPattern = Regex("(?<![\\w_])_([^_\\n]+)_(?![\\w_])")
+    private val codePattern = Regex("`([^`]+)`")
+    private val emptyTildePattern = Regex("(?<!~)~~(?!~)")
+    private val danglingMarkers = Regex("\\*\\*|__|==|\\^\\^|`|(?<![A-Za-z0-9])_|_(?![A-Za-z0-9])")
+    override fun filter(text: androidx.compose.ui.text.AnnotatedString): androidx.compose.ui.text.input.TransformedText {
+        val output = text.text.toCharArray()
+        val styles = mutableListOf<Triple<Int, Int, androidx.compose.ui.text.SpanStyle>>()
+        val source = text.text
+        val heading = headingPattern
+        heading.findAll(source).forEach { match ->
+            for (index in match.range) output[index] = '\u200B'
+            val size = when (match.groupValues[1].length) { 1 -> 24.sp; 2 -> 20.sp; else -> 18.sp }
+            val end = source.indexOf('\n', match.range.last + 1).let { if (it < 0) source.length else it }
+            styles += Triple(match.range.last + 1, end, androidx.compose.ui.text.SpanStyle(fontSize = size, fontWeight = FontWeight.Bold))
+        }
+        val checklist = checklistPattern
+        checklist.findAll(source).forEach { match ->
+            val markerStart = match.range.first + match.groupValues[1].length
+            if (markerStart <= match.range.last) {
+                output[markerStart] = if (match.groupValues[2].equals("x", true)) '✓' else '☐'
+                for (index in markerStart + 1 until match.range.last) output[index] = '\u200B'
+                if (match.range.last > markerStart) {
+                    val trailingIndex = match.range.last
+                    output[trailingIndex] = if (source[trailingIndex].isWhitespace()) ' ' else '\u200B'
+                }
+            }
+        }
+        val bullet = bulletPattern
+        bullet.findAll(source).forEach { match ->
+            val markerStart = match.range.first + match.groupValues[1].length
+            if (markerStart <= match.range.last) {
+                output[markerStart] = '•'
+                for (index in markerStart + 1 until match.range.last) output[index] = '\u200B'
+                if (match.range.last > markerStart) {
+                    val trailingIndex = match.range.last
+                    output[trailingIndex] = if (source[trailingIndex].isWhitespace()) ' ' else '\u200B'
+                }
+            }
+        }
+        boldPattern.findAll(source).forEach { match ->
+            for (index in match.range.first until match.range.first + 2) output[index] = '\u200B'
+            for (index in match.range.last - 1..match.range.last) output[index] = '\u200B'
+            styles += Triple(match.range.first + 2, match.range.last - 1, androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold))
+        }
+        underlinePattern.findAll(source).forEach { match ->
+            output[match.range.first] = '\u200B'
+            output[match.range.first + 1] = '\u200B'
+            output[match.range.last - 1] = '\u200B'
+            output[match.range.last] = '\u200B'
+            if (match.groupValues[1].isNotEmpty()) styles += Triple(match.range.first + 2, match.range.last - 1, androidx.compose.ui.text.SpanStyle(textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline))
+        }
+        highlightPattern.findAll(source).forEach { match ->
+            output[match.range.first] = '\u200B'
+            output[match.range.first + 1] = '\u200B'
+            output[match.range.last - 1] = '\u200B'
+            output[match.range.last] = '\u200B'
+            if (match.groupValues[1].isNotEmpty()) styles += Triple(match.range.first + 2, match.range.last - 1, androidx.compose.ui.text.SpanStyle(background = Color(0x55FFE082)))
+        }
+        accentPattern.findAll(source).forEach { match ->
+            output[match.range.first] = '\u200B'
+            output[match.range.first + 1] = '\u200B'
+            output[match.range.last - 1] = '\u200B'
+            output[match.range.last] = '\u200B'
+            if (match.groupValues[1].isNotEmpty()) styles += Triple(match.range.first + 2, match.range.last - 1, androidx.compose.ui.text.SpanStyle(color = Color(0xFFB45309)))
+        }
+        tildeItalicPattern.findAll(source).forEach { match ->
+            if (match.range.first in output.indices && match.range.last in output.indices && match.range.last > match.range.first + 1) {
+                output[match.range.first] = '\u200B'
+                output[match.range.last] = '\u200B'
+                styles += Triple(match.range.first + 1, match.range.last, androidx.compose.ui.text.SpanStyle(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic))
+            }
+        }
+        italicPattern.findAll(source).forEach { match ->
+            output[match.range.first] = '\u200B'
+            output[match.range.last] = '\u200B'
+            styles += Triple(match.range.first + 1, match.range.last, androidx.compose.ui.text.SpanStyle(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic))
+        }
+        codePattern.findAll(source).forEach { match ->
+            output[match.range.first] = '\u200B'
+            output[match.range.last] = '\u200B'
+            styles += Triple(match.range.first + 1, match.range.last, androidx.compose.ui.text.SpanStyle(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace))
+        }
+        emptyTildePattern.findAll(source).forEach { match -> for (index in match.range) output[index] = '\u200B' }
+        danglingMarkers.findAll(source).forEach { match -> for (index in match.range) output[index] = '\u200B' }
+        val builder = androidx.compose.ui.text.AnnotatedString.Builder(String(output))
+        styles.forEach { (start, end, style) ->
+            if (end > start && start in 0..output.size && end in start..output.size) builder.addStyle(style, start, end)
+        }
+        return androidx.compose.ui.text.input.TransformedText(builder.toAnnotatedString(), androidx.compose.ui.text.input.OffsetMapping.Identity)
+    }
 }

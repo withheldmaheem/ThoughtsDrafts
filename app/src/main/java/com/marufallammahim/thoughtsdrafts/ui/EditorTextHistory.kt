@@ -19,6 +19,36 @@ data class EditorTextHistory(val entries: List<String>, val index: Int) {
 }
 
 object EditorFormatting {
+    private val inlineMarkers = setOf("**", "~", "_", "__", "==", "^^")
+    fun activeFormats(v: TextFieldValue): Set<String> {
+        val text = v.text
+        val start = v.selection.min.coerceIn(0, text.length)
+        val end = v.selection.max.coerceIn(start, text.length)
+        val active = linkedSetOf<String>()
+        fun has(marker: String): Boolean {
+            val escaped = Regex.escape(marker)
+            return Regex("$escaped([^\\n]*?)$escaped").findAll(text).any { m ->
+                val a = m.range.first + marker.length
+                val b = m.range.last + 1 - marker.length
+                if (start == end) start in a..b else start >= a && end <= b
+            }
+        }
+        if (has("**")) active += "Bold"
+        if (has("~") || Regex("(?<![\\w_])_([^_\\n]+)_(?![\\w_])").findAll(text).any { m ->
+            if (start == end) start in (m.range.first + 1)..m.range.last else start >= m.range.first + 1 && end <= m.range.last
+        }) active += "Italic"
+        if (has("__")) active += "Underline"
+        if (has("==")) active += "Highlight"
+        if (has("^^")) active += "Accent"
+        val ls = text.lastIndexOf('\n', (start - 1).coerceAtLeast(0)).let { if (start == 0 || it < 0) 0 else it + 1 }
+        val le = text.indexOf('\n', start).let { if (it < 0) text.length else it }
+        val line = text.substring(ls, le)
+        val prefix = text.substring(ls, minOf(start, le))
+        if (has("`") || line.startsWith("    ")) active += "Code"
+        if (prefix.startsWith("#") && Regex("^#{1,3}\\s").containsMatchIn(line)) active += "Heading"
+        if (prefix.startsWith("- ") || prefix.startsWith("* ")) active += "Bullet"
+        return active
+    }
     fun apply(body: String, marker: String): String =
         apply(TextFieldValue(body, TextRange(0, body.length)), marker).text
 
@@ -26,8 +56,25 @@ object EditorFormatting {
         val text = value.text
         val start = minOf(value.selection.min, text.length)
         val end = minOf(value.selection.max, text.length)
-        if (marker == "**" || marker == "_") {
+        if (marker in inlineMarkers) {
             val selected = text.substring(start, end)
+            if (start == end) {
+                val opening = text.lastIndexOf(marker, (start - marker.length).coerceAtLeast(0))
+                val closing = text.indexOf(marker, start)
+                if (opening >= 0 && opening + marker.length <= start && closing >= start) {
+                    val result = text.removeRange(closing, closing + marker.length)
+                        .removeRange(opening, opening + marker.length)
+                    return value.copy(text = result, selection = TextRange((start - marker.length).coerceAtLeast(opening)), composition = null)
+                }
+            } else {
+                val opening = text.lastIndexOf(marker, (start - marker.length).coerceAtLeast(0))
+                val closing = text.indexOf(marker, end)
+                if (opening >= 0 && opening + marker.length <= start && closing >= end) {
+                    val result = text.removeRange(closing, closing + marker.length)
+                        .removeRange(opening, opening + marker.length)
+                    return value.copy(text = result, selection = TextRange(start - marker.length, end - marker.length), composition = null)
+                }
+            }
             val wrappedOutsideSelection = start >= marker.length && end + marker.length <= text.length &&
                 text.substring(start - marker.length, start) == marker &&
                 text.substring(end, end + marker.length) == marker
@@ -79,20 +126,53 @@ object EditorFormatting {
 
 /** Updates one checklist row by position; identical neighboring labels remain independent. */
 object ChecklistFormatting {
+    private val checklistLine = Regex("^(\\s*)- \\[(?: |x|X)\\] (.*)$")
+
     fun continueChecklistOnEnter(value: TextFieldValue): TextFieldValue {
-        if (!value.selection.collapsed) return value
+        if (value.composition != null || !value.selection.collapsed) return value
         val cursor = value.selection.end.coerceIn(0, value.text.length)
         if (cursor == 0 || value.text.getOrNull(cursor - 1) != '\n') return value
         val lineStart = value.text.lastIndexOf('\n', (cursor - 2).coerceAtLeast(0)).let { if (it < 0) 0 else it + 1 }
         val previousLine = value.text.substring(lineStart, cursor - 1)
-        val match = Regex("^- \\[(?: |x|X)\\] (.*)$").matchEntire(previousLine) ?: return value
-        return if (match.groupValues[1].isBlank()) {
+        val match = checklistLine.matchEntire(previousLine) ?: return value
+        val indent = match.groupValues[1]
+        return if (match.groupValues[2].isBlank()) {
             val updated = value.text.removeRange(lineStart, cursor - 1)
             value.copy(text = updated, selection = TextRange((lineStart + 1).coerceAtMost(updated.length)), composition = null)
         } else {
-            val updated = value.text.substring(0, cursor) + "- [ ] " + value.text.substring(cursor)
-            value.copy(text = updated, selection = TextRange(cursor + 6), composition = null)
+            val prefix = indent + "- [ ] "
+            val updated = value.text.substring(0, cursor) + prefix + value.text.substring(cursor)
+            value.copy(text = updated, selection = TextRange(cursor + prefix.length), composition = null)
         }
+    }
+
+    /** Detects the soft-keyboard deletion of the marker's trailing space before it can corrupt the checklist prefix. */
+    fun recoverBackspaceFromIme(previous: TextFieldValue, current: TextFieldValue): TextFieldValue? {
+        if (previous.composition != null || current.composition != null || !previous.selection.collapsed) return null
+        val cursor = previous.selection.start.coerceIn(0, previous.text.length)
+        if (cursor == 0 || current.text != previous.text.removeRange(cursor - 1, cursor)) return null
+        val lineStart = previous.text.lastIndexOf('\n', (cursor - 1).coerceAtLeast(0)).let { if (it < 0) 0 else it + 1 }
+        val lineEnd = previous.text.indexOf('\n', cursor).let { if (it < 0) previous.text.length else it }
+        val line = previous.text.substring(lineStart, lineEnd)
+        val match = checklistLine.matchEntire(line) ?: return null
+        val contentStart = lineStart + match.groupValues[1].length + 6
+        if (cursor != contentStart) return null
+        val updated = previous.text.removeRange(lineStart, contentStart)
+        return current.copy(text = updated, selection = TextRange(lineStart), composition = null)
+    }
+
+    /** Convert a checklist item to a paragraph when Backspace is pressed at its content start. */
+    fun backspaceAtChecklistStart(value: TextFieldValue): TextFieldValue? {
+        if (!value.selection.collapsed) return null
+        val cursor = value.selection.start.coerceIn(0, value.text.length)
+        val lineStart = value.text.lastIndexOf('\n', (cursor - 1).coerceAtLeast(0)).let { if (cursor == 0 || it < 0) 0 else it + 1 }
+        val lineEnd = value.text.indexOf('\n', cursor).let { if (it < 0) value.text.length else it }
+        val line = value.text.substring(lineStart, lineEnd)
+        val match = checklistLine.matchEntire(line) ?: return null
+        val contentStart = lineStart + match.groupValues[1].length + 6
+        if (cursor != contentStart) return null
+        val updated = value.text.removeRange(lineStart, contentStart)
+        return value.copy(text = updated, selection = TextRange(lineStart), composition = null)
     }
 
     fun toggleLine(body: String, targetIndex: Int, checked: Boolean): String {
@@ -101,12 +181,10 @@ object ChecklistFormatting {
         return lines.mapIndexed { index, line ->
             if (index != targetIndex) line
             else {
-                val label = when {
-                    line.startsWith("- [ ] ") -> line.removePrefix("- [ ] ")
-                    line.startsWith("- [x] ", ignoreCase = true) -> line.removeRange(0, 6)
-                    else -> line
-                }
-                (if (checked) "- [x] " else "- [ ] ") + label
+                val match = checklistLine.matchEntire(line)
+                val indent = match?.groupValues?.get(1).orEmpty()
+                val label = match?.groupValues?.get(2) ?: line
+                indent + (if (checked) "- [x] " else "- [ ] ") + label
             }
         }.joinToString("\n")
     }

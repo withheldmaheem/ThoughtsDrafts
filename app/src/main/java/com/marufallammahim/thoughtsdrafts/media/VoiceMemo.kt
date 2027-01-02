@@ -7,6 +7,7 @@ import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.os.Build
+import android.os.SystemClock
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import java.io.File
 import java.io.IOException
+import com.marufallammahim.thoughtsdrafts.diagnostics.AppDiagnostics
 
 interface VoiceRecorder {
     fun start(file: File)
@@ -29,6 +31,7 @@ interface VoiceRecorder {
     fun amplitude(): Int
     fun stop(): File
     fun release()
+    fun sampleRateHz(): Int = 0
     fun setOnAudioFocusLost(listener: () -> Unit) {}
 }
 
@@ -37,9 +40,11 @@ interface VoicePlayback {
     fun stop()
 }
 
-private inline fun quietly(action: () -> Unit) {
-    try { action() } catch (_: Exception) { }
+private inline fun quietlyLogged(source: String, action: () -> Unit) {
+    try { action() } catch (error: Exception) { AppDiagnostics.recordError(source, "Voice cleanup operation failed", error) }
 }
+
+private inline fun quietly(action: () -> Unit) = quietlyLogged("VoiceMemo", action)
 
 data class VoiceMemoState(
     val recording: Boolean = false,
@@ -49,6 +54,7 @@ data class VoiceMemoState(
     val amplitude: Int = 0,
     val amplitudeSamples: List<Int> = emptyList(),
     val elapsedMillis: Long = 0,
+    val sampleRateHz: Int = 0,
     val error: String? = null,
     val starting: Boolean = false,
     val stopping: Boolean = false
@@ -108,7 +114,7 @@ class VoiceMemoController(
                     } catch (error: Exception) {
                         lifecycle = RecorderLifecycle.RELEASED
                         recorderActive = false
-                        quietly { recorder.release() }
+                        quietlyLogged("VoiceMemo", recorder::release)
                         error
                     }
                 }
@@ -131,7 +137,7 @@ class VoiceMemoController(
                     recording = true, paused = false, starting = false,
                     stopping = false, playing = false, file = file,
                     amplitude = 0, amplitudeSamples = emptyList(),
-                    elapsedMillis = 0L, error = null
+                    elapsedMillis = 0L, sampleRateHz = recorder.sampleRateHz(), error = null
                 )
             }
             startMetering()
@@ -145,7 +151,7 @@ class VoiceMemoController(
                 val level = synchronized(recorderLock) {
                     if (lifecycle == RecorderLifecycle.RECORDING && recorderActive) {
                         try { recorder.amplitude().coerceIn(0, 32_767) }
-                        catch (_: Exception) { 0 }
+                        catch (error: Exception) { AppDiagnostics.recordError("VoiceMemo", "Amplitude sampling failed", error); 0 }
                     } else 0
                 }
                 mutable.update { current ->
@@ -179,7 +185,8 @@ class VoiceMemoController(
                 synchronized(recorderLock) {
                     if (lifecycle != RecorderLifecycle.PAUSED) null
                     else try { recorder.pause(); true }
-                    catch (_: Exception) {
+                    catch (error: Exception) {
+                        AppDiagnostics.recordError("VoiceMemo", "Recorder pause failed", error)
                         if (lifecycle == RecorderLifecycle.PAUSED) {
                             lifecycle = RecorderLifecycle.RECORDING
                             accumulatedMillis = (accumulatedMillis - pausedSegmentDuration).coerceAtLeast(0L)
@@ -210,7 +217,7 @@ class VoiceMemoController(
                 synchronized(recorderLock) {
                     if (lifecycle != RecorderLifecycle.RECORDING) null
                     else try { recorder.resume(); true }
-                    catch (_: Exception) { lifecycle = RecorderLifecycle.PAUSED; false }
+                    catch (error: Exception) { AppDiagnostics.recordError("VoiceMemo", "Recorder resume failed", error); lifecycle = RecorderLifecycle.PAUSED; false }
                 }
             }
             when (outcome) {
@@ -332,6 +339,7 @@ class VoiceMemoController(
 
 class AndroidVoiceRecorder(private val context: Context) : VoiceRecorder {
     private var recorder: MediaRecorder? = null
+    private var activeSampleRate = 0
     private var file: File? = null
     private var audioFocusRequest: AudioFocusRequest? = null
     private var onAudioFocusLost: () -> Unit = {}
@@ -393,12 +401,13 @@ class AndroidVoiceRecorder(private val context: Context) : VoiceRecorder {
                 candidate.prepare()
                 candidate.start()
                 recorder = candidate
+                activeSampleRate = sampleRate
                 this.file = file
                 return
             } catch (error: Exception) {
                 lastError = error
-                quietly { candidate.reset() }
-                quietly { candidate.release() }
+                quietlyLogged("VoiceMemo") { candidate.reset() }
+                quietlyLogged("VoiceMemo") { candidate.release() }
                 file.delete()
             }
         }
@@ -428,6 +437,8 @@ class AndroidVoiceRecorder(private val context: Context) : VoiceRecorder {
 
     override fun amplitude(): Int = recorder?.maxAmplitude ?: 0
 
+    override fun sampleRateHz(): Int = activeSampleRate
+
     override fun stop(): File {
         val active = recorder ?: error("No active recording")
         active.stop()
@@ -436,10 +447,11 @@ class AndroidVoiceRecorder(private val context: Context) : VoiceRecorder {
 
     override fun release() {
         recorder?.let { active ->
-            quietly { active.reset() }
-            quietly { active.release() }
+            quietlyLogged("VoiceMemo") { active.reset() }
+            quietlyLogged("VoiceMemo") { active.release() }
         }
         recorder = null
+        activeSampleRate = 0
         file = null
         abandonFocus()
     }
@@ -450,7 +462,6 @@ class AndroidVoicePlayback : VoicePlayback {
     private var player: MediaPlayer? = null
 
     override fun play(file: File, complete: () -> Unit) {
-        require(file.isFile && file.length() > 0L) { "Voice memo is missing or empty" }
         stop()
         val candidate = MediaPlayer()
         try {
@@ -460,23 +471,56 @@ class AndroidVoicePlayback : VoicePlayback {
                     val shouldComplete = synchronized(lock) {
                         if (player === completed) { player = null; true } else false
                     }
-                    quietly { completed.release() }
+                    quietlyLogged("VoiceMemo") { completed.release() }
                     if (shouldComplete) complete()
                 }
-                candidate.prepare()
-                candidate.start()
                 player = candidate
+                val prepareStartedAt = SystemClock.elapsedRealtimeNanos()
+                candidate.setOnPreparedListener { prepared ->
+                    val prepareLatencyMs = (SystemClock.elapsedRealtimeNanos() - prepareStartedAt).coerceAtLeast(0L) / 1_000_000L
+                    AppDiagnostics.recordAudioMetrics("playback_prepared", "not_required", prepareLatencyMs = prepareLatencyMs)
+                    var startFailed = false
+                    synchronized(lock) {
+                        if (player === prepared) {
+                            try {
+                                prepared.start()
+                            } catch (error: Exception) {
+                                player = null
+                                startFailed = true
+                                AppDiagnostics.recordError("VoiceMemo", "Prepared audio could not start", error)
+                                quietlyLogged("VoiceMemo") { prepared.release() }
+                            }
+                        } else {
+                            quietlyLogged("VoiceMemo") { prepared.release() }
+                        }
+                    }
+                    if (startFailed) complete()
+                }
+                candidate.setOnErrorListener { failed, what, extra ->
+                    val shouldComplete = synchronized(lock) {
+                        if (player === failed) { player = null; true } else false
+                    }
+                    AppDiagnostics.recordError(
+                        "VoiceMemo",
+                        "Audio preparation/playback failed (what=$what, extra=$extra)"
+                    )
+                    quietlyLogged("VoiceMemo") { failed.release() }
+                    if (shouldComplete) complete()
+                    true
+                }
+                candidate.prepareAsync()
             }
         } catch (error: Exception) {
             synchronized(lock) { if (player === candidate) player = null }
-            quietly { candidate.release() }
+            quietlyLogged("VoiceMemo") { candidate.release() }
+            AppDiagnostics.recordError("VoiceMemo", "Playback setup failed", error)
             throw error
         }
     }
 
     override fun stop() {
         val current = synchronized(lock) { player.also { player = null } } ?: return
-        quietly { if (current.isPlaying) current.stop() }
-        quietly { current.release() }
+        quietlyLogged("VoiceMemo") { if (current.isPlaying) current.stop() }
+        quietlyLogged("VoiceMemo") { current.release() }
     }
 }

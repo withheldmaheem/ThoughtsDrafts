@@ -1,5 +1,8 @@
 package com.marufallammahim.thoughtsdrafts.data
 
+import kotlinx.coroutines.CancellationException
+import androidx.compose.ui.text.AnnotatedString
+import com.marufallammahim.thoughtsdrafts.ui.RichNoteVisualTransformation
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -65,6 +68,29 @@ class NotesRepositoryTest {
         assertTrue(dao.lastFlowDispatcher === io)
     }
 
+    @Test fun ftsFailureFallsBackToLikeAndKeepsArchivedScope() = runTest {
+        val dao = RecordingNotesDao().apply {
+            notes += NoteEntity("active", "Needle", "body")
+            notes += NoteEntity("archived", "Needle archived", "body", archived = true)
+            ftsFailure = IllegalStateException("FTS unavailable")
+        }
+        val results = NotesRepository(dao).searchNotes("needle", includeArchived = true).toList().single()
+        assertEquals(listOf("active", "archived"), results.map { it.id })
+        assertEquals(1, dao.likeSearchCalls)
+    }
+
+    @Test fun ftsCancellationPropagatesWithoutLikeFallback() = runTest {
+        val cancellation = CancellationException("cancel search")
+        val dao = RecordingNotesDao().apply { ftsFailure = cancellation }
+        try {
+            NotesRepository(dao).searchNotes("needle").toList()
+            throw AssertionError("Expected cancellation to propagate")
+        } catch (actual: CancellationException) {
+            assertEquals(cancellation.message, actual.message)
+        }
+        assertEquals(0, dao.likeSearchCalls)
+    }
+
     @Test fun tagSearchPassesTagTermToSqlFallback() = runTest {
         val dao = RecordingNotesDao().apply { notes += NoteEntity("tagged", "Other", "", "Note", tags = "garden, green") }
         val results = NotesRepository(dao).searchNotes("garden").toList().single()
@@ -72,11 +98,12 @@ class NotesRepositoryTest {
         assertEquals("garden", dao.lastTagQuery)
     }
 
-    @Test fun punctuationOnlySearchReturnsEmptyWithoutCallingDao() = runTest {
+    @Test fun punctuationOnlySearchUsesLikeFallbackAndReturnsEmpty() = runTest {
         val dao = RecordingNotesDao()
         val emitted = NotesRepository(dao).searchNotes("... 🔥 --").toList()
         assertTrue(emitted.single().isEmpty())
         assertEquals(null, dao.lastSearchQuery)
+        assertEquals(1, dao.likeSearchCalls)
     }
 
     @Test fun restorePreviewCountsIncomingNewAndConflictingStableIds() = runTest {
@@ -117,6 +144,8 @@ class NotesRepositoryTest {
         var lastFlowDispatcher: CoroutineDispatcher? = null
         var lastSearchQuery: String? = null
         var lastTagQuery: String? = null
+        var ftsFailure: Throwable? = null
+        var likeSearchCalls: Int = 0
 
         override fun observeArchivedNotes(): Flow<List<NoteEntity>> = flowOf(notes.filter { it.archived })
         override fun observeNotes(): Flow<List<NoteEntity>> = flow {
@@ -126,10 +155,12 @@ class NotesRepositoryTest {
         override suspend fun getNote(id: String): NoteEntity? = notes.firstOrNull { it.id == id }
         override suspend fun getFutureReminders(now: Long): List<NoteEntity> = notes.filter { !it.archived && it.reminderAt != null && it.reminderAt > now }
         override fun observeNoteById(id: String): Flow<NoteEntity?> = flowOf(notes.firstOrNull { it.id == id })
-        override fun searchNotesLike(query: String, includeArchived: Boolean): Flow<List<NoteEntity>> = flowOf(
-            notes.filter { (includeArchived || !it.archived) && (it.title.contains(query, ignoreCase = true) || it.body.contains(query, ignoreCase = true) || it.tags.contains(query, ignoreCase = true)) }
-        )
+        override fun searchNotesLike(query: String, includeArchived: Boolean): Flow<List<NoteEntity>> = flow {
+            likeSearchCalls++
+            emit(notes.filter { (includeArchived || !it.archived) && (it.title.contains(query, ignoreCase = true) || it.body.contains(query, ignoreCase = true) || it.tags.contains(query, ignoreCase = true)) })
+        }
         override fun searchNotes(matchQuery: String, tagQuery: String, includeArchived: Boolean): Flow<List<NoteEntity>> = flow {
+            ftsFailure?.let { throw it }
             lastSearchQuery = matchQuery
             lastTagQuery = tagQuery
             lastFlowDispatcher = coroutineContext[ContinuationInterceptor] as CoroutineDispatcher

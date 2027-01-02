@@ -1,6 +1,7 @@
 package com.marufallammahim.thoughtsdrafts.ui
 
 import android.app.Application
+import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.room.withTransaction
 import androidx.lifecycle.viewModelScope
@@ -13,6 +14,7 @@ import com.marufallammahim.thoughtsdrafts.data.ProjectRepository
 import com.marufallammahim.thoughtsdrafts.data.TaskEntity
 import com.marufallammahim.thoughtsdrafts.data.TransactionEntity
 import com.marufallammahim.thoughtsdrafts.data.VoiceMemoEntity
+import com.marufallammahim.thoughtsdrafts.diagnostics.AppDiagnostics
 import com.marufallammahim.thoughtsdrafts.media.ReminderScheduler
 import com.marufallammahim.thoughtsdrafts.media.StickyNoteWidgetProvider
 import com.marufallammahim.thoughtsdrafts.security.VaultCrypto
@@ -27,6 +29,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -61,22 +64,41 @@ class NotesViewModel private constructor(
 
     val notes = combine(query, ftsEnabled) { text, enabled -> text to enabled }
         .flatMapLatest { (text, enabled) ->
-            when {
+            val startedAt = SystemClock.elapsedRealtimeNanos()
+            val searchPath = when {
+                text.isBlank() -> "OBSERVE_ALL"
+                enabled -> "FTS"
+                else -> "LIKE_FALLBACK"
+            }
+            val source = when {
                 text.isBlank() -> repository.observeNotes()
                 enabled -> repository.searchNotes(text)
                 else -> repository.searchNotesLike(text)
             }
+            var firstQueryResult = true
+            source.distinctUntilChanged().onEach { results ->
+                if (text.isNotBlank() && firstQueryResult) {
+                    firstQueryResult = false
+                    val elapsedMs = (SystemClock.elapsedRealtimeNanos() - startedAt).coerceAtLeast(0L) / 1_000_000L
+                    AppDiagnostics.recordSearchMetrics(searchPath, results.size, elapsedMs)
+                }
+            }.recoverNotesFlow { error ->
+                AppDiagnostics.recordError("NotesViewModel", "Active notes flow failed", error)
+                notesStatusState.value = ContentStatus(error = "Notes could not be loaded")
+            }
         }.onStart { notesStatusState.value = ContentStatus(loading = true) }
         .onEach { notesStatusState.value = ContentStatus(loading = false) }
-        .catch { notesStatusState.value = ContentStatus(error = it.message ?: "Notes could not be loaded") }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val archivedNotes = combine(query, ftsEnabled) { text, enabled -> text to enabled }
         .flatMapLatest { (text, enabled) ->
-            when {
+            val source = when {
                 text.isBlank() -> repository.observeArchivedNotes()
                 enabled -> repository.searchNotes(text, includeArchived = true).map { notes -> notes.filter { it.archived } }
                 else -> repository.searchNotesLike(text, includeArchived = true).map { notes -> notes.filter { it.archived } }
+            }
+            source.recoverNotesFlow { error ->
+                AppDiagnostics.recordError("NotesViewModel", "Archived notes flow failed", error)
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -95,7 +117,15 @@ class NotesViewModel private constructor(
         .catch { projectsStatusState.value = ContentStatus(error = it.message ?: "Projects could not be loaded") }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    private val vaultStatusState = MutableStateFlow(ContentStatus())
+    val vaultStatus = vaultStatusState
     val vaultNotes = vaultRepository.observeDecryptedNotes()
+        .onStart { vaultStatusState.value = ContentStatus(loading = true) }
+        .onEach { vaultStatusState.value = ContentStatus(loading = false) }
+        .catch { error ->
+            vaultStatusState.value = ContentStatus(loading = false, error = "Vault notes could not be loaded")
+            AppDiagnostics.recordError("NotesViewModel", "Vault notes flow failed", error)
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun setSearchQuery(value: String) { query.value = value }

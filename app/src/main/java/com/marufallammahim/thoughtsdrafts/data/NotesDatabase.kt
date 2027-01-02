@@ -31,10 +31,13 @@ interface NotesDao {
     fun observeNoteById(id: String): Flow<NoteEntity?>
 
     @Query("""
-        SELECT notes.* FROM notes
-        INNER JOIN notes_fts ON notes.rowid = notes_fts.docid
-        WHERE (:includeArchived = 1 OR notes.archived = 0) AND (notes_fts MATCH :matchQuery OR (:tagQuery != '' AND notes.tags LIKE '%' || :tagQuery || '%'))
-        ORDER BY notes.updatedAt DESC
+        SELECT * FROM notes
+        WHERE (:includeArchived = 1 OR archived = 0)
+          AND (
+            rowid IN (SELECT docid FROM notes_fts WHERE notes_fts MATCH :matchQuery)
+            OR (:tagQuery != '' AND tags LIKE '%' || :tagQuery || '%')
+          )
+        ORDER BY updatedAt DESC
     """)
     fun searchNotes(matchQuery: String, tagQuery: String, includeArchived: Boolean): Flow<List<NoteEntity>>
 
