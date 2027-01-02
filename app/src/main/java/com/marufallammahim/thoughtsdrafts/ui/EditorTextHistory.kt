@@ -52,28 +52,36 @@ object EditorFormatting {
     fun apply(body: String, marker: String): String =
         apply(TextFieldValue(body, TextRange(0, body.length)), marker).text
 
+    /** Markers pair left to right on one line, so a closing marker is never read as an opening one. */
+    private fun enclosingPair(text: String, marker: String, start: Int, end: Int): Pair<Int, Int>? {
+        var lineStart = 0
+        for (line in text.split('\n')) {
+            var opening = line.indexOf(marker)
+            while (opening >= 0) {
+                val closing = line.indexOf(marker, opening + marker.length)
+                if (closing < 0) break
+                if (start >= lineStart + opening + marker.length && end <= lineStart + closing) {
+                    return lineStart + opening to lineStart + closing
+                }
+                opening = line.indexOf(marker, closing + marker.length)
+            }
+            lineStart += line.length + 1
+        }
+        return null
+    }
+
     fun apply(value: TextFieldValue, marker: String): TextFieldValue {
         val text = value.text
         val start = minOf(value.selection.min, text.length)
         val end = minOf(value.selection.max, text.length)
         if (marker in inlineMarkers) {
             val selected = text.substring(start, end)
-            if (start == end) {
-                val opening = text.lastIndexOf(marker, (start - marker.length).coerceAtLeast(0))
-                val closing = text.indexOf(marker, start)
-                if (opening >= 0 && opening + marker.length <= start && closing >= start) {
-                    val result = text.removeRange(closing, closing + marker.length)
-                        .removeRange(opening, opening + marker.length)
-                    return value.copy(text = result, selection = TextRange((start - marker.length).coerceAtLeast(opening)), composition = null)
-                }
-            } else {
-                val opening = text.lastIndexOf(marker, (start - marker.length).coerceAtLeast(0))
-                val closing = text.indexOf(marker, end)
-                if (opening >= 0 && opening + marker.length <= start && closing >= end) {
-                    val result = text.removeRange(closing, closing + marker.length)
-                        .removeRange(opening, opening + marker.length)
-                    return value.copy(text = result, selection = TextRange(start - marker.length, end - marker.length), composition = null)
-                }
+            enclosingPair(text, marker, start, end)?.let { (opening, closing) ->
+                val result = text.removeRange(closing, closing + marker.length)
+                    .removeRange(opening, opening + marker.length)
+                val selection = if (start == end) TextRange((start - marker.length).coerceAtLeast(opening))
+                    else TextRange(start - marker.length, end - marker.length)
+                return value.copy(text = result, selection = selection, composition = null)
             }
             val wrappedOutsideSelection = start >= marker.length && end + marker.length <= text.length &&
                 text.substring(start - marker.length, start) == marker &&
