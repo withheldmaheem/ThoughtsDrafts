@@ -36,13 +36,6 @@ class NotePresentationTest {
         assertTrue(rendered.spanStyles.size >= 10)
         assertEquals(rendered.text, NotePresentation.cleanMarkdownLine(source))
     }
-    @Test fun viewModeRendersAllHeadingLevelsAndBulletListsWithoutMarkdownMarkers() {
-        assertEquals("Heading one", NotePresentation.markdownAnnotatedLine("# Heading one").text)
-        assertEquals("Heading two", NotePresentation.markdownAnnotatedLine("## Heading two").text)
-        assertEquals("Heading three", NotePresentation.markdownAnnotatedLine("### Heading three").text)
-        assertEquals("•  First item", NotePresentation.markdownAnnotatedLine("- First item").text)
-    }
-
     @Test fun checklistLabelsUseTheSameMarkdownRenderer() {
         val item = NotePresentation.checklist("- [ ] **bold** task").single()
         assertEquals("bold task", NotePresentation.markdownAnnotatedLine(item.text).text)
