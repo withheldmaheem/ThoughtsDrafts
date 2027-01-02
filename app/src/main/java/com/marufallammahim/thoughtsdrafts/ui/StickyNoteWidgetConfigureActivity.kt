@@ -1,6 +1,7 @@
 package com.marufallammahim.thoughtsdrafts.ui
 
 import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -24,30 +25,45 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import com.marufallammahim.thoughtsdrafts.data.NoteEntity
 import com.marufallammahim.thoughtsdrafts.data.NotesDatabase
+import com.marufallammahim.thoughtsdrafts.data.AppPreferences
+import com.marufallammahim.thoughtsdrafts.data.UserPreferences
 import com.marufallammahim.thoughtsdrafts.media.StickyNoteWidgetProvider
+import com.marufallammahim.thoughtsdrafts.ui.theme.PaperTheme
+import com.marufallammahim.thoughtsdrafts.ui.theme.ThoughtsDraftsTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class StickyNoteWidgetConfigureActivity : ComponentActivity() {
     private var notes by mutableStateOf<List<NoteEntity>>(emptyList())
+    private var preferences by mutableStateOf(AppPreferences())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
-        if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
+        val provider = ComponentName(this, StickyNoteWidgetProvider::class.java)
+        val ownedWidgetIds = AppWidgetManager.getInstance(this).getAppWidgetIds(provider)
+        if (!WidgetRequestCodes.ownsWidget(widgetId, ownedWidgetIds)) {
             setResult(RESULT_CANCELED)
             finish()
             return
         }
         setResult(RESULT_CANCELED)
         lifecycleScope.launch {
+            UserPreferences(applicationContext).preferences.collect { preferences = it }
+        }
+        lifecycleScope.launch {
             notes = withContext(Dispatchers.IO) {
                 NotesDatabase.get(applicationContext).notesDao().exportNotes().filterNot { it.archived }
             }
         }
         setContent {
-            MaterialTheme {
+            ThoughtsDraftsTheme(
+                theme = runCatching { PaperTheme.valueOf(preferences.theme) }.getOrDefault(PaperTheme.PAPER),
+                fontScale = preferences.fontScale,
+                hapticsEnabled = preferences.haptics
+            ) {
                 Surface {
                     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Choose a sticky note", style = MaterialTheme.typography.titleLarge)
