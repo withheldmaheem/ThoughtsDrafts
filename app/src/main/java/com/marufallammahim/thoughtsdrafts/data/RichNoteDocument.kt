@@ -204,6 +204,7 @@ data class RichNoteDocument(val blocks: List<RichBlock>) {
             val tokens = listOf(
                 "**" to InlineStyle.BOLD,
                 "__" to InlineStyle.UNDERLINE,
+                "_" to InlineStyle.ITALIC,
                 "==" to InlineStyle.HIGHLIGHT,
                 "^^" to InlineStyle.ACCENT,
                 "~" to InlineStyle.ITALIC
