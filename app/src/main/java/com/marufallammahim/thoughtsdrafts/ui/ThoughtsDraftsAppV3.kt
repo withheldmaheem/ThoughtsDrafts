@@ -1347,7 +1347,14 @@ private fun V3SettingsContent(
         }
         item {
             SettingsCardV3("Privacy & Vault") {
-                ToggleLineV3("Biometric lock", preferences.biometricLock) { checked -> onChange { it.copy(biometricLock = checked) } }
+                ToggleLineV3("Biometric lock", preferences.biometricLock) { checked ->
+                    if (!checked && !vaultUnlocked) {
+                        Toast.makeText(context, "Unlock the Vault before turning biometric lock off.", Toast.LENGTH_LONG).show()
+                    } else {
+                        if (checked) onVaultLock()
+                        onChange { it.copy(biometricLock = checked) }
+                    }
+                }
                 ToggleLineV3("Hide previews", preferences.hidePreviews) { checked -> onChange { it.copy(hidePreviews = checked) } }
                 if (!vaultUnlocked) {
                     Button(elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp), onClick = { AppDiagnostics.recordTap("Vault", "unlock"); onVaultUnlock() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Unlock Vault") }
