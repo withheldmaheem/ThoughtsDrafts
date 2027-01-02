@@ -31,6 +31,15 @@ class VoiceMemoControllerTest {
         assertFalse(controller.state.value.recording)
     }
 
+    @Test fun rotationDoesNotAutoStartAnotherRecordingAfterTheInitialRequestWasConsumed() {
+        assertTrue(shouldAutoStartRecording(true, false, false, false, false, false))
+        assertFalse(shouldAutoStartRecording(true, true, false, false, false, false))
+        assertFalse(shouldAutoStartRecording(true, false, true, false, false, false))
+        assertFalse(shouldAutoStartRecording(true, false, false, true, false, false))
+        assertFalse(shouldAutoStartRecording(true, false, false, false, true, false))
+        assertFalse(shouldAutoStartRecording(false, false, false, false, false, false))
+    }
+
     @Test fun rotationOnStopFinalizesActiveRecordingForAttachment() = runTest {
         val recorder = FakeRecorder()
         var now = 0L
