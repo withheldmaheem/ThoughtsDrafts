@@ -563,9 +563,10 @@ fun ThoughtsDraftsAppV3(
     val pendingBatchDeleteIds = remember(pendingBatchDelete) { pendingBatchDelete.mapTo(hashSetOf()) { it.id } }
     val filteredNotes = remember(notes, archivedNotes, filter, query, pendingDeleteId, pendingBatchDeleteIds) {
         val base = if (filter == "Archived") archivedNotes else notes
+        // NotesViewModel already applies the Room FTS4 / LIKE query. Do not
+        // post-filter its results with substring matching (breaks token and #tag search).
         NoteBatchActions.excludePendingDeletes(base, pendingDeleteId, pendingBatchDeleteIds).filter { note ->
-            (filter == "All" || filter == "Archived" || (filter == "Pinned" && note.pinned) || note.category == filter) &&
-                (query.isBlank() || note.title.contains(query, true) || note.body.contains(query, true) || note.tags.contains(query, true))
+            filter == "All" || filter == "Archived" || (filter == "Pinned" && note.pinned) || note.category == filter
         }
     }
     val sortedFilteredNotes = remember(filteredNotes, preferences.sortMode) {
@@ -1107,7 +1108,7 @@ private fun HomeNotes(
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Outlined.Description, contentDescription = null, tint = colors.mutedInk, modifier = Modifier.size(36.dp).graphicsLayer { translationY = floatY.dp.toPx() })
-                Text("Nothing here yet.", color = colors.mutedInk)
+                Text(if (query.isNotBlank()) "No matches" else "Nothing here yet.", color = colors.mutedInk)
                 Text("Tap + to capture a thought.", color = colors.mutedInk)
                 Button(elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp), onClick = { AppDiagnostics.recordTap("Home", "create_note_empty_state"); onCreate() }, modifier = Modifier.graphicsLayer { scaleX = ctaScale; scaleY = ctaScale }) { Text("Create a note") }
             }
