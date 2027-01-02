@@ -516,7 +516,7 @@ Do not mark any unchecked item complete based on source inspection alone. Do not
 - [x] Move Vault auto-lock observer to Application / ProcessLifecycleOwner and validate elapsedRealtime (F9; CI/device QA pending).
 - [x] Restore reminders on boot, package replacement and exact-alarm permission grant; exact scheduling on API 26–30 and permitted API 31+ (F10/O5; inexact fallback implemented; settings prompt still pending).
 - [x] Normalize blank titles in backup export snapshots without changing BackupCodec (F7; export test pending).
-- [ ] Run complete Gradle test, Android-test compilation, lint, Debug APK and Release assembly CI on audit/full-codebase-remediation.
+- [x] Run complete Gradle test, Android-test compilation, lint, Debug APK and Release assembly CI on audit/full-codebase-remediation (run #1021 / 53328457043 passed; Debug APK and Room schema artifacts uploaded).
 - [ ] Complete remaining P0/P1/P2/P3 audit findings and regression tests before release.
 ### Implemented source fixes (2027-01-02; verification pending)
 - [x] F1 biometric-lock disable gate and immediate VaultSession lock on enable.
@@ -539,12 +539,12 @@ Do not mark any unchecked item complete based on source inspection alone. Do not
 - [x] O7 Vault plaintext draft memory-only state, immediate clearing on lock, and unsaved Back confirmation.
 - [x] O8 unified export action with encrypt-toggle behavior and passphrase confirmation; CI #1017 passed.
 - [x] O9 displayed-month transaction query for Diary; O10 convert Diary sheet to one LazyColumn.
-- [/] O11 explicit 2dp focus ring on Settings segmented controls and toggles; remaining custom controls still need coverage.
-- [/] O12 local-date conversion implemented and unit-tested; legacy-row policy remains.
-- [/] O13 reminder time preservation implemented and unit-tested; edit ID/form rotation restoration remains.
+- [x] O11 Settings segmented controls and toggles expose explicit 2dp focus rings plus RadioButton/Switch roles, selected/on-off descriptions and readable labels; device TalkBack/focus traversal QA remains.
+- [x] O12 reminder storage is epoch milliseconds only; null/non-positive values are invalid, and positive values are never guessed as seconds. Local picker-date conversion and unit tests cover the policy.
+- [x] O13 reminder picker preserves existing local date/time and session-keyed dialog visibility; Activity recreation/rotation still needs device verification.
 - [x] O15 in-memory ViewModel retention and empty-output cleanup; CI #1017 passed.
 - [x] O16 scanned all 88 app Kotlin source/test files; BatchBEditorContent had only its own declaration and was removed.
-- [/] F11 widget ownership/privacy/theme/configuration and Projects responsive columns partially remediated; remaining contrast, target size, typography, card sizing, semantics, motion, Advanced diagnostics and To-Do “More” polish still open.
+- [/] F11 widget privacy/theme, responsive Project grid, 48dp To-Do targets, custom-control semantics and WCAG-AA fallback for manual note text/background combinations are implemented and unit-tested; visual typography/card sizing, motion and widget acceptance still require emulator/device QA.
 - [x] O16 reference audit: scanned all 88 Kotlin source/test files; no call sites or test references remained after deleting the unused editor.
-- [/] F11 follow-up: sticky-widget setup now redacts note titles/previews when hidePreviews is enabled (fail-closed while preferences load); hidden/empty widget surfaces use the selected Light/Paper/AMOLED theme; Project grid adapts between two and three columns; To-Do chips meet 48dp minimum height and overflow controls have item-specific labels.
-- [ ] Add and run regression tests for every completed item; run all CI gates and physical-device QA.
+- [/] F11 follow-up: widget setup redacts titles/previews while preferences load fail-closed; hidden/empty surfaces follow Light/Paper/AMOLED; Project grid adapts to width; To-Do chips are 48dp and overflow controls have item-specific labels. Contrast/semantics regression tests are added; visual/device acceptance remains open.
+- [/] Added reminder epoch-millisecond/invalid-value tests and exhaustive WCAG-AA text/background pair tests; latest CI #1021 passed. Remaining instrumentation, physical-device and visual acceptance are still open.

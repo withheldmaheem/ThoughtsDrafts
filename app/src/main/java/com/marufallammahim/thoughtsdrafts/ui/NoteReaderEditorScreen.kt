@@ -127,8 +127,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import android.media.MediaMetadataRetriever
-import java.time.ZoneId
-import java.time.ZoneOffset
 
 internal enum class ReaderMode { VIEW, EDIT }
 
@@ -176,7 +174,7 @@ fun NoteReaderEditorScreen(
         mutableStateOf(TextFieldValue(note?.body ?: initialBody, TextRange((note?.body ?: initialBody).length)))
     }
     var paperColorKey by rememberSaveable(sessionId) { mutableStateOf(note?.paperColorKey ?: "DEFAULT") }
-    var reminderAt by rememberSaveable(sessionId) { mutableStateOf(note?.reminderAt) }
+    var reminderAt by rememberSaveable(sessionId) { mutableStateOf(ReminderDateTime.normalizeStoredMillis(note?.reminderAt)) }
     var pinned by rememberSaveable(sessionId) { mutableStateOf(note?.pinned ?: false) }
     var projectId by rememberSaveable(sessionId) { mutableStateOf(note?.projectId ?: initialProjectId) }
     var noteId by rememberSaveable(sessionId) { mutableStateOf(note?.id ?: sessionId) }
@@ -280,7 +278,7 @@ fun NoteReaderEditorScreen(
     }
     val dirty = title != (note?.title.orEmpty()) || tags != (note?.tags.orEmpty()) ||
         body != (note?.body.orEmpty()) || paperColorKey != (note?.paperColorKey ?: "DEFAULT") ||
-        reminderAt != note?.reminderAt || pinned != (note?.pinned ?: false) ||
+        reminderAt != ReminderDateTime.normalizeStoredMillis(note?.reminderAt) || pinned != (note?.pinned ?: false) ||
         projectId != note?.projectId
 
     LaunchedEffect(note?.id) {
@@ -290,7 +288,7 @@ fun NoteReaderEditorScreen(
             tags = note.tags
             bodyValue = TextFieldValue(note.body, TextRange(note.body.length))
             paperColorKey = note.paperColorKey
-            reminderAt = note.reminderAt
+            reminderAt = ReminderDateTime.normalizeStoredMillis(note.reminderAt)
             pinned = note.pinned
             projectId = note.projectId
             historyOwner.resetEditorHistory(sessionId, note.body)
@@ -834,11 +832,14 @@ fun NoteReaderEditorScreen(
     }
 
     if (pickDateTimeOpen) {
-        val dateState = rememberDatePickerState(initialSelectedDateMillis = reminderAt ?: System.currentTimeMillis())
-        val now = Calendar.getInstance()
+        val nowMillis = System.currentTimeMillis()
+        val dateState = rememberDatePickerState(
+            initialSelectedDateMillis = ReminderDateTime.toPickerUtcMillis(reminderAt, nowMillis)
+        )
+        val (initialHour, initialMinute) = ReminderDateTime.localTime(reminderAt, nowMillis)
         val timeState = rememberTimePickerState(
-            initialHour = now.get(Calendar.HOUR_OF_DAY),
-            initialMinute = now.get(Calendar.MINUTE),
+            initialHour = initialHour,
+            initialMinute = initialMinute,
             is24Hour = false
         )
         AlertDialog(
@@ -852,9 +853,12 @@ fun NoteReaderEditorScreen(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    val selected = dateState.selectedDateMillis ?: System.currentTimeMillis()
-                    val localDate = java.time.Instant.ofEpochMilli(selected).atZone(ZoneOffset.UTC).toLocalDate()
-                    val triggerAt = localDate.atTime(timeState.hour, timeState.minute).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                    val triggerAt = ReminderDateTime.fromPickerUtcMillis(
+                        dateState.selectedDateMillis,
+                        System.currentTimeMillis(),
+                        timeState.hour,
+                        timeState.minute
+                    )
                     reminderAt = triggerAt
                     pickDateTimeOpen = false
                     if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {

@@ -58,8 +58,15 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -185,12 +192,20 @@ private fun PaperInput(value: String, onValueChange: (String) -> Unit, modifier:
         decorationBox = { inner -> Box { if (value.isEmpty()) Text(hint, color = colors.mutedInk, fontSize = fontSize); inner() } })
 }
 @Composable
-private fun PaperChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun PaperChoiceChip(label: String, selected: Boolean, onSelect: () -> Unit) {
     val colors = LocalThoughtsDraftsColors.current
     Box(Modifier.heightIn(min = 48.dp)
         .background(if (colors.isAmoled) (if (selected) colors.surface else colors.canvas) else if (selected) Color(0xFFEFE6D4) else Color(0xFFF3F2ED), RoundedCornerShape(50))
         .border(1.dp, if (colors.isAmoled) (if (selected) colors.ink else colors.border) else if (selected) Color(0xFFCFC5B2) else colors.border, RoundedCornerShape(50))
-        .paperPress(onClick = onClick).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+        .paperPress(onClick = onSelect)
+        .semantics {
+            role = Role.RadioButton
+            this.selected = selected
+            contentDescription = label
+            stateDescription = if (selected) "Selected" else "Not selected"
+            onClick(label = "Select $label") { onSelect(); true }
+        }
+        .padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
         Text(label, color = if (colors.isAmoled && !selected) colors.mutedInk else colors.ink, style = MaterialTheme.typography.labelMedium)
     }
 }
@@ -199,6 +214,12 @@ fun PaperCheckbox(checked: Boolean, onChecked: (Boolean) -> Unit, modifier: Modi
     val colors = LocalThoughtsDraftsColors.current
     val progress by androidx.compose.animation.core.animateFloatAsState(if (checked) 1f else 0f, animationSpec = androidx.compose.animation.core.tween(MotionSpecs.CheckboxMillis), label = "paper-checkbox")
     val touchModifier = modifier.size(48.dp).paperPress(onClick = { onChecked(!checked) })
+        .semantics {
+            role = Role.Checkbox
+            toggleableState = if (checked) ToggleableState.On else ToggleableState.Off
+            stateDescription = if (checked) "Checked" else "Not checked"
+            onClick(label = if (checked) "Uncheck" else "Check") { onChecked(!checked); true }
+        }
         .drawWithCache {
             val boxSize = 20.dp.toPx()
             val left = (size.width - boxSize) / 2f

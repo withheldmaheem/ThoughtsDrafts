@@ -296,3 +296,11 @@ Root cause: icon symbol unavailable through the declared Material icons artifact
 - F11 partial fixes: sticky-widget configuration now fails closed while preferences load and redacts note titles/previews when hidePreviews is enabled; hidden/empty widget surfaces use the selected Light/Paper/AMOLED palette; Project grid adapts between two and three columns; To-Do chips have 48dp minimum height and overflow controls use item-specific labels.
 - Added a widget theme-palette JVM test. Reminder chooser/date-time form visibility now uses session-keyed saveable state for Activity recreation.
 - These continuation changes are prepared for one consolidated commit/push and require a fresh CI run. Widget, reminder rotation, screenshot, accessibility and physical-device acceptance remain unverified until performed.
+
+
+## Audit continuation — 2027-01-02
+- Reminder storage is epoch milliseconds only. Null and non-positive legacy values mean no reminder; positive values are never heuristically converted from seconds.
+- Existing reminder date/time initializes the picker from the local calendar date and local hour/minute, with Material DatePicker's UTC-midnight bridge. Reminder dialog visibility is session-saveable; Activity recreation still needs device verification.
+- Settings segmented controls and toggles expose RadioButton/Switch roles, selected/on-off descriptions and visible 2dp focus rings. To-Do chips and drawn checkboxes expose RadioButton/Checkbox semantics and state.
+- Every manual note text/background palette pair resolves to at least 4.5:1 contrast; exhaustive JVM coverage was added. Low-contrast manual text choices fall back to the higher-contrast neutral.
+- CI run #1021 (53328457043) passed Debug build, JVM tests, Android-test source compilation, lint, Release assembly, Debug APK upload and Room schema artifact upload. Device instrumentation and physical Xiaomi/MIUI visual/accessibility/security QA remain outstanding.

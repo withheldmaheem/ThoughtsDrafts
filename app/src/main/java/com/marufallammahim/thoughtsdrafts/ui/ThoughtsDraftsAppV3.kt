@@ -96,7 +96,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextRange
@@ -1823,7 +1828,18 @@ private fun SettingLineV3(title: String, options: List<Pair<String, String>>, se
             Box(Modifier.offset(x = offset).width(slotWidth).fillMaxHeight().padding(2.dp).background(selectedBg, RoundedCornerShape(8.dp)))
             Row(Modifier.fillMaxSize()) {
                 options.forEach { (value, label) ->
-                    Box(Modifier.weight(1f).fillMaxHeight().paperFocusRing(colors.coral).paperPress(onClick = { onSelect(value) }), contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier.weight(1f).fillMaxHeight()
+                            .paperFocusRing(colors.coral)
+                            .paperPress(onClick = { onSelect(value) })
+                            .semantics {
+                                role = Role.RadioButton
+                                this.selected = value == selected
+                                contentDescription = "$title: $label"
+                                stateDescription = if (value == selected) "Selected" else "Not selected"
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
                         Text(label, color = colors.ink, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -1840,7 +1856,14 @@ private fun SettingLineV3(title: String, options: List<Pair<String, String>>, se
 private fun ToggleLineV3(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     val colors = LocalThoughtsDraftsColors.current
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).paperFocusRing(colors.coral).paperPress(onClick = { onChange(!checked) }),
+        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .paperFocusRing(colors.coral)
+            .paperPress(onClick = { onChange(!checked) })
+            .semantics {
+                role = Role.Switch
+                contentDescription = label
+                stateDescription = if (checked) "On" else "Off"
+            },
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(label, Modifier.weight(1f), color = colors.ink)
