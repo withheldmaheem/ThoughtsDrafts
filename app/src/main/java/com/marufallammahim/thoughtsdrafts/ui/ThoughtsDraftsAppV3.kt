@@ -680,7 +680,12 @@ fun ThoughtsDraftsAppV3(
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                             IconButton(onClick = { selectedNoteIds = emptySet() }, modifier = Modifier.size(48.dp)) { Icon(Icons.Rounded.Close, "Close selection", tint = colors.ink) }
                             Text("${selectedNoteIds.size} selected", Modifier.weight(1f), color = colors.ink, fontWeight = FontWeight.SemiBold)
-                            IconButton(onClick = { scope.launch { viewModel.saveNotesBatch(NoteBatchActions.pin(selectedNotes)); selectedNoteIds = emptySet() } }, enabled = selectedNotes.isNotEmpty(), modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.PushPin, "Pin selected", tint = colors.ink) }
+                            IconButton(onClick = { scope.launch { viewModel.saveNotesBatch(selectedNotes.map { it.copy(pinned = true, updatedAt = System.currentTimeMillis()) }); selectedNoteIds = emptySet() } }, enabled = selectedNotes.isNotEmpty(), modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.PushPin, "Pin selected", tint = colors.ink) }
+                            if (selectedNotes.isNotEmpty() && selectedNotes.all { it.archived }) {
+                                IconButton(onClick = { scope.launch { viewModel.saveNotesBatch(selectedNotes.map { it.copy(archived = false, updatedAt = System.currentTimeMillis()) }); selectedNoteIds = emptySet() } }, modifier = Modifier.size(48.dp)) {
+                                    Icon(Icons.Outlined.Unarchive, "Unarchive selected", tint = colors.ink)
+                                }
+                            }
                             IconButton(onClick = { batchBackgroundKey = NoteColorPalette.decode(selectedNotes.firstOrNull()?.paperColorKey).backgroundKey; batchColorOpen = true }, enabled = selectedNotes.isNotEmpty(), modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.Palette, "Color selected", tint = colors.ink) }
                             IconButton(onClick = { batchProjectOpen = true }, enabled = selectedNotes.isNotEmpty(), modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.Folder, "Move to project", tint = colors.ink) }
                             IconButton(onClick = {
@@ -797,7 +802,7 @@ fun ThoughtsDraftsAppV3(
                                 onSwipeAction = { note, action ->
                                     if (action == "DELETE") { AppDiagnostics.recordTap("Home", "delete_note"); beginNoteDelete(note) }
                                     else if (action == "ARCHIVE") { AppDiagnostics.recordTap("Home", "archive_note"); scope.launch { viewModel.saveNotesBatch(listOf(note.copy(archived = true, updatedAt = System.currentTimeMillis()))); val result = withTimeoutOrNull(5_000) { snackbarHostState.showSnackbar("Note archived", "Undo", true, SnackbarDuration.Indefinite) }; if (result == SnackbarResult.ActionPerformed) viewModel.saveNotesBatch(listOf(note)) } }
-                                    else { AppDiagnostics.recordTap("Home", "pin_note"); viewModel.updateNoteFlags(note.id, !note.pinned, false) }
+                                    else { AppDiagnostics.recordTap("Home", "pin_note"); viewModel.updateNoteFlags(note.id, !note.pinned, note.archived) }
                                 },
                                 onOpen = { note ->
                                     if (!NoteBatchActions.isPendingDelete(note.id, pendingDeleteId, pendingBatchDeleteIds)) {
