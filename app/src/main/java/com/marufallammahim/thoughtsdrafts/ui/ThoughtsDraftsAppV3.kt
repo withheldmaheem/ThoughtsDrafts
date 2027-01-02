@@ -147,6 +147,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -374,10 +375,11 @@ fun ThoughtsDraftsAppV3(
 
     LaunchedEffect(initialNoteId) {
         if (!initialNoteId.isNullOrBlank()) {
+            val openedNote = runCatching { viewModel.observeNoteById(initialNoteId).first() }.getOrNull()
             editorNoteId = initialNoteId
             editorSessionIsNew = false
             editorSessionId = UUID.randomUUID().toString()
-            editorCategory = "Note"
+            editorCategory = openedNote?.category ?: "Note"
             editorOpen = true
             onInitialNoteConsumed()
         }
