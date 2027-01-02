@@ -231,14 +231,19 @@ data class RichNoteDocument(val blocks: List<RichBlock>) {
                 return Parsed(clean.toString(), spans)
             }
             val parsed = parse(block.text)
-            return block.copy(text = parsed.text, spans = parsed.spans)
+            return block.copy(text = parsed.text, spans = normalizeSpans(parsed.spans, parsed.text.length))
         }
 
-        private fun normalizeSpans(spans: List<RichSpan>, length: Int): List<RichSpan> = spans.mapNotNull { span ->
-            val start = span.start.coerceIn(0, length)
-            val end = span.end.coerceIn(start, length)
-            if (start == end || span.styles.isEmpty()) null else span.copy(start = start, end = end)
-        }.sortedWith(compareBy<RichSpan> { it.start }.thenBy { it.end })
+        private fun normalizeSpans(spans: List<RichSpan>, length: Int): List<RichSpan> =
+            spans.mapNotNull { span ->
+                val start = span.start.coerceIn(0, length)
+                val end = span.end.coerceIn(start, length)
+                if (start == end || span.styles.isEmpty()) null else span.copy(start = start, end = end)
+            }.groupBy { it.start to it.end }
+                .map { (range, sameRange) ->
+                    RichSpan(range.first, range.second, sameRange.flatMapTo(linkedSetOf()) { it.styles })
+                }
+                .sortedWith(compareBy<RichSpan> { it.start }.thenBy { it.end })
     }
 }
 

@@ -69,6 +69,8 @@ internal fun calendarDayCellKey(month: YearMonth, index: Int, date: LocalDate?):
 fun CalendarDiaryView(
     notes: List<NoteEntity>,
     transactions: List<TransactionEntity>,
+    month: YearMonth,
+    onMonthChange: (YearMonth) -> Unit,
     currencySymbol: String,
     onOpenNote: (NoteEntity) -> Unit,
     onDismiss: () -> Unit,
@@ -76,8 +78,7 @@ fun CalendarDiaryView(
 ) {
     val colors = LocalThoughtsDraftsColors.current
     val locale = LocalLocale.current.platformLocale
-    var month by remember { mutableStateOf(YearMonth.now()) }
-    var selectedDate by remember { mutableStateOf(LocalDate.now()) }
+    var selectedDate by remember(month) { mutableStateOf(month.atDay(1)) }
     var monthDirection by remember { mutableStateOf(1) }
     LaunchedEffect(month) {
         delay(180)
