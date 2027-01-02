@@ -525,6 +525,7 @@ fun ThoughtsDraftsAppV3(
                 note = editingNote,
                 isNewNoteSession = editorSessionIsNew,
                 sessionId = editorSessionId,
+                historyOwner = viewModel,
                 category = editorCategory,
                 projects = projects,
                 attachments = voiceMemos,
@@ -542,11 +543,12 @@ fun ThoughtsDraftsAppV3(
                 initialBody = editorInitialBody,
                 initialProjectId = editorInitialProjectId,
                 startAudioPanel = editorStartAudio,
-                onBack = { editorOpen = false; editorNoteId = null; editorSessionId = UUID.randomUUID().toString() },
+                onBack = { viewModel.clearEditorHistory(editorSessionId); editorOpen = false; editorNoteId = null; editorSessionId = UUID.randomUUID().toString() },
                 onTagClick = { tag ->
                     query = tag
                     searchRevealed = true
                     filter = "All"
+                    viewModel.clearEditorHistory(editorSessionId)
                     editorOpen = false
                     editorNoteId = null
                     editorSessionId = UUID.randomUUID().toString()

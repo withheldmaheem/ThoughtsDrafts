@@ -23,9 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -93,87 +91,100 @@ fun CalendarDiaryView(
     val days = (List(offset) { null } + (1..month.lengthOfMonth()).map { month.atDay(it) })
 
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = colors.surface) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Diary", Modifier.weight(1f), color = colors.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                TextButton(onClick = { monthDirection = -1; month = month.minusMonths(1); selectedDate = month.atDay(1) }) { Text("‹", color = colors.ink, fontSize = 22.sp) }
-                AnimatedContent(
-                    targetState = month,
-                    modifier = Modifier.weight(1f),
-                    transitionSpec = {
-                        (slideInHorizontally(tween(180)) { monthDirection * it / 3 } + fadeIn(tween(160))) togetherWith
-                            (slideOutHorizontally(tween(180)) { -monthDirection * it / 3 } + fadeOut(tween(120)))
-                    },
-                    label = "diary-month-slide"
-                ) { displayedMonth ->
-                    Text(displayedMonth.month.getDisplayName(TextStyle.FULL, locale) + " " + displayedMonth.year, color = colors.ink, fontWeight = FontWeight.SemiBold)
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            item(key = "diary-header") {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Diary", Modifier.weight(1f), color = colors.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    TextButton(onClick = { monthDirection = -1; onMonthChange(month.minusMonths(1)); selectedDate = month.minusMonths(1).atDay(1) }) { Text("‹", color = colors.ink, fontSize = 22.sp) }
+                    AnimatedContent(
+                        targetState = month,
+                        modifier = Modifier.weight(1f),
+                        transitionSpec = {
+                            (slideInHorizontally(tween(180)) { monthDirection * it / 3 } + fadeIn(tween(160))) togetherWith
+                                (slideOutHorizontally(tween(180)) { -monthDirection * it / 3 } + fadeOut(tween(120)))
+                        },
+                        label = "diary-month-slide"
+                    ) { displayedMonth ->
+                        Text(displayedMonth.month.getDisplayName(TextStyle.FULL, locale) + " " + displayedMonth.year, color = colors.ink, fontWeight = FontWeight.SemiBold)
+                    }
+                    TextButton(onClick = { monthDirection = 1; onMonthChange(month.plusMonths(1)); selectedDate = month.plusMonths(1).atDay(1) }) { Text("›", color = colors.ink, fontSize = 22.sp) }
                 }
-                TextButton(onClick = { monthDirection = 1; month = month.plusMonths(1); selectedDate = month.atDay(1) }) { Text("›", color = colors.ink, fontSize = 22.sp) }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                listOf("M", "T", "W", "T", "F", "S", "S").forEach { Text(it, Modifier.weight(1f), color = colors.mutedInk, textAlign = androidx.compose.ui.text.style.TextAlign.Center, fontSize = 11.sp) }
-            }
-            LazyVerticalGrid(columns = GridCells.Fixed(7), modifier = Modifier.fillMaxWidth().heightIn(max = 270.dp), userScrollEnabled = false) {
-                itemsIndexed(
-                    items = days,
-                    key = { index, date -> calendarDayCellKey(month, index, date) },
-                    contentType = { _, date -> if (date == null) "calendar-blank" else "calendar-day" }
-                ) { _, date ->
-                    if (date == null) Spacer(Modifier.size(42.dp))
-                    else {
-                        val hasContent = date in noteDates || date in transactionDates
-                        val selected = date == selectedDate
-                        val bg by animateColorAsState(if (selected) colors.mustard else Color.Transparent, tween(140), label = "diary-day")
-                        val dayScale by animateFloatAsState(if (selected) 1.10f else 1f, tween(160), label = "diary-selected-day-scale")
-                        Column(Modifier.size(42.dp).graphicsLayer { scaleX = dayScale; scaleY = dayScale }.padding(2.dp).background(bg, CircleShape).clickable { selectedDate = date }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            Text(date.dayOfMonth.toString(), color = if (selected) Color(0xFF1F1F1C) else colors.ink, fontSize = 13.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
-                            Box(Modifier.size(4.dp).background(if (hasContent) colors.coral else Color.Transparent, CircleShape))
-                        }
+            item(key = "diary-weekdays") {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    listOf("M", "T", "W", "T", "F", "S", "S").forEach {
+                        Text(it, Modifier.weight(1f), color = colors.mutedInk, textAlign = androidx.compose.ui.text.style.TextAlign.Center, fontSize = 11.sp)
                     }
                 }
             }
-            if (loading) {
-                SkeletonRows(count = 3, modifier = Modifier.fillMaxWidth())
-            } else AnimatedContent(
-                targetState = selectedDate,
-                transitionSpec = {
-                    (fadeIn(tween(160)) + slideInHorizontally(tween(180)) { it / 8 }) togetherWith
-                        (fadeOut(tween(120)) + slideOutHorizontally(tween(160)) { -it / 8 })
-                },
-                label = "diary-day-entries"
-            ) { displayedDate ->
-                val dayNotes = notes.filter { dateOf(it.updatedAt) == displayedDate }.sortedByDescending { it.updatedAt }
-                val dayTransactions = transactions.filter { dateOf(it.occurredAt) == displayedDate }.sortedByDescending { it.occurredAt }
-                Column(Modifier.fillMaxWidth().animateContentSize(MotionSpecs.ContentSpring)) {
-                    Text(displayedDate.toString(), color = colors.ink, fontWeight = FontWeight.SemiBold)
-                    AnimatedVisibility(
-                        visible = dayNotes.isNotEmpty() || dayTransactions.isNotEmpty(),
-                        enter = expandVertically(tween(180)) + fadeIn(tween(160)),
-                        exit = shrinkVertically(tween(140)) + fadeOut(tween(120))
-                    ) {
-                        Column {
-                            dayNotes.forEach { note ->
-                                TextButton(onClick = { onOpenNote(note); onDismiss() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                                    Column(Modifier.fillMaxWidth()) {
-                                        Text(NotePresentation.homeCardTitle(note.title, note.body), color = colors.ink, fontWeight = FontWeight.SemiBold)
-                                        Text(NotePresentation.homePreview(note.body).take(80), color = colors.mutedInk, fontSize = 11.sp)
+            item(key = "diary-calendar") {
+                Column(Modifier.fillMaxWidth()) {
+                    days.chunked(7).forEachIndexed { weekIndex, week ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                            week.forEachIndexed { dayIndex, date ->
+                                if (date == null) {
+                                    Spacer(Modifier.size(42.dp))
+                                } else {
+                                    val hasContent = date in noteDates || date in transactionDates
+                                    val selected = date == selectedDate
+                                    val bg by animateColorAsState(if (selected) colors.mustard else Color.Transparent, tween(140), label = "diary-day")
+                                    val dayScale by animateFloatAsState(if (selected) 1.10f else 1f, tween(160), label = "diary-selected-day-scale")
+                                    Column(
+                                        Modifier.size(42.dp).graphicsLayer { scaleX = dayScale; scaleY = dayScale }
+                                            .padding(2.dp).background(bg, CircleShape).clickable { selectedDate = date },
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        Text(date.dayOfMonth.toString(), color = if (selected) Color(0xFF1F1F1C) else colors.ink, fontSize = 13.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+                                        Box(Modifier.size(4.dp).background(if (hasContent) colors.coral else Color.Transparent, CircleShape))
                                     }
                                 }
                             }
-                            dayTransactions.forEach { transaction ->
-                                Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(transaction.title, Modifier.weight(1f), color = colors.ink)
-                                    Text(currencySymbol + TransactionMath.formatMinor(transaction.amountMinor), color = colors.mutedInk, fontSize = 12.sp)
-                                }
-                            }
+                            repeat((7 - week.size).coerceAtLeast(0)) { Spacer(Modifier.size(42.dp)) }
                         }
-                    }
-                    if (dayNotes.isEmpty() && dayTransactions.isEmpty()) {
-                        Text("Nothing recorded on this day.", color = colors.mutedInk, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            item(key = "diary-day-entries") {
+                if (loading) {
+                    SkeletonRows(count = 3, modifier = Modifier.fillMaxWidth())
+                } else {
+                    val dayNotes = notes.filter { dateOf(it.updatedAt) == selectedDate }.sortedByDescending { it.updatedAt }
+                    val dayTransactions = transactions.filter { dateOf(it.occurredAt) == selectedDate }.sortedByDescending { it.occurredAt }
+                    Column(Modifier.fillMaxWidth().animateContentSize(MotionSpecs.ContentSpring)) {
+                        Text(selectedDate.toString(), color = colors.ink, fontWeight = FontWeight.SemiBold)
+                        AnimatedVisibility(
+                            visible = dayNotes.isNotEmpty() || dayTransactions.isNotEmpty(),
+                            enter = expandVertically(tween(180)) + fadeIn(tween(160)),
+                            exit = shrinkVertically(tween(140)) + fadeOut(tween(120))
+                        ) {
+                            Column {
+                                dayNotes.forEach { note ->
+                                    TextButton(onClick = { onOpenNote(note); onDismiss() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                                        Column(Modifier.fillMaxWidth()) {
+                                            Text(NotePresentation.homeCardTitle(note.title, note.body), color = colors.ink, fontWeight = FontWeight.SemiBold)
+                                            Text(NotePresentation.homePreview(note.body).take(80), color = colors.mutedInk, fontSize = 11.sp)
+                                        }
+                                    }
+                                }
+                                dayTransactions.forEach { transaction ->
+                                    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(transaction.title, Modifier.weight(1f), color = colors.ink)
+                                        Text(currencySymbol + TransactionMath.formatMinor(transaction.amountMinor), color = colors.mutedInk, fontSize = 12.sp)
+                                    }
+                                }
+                            }
+                        }
+                        if (dayNotes.isEmpty() && dayTransactions.isEmpty()) {
+                            Text("Nothing recorded on this day.", color = colors.mutedInk, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+            item(key = "diary-bottom-space") { Spacer(Modifier.height(16.dp)) }
         }
     }
 }

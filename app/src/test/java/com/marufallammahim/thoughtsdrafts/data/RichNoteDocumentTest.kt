@@ -105,4 +105,23 @@ class RichNoteDocumentTest {
         val styled = changed.editText(0, 6, 6, "z", setOf(InlineStyle.ITALIC, InlineStyle.UNDERLINE))
         assertTrue(styled.blocks[0].spans.any { it.styles.containsAll(setOf(InlineStyle.ITALIC, InlineStyle.UNDERLINE)) })
     }
+    @Test fun richDocumentMarkdownRoundTripPreservesBlocksAndCombinedInlineStyles() {
+        val original = RichNoteDocument(
+            listOf(
+                RichBlock(RichBlockType.HEADING_2, "শিরোনাম"),
+                RichBlock(
+                    RichBlockType.CHECKLIST,
+                    "বাংলা 👩🏽‍💻",
+                    checked = true,
+                    spans = listOf(
+                        RichSpan(0, 5, setOf(InlineStyle.BOLD, InlineStyle.UNDERLINE)),
+                        RichSpan(6, "বাংলা 👩🏽‍💻".length, setOf(InlineStyle.ITALIC, InlineStyle.HIGHLIGHT))
+                    )
+                ),
+                RichBlock(text = "একটি তালিকা", bullet = true)
+            )
+        )
+        assertEquals(original, RichNoteDocument.fromMarkdown(original.toMarkdown()))
+    }
+
 }
