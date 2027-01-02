@@ -22,7 +22,7 @@ ThoughtsDrafts is an offline-first Android notes and personal-workspace app buil
 - Android Keystore AES-256-GCM protects Vault ciphertext. `VaultNotePayload.kt` provides the versioned v1 title/body/tags envelope; legacy body-only plaintext Vault entries remain readable.
 - VaultCrypto and its Keystore key compatibility contract remain separate from Vault payload serialization.
 - Vault payload v1 does not contain voice memo audio. Hiding a note with attached voice memos warns that audio files will be permanently deleted when the plaintext note is removed.
-- Local reminders use AlarmManager and a non-exported receiver. `ReminderBootReceiver` reschedules active future reminders after device reboot; request-code mappings are persisted in app-private SharedPreferences.
+- Local reminders use AlarmManager and a non-exported reminder-delivery receiver. `ReminderBootReceiver` restores active future reminders after reboot, app replacement and exact-alarm permission grants. API 26–30 schedule exact alarms; Android 12+ uses exact alarms when special access is granted and an inexact fallback otherwise. Request-code mappings are persisted in app-private SharedPreferences. The in-app exact-alarm access prompt is still part of audit remediation.
 - BackupCodec supports JSON, Markdown and ZIP backups, including notes, tasks, projects and transactions. Optional passphrase encryption uses the existing authenticated backup envelope. Vault ciphertext and voice memo audio files are intentionally excluded from ordinary backups.
 - BiometricPrompt gates the in-app Vault session; ProcessLifecycleOwner locks the session according to the configured auto-lock policy.
 - App-private AAC/MPEG-4 .m4a voice memos use MediaRecorder/MediaPlayer and require runtime microphone permission.
@@ -125,3 +125,8 @@ The Diagnostics panel is backed by a bounded 500-entry in-memory ring buffer and
 Diagnostics use allowlisted screen/action identifiers, counts, durations, system/device metrics, and exception stack traces. They do not record note titles or bodies, search text, passwords, backup passphrases, filenames, SAF URIs, or Vault plaintext/ciphertext. Available measurements include action latency and slow-action flags, throttled frame jank, cold-start milestones, database/search counts, memory/storage, lifecycle/IME/system state, voice recording and playback timing, and backup format/count/size metrics.
 
 Shared SkeletonBlock / SkeletonRows primitives provide a lightweight alpha pulse and become static when the system animator scale is disabled. Home, task/project, transaction, Calendar, Vault, and existing-note editor loading paths use skeleton placeholders rather than a blank spinner screen.
+
+
+## Audit remediation status (2027-01-02)
+
+Active remediation branch: `audit/full-codebase-remediation`. This branch is not release-verified until its Android CI workflow is green. Recent fixes preserve archived-note state during edits, redact exception messages from diagnostics, gate biometric-lock disable on Vault unlock, move auto-lock observation to Application/ProcessLifecycleOwner with elapsed-realtime validation, restore reminders after boot/app replacement/exact-alarm grants, and normalize blank note titles only in exported snapshots. See `BUG_FIX_LOG.md` and `TASK_CHECKLIST.md` for item-level status. The protected Room schema snapshots 1–5, Room database version 5, BackupCodec and VaultCrypto contracts remain unchanged.
