@@ -112,6 +112,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel as composeViewModel
 import com.marufallammahim.thoughtsdrafts.data.AppPreferences
 import com.marufallammahim.thoughtsdrafts.data.BackupFormat
 import com.marufallammahim.thoughtsdrafts.data.BackupRestorePreview
@@ -177,6 +178,9 @@ fun ThoughtsDraftsAppV3(
     initialWidgetAction: String? = null,
     onWidgetActionConsumed: () -> Unit = {}
 ) {
+    val vaultDraft: VaultDraftViewModel = composeViewModel()
+    // Drop private plaintext as soon as the Vault locks, on any screen.
+    LaunchedEffect(vaultUnlocked) { if (!vaultUnlocked) vaultDraft.clear() }
     val colors = LocalThoughtsDraftsColors.current
     val hapticTick = rememberHapticTick()
     val focusInteraction = remember { MutableInteractionSource() }
@@ -1543,14 +1547,26 @@ private fun V3VaultScreen(
         if (vaultUnlocked) delay(MotionSpecs.VaultRevealMillis.toLong())
         AppDiagnostics.recordAnim("Vault", if (vaultUnlocked) "reveal" else "secure_hide", if (vaultUnlocked) MotionSpecs.VaultRevealMillis.toLong() else 0L)
     }
-    var search by rememberSaveable { mutableStateOf("") }
-    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
-    var title by rememberSaveable { mutableStateOf("") }
-    var tags by rememberSaveable { mutableStateOf("") }
-    var bodyValue by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
-    var bodyHistory by remember { mutableStateOf(EditorTextHistory("")) }
-    var originalBodyDocument by rememberSaveable { mutableStateOf("") }
-    var bodyChanged by rememberSaveable { mutableStateOf(false) }
+    val draft: VaultDraftViewModel = composeViewModel()
+    var search by draft::search
+    var editingId by draft::editingId
+    var title by draft::title
+    var tags by draft::tags
+    var bodyValue by draft::bodyValue
+    var bodyHistory by remember { mutableStateOf(EditorTextHistory(draft.bodyValue.text)) }
+    var originalBodyDocument by draft::originalBodyDocument
+    var bodyChanged by draft::bodyChanged
+    var discardAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    androidx.activity.compose.BackHandler(enabled = vaultUnlocked && editingId != null) { discardAction = { draft.clear() } }
+    discardAction?.let { discard ->
+        AlertDialog(
+            onDismissRequest = { discardAction = null },
+            title = { Text("Discard private note changes?") },
+            text = { Text("Unsaved text will be lost.") },
+            confirmButton = { TextButton(onClick = { discardAction = null; discard() }) { Text("Discard") } },
+            dismissButton = { TextButton(onClick = { discardAction = null }) { Text("Keep editing") } }
+        )
+    }
     val body = bodyValue.text
     fun updatePrivateBody(next: TextFieldValue) {
         bodyValue = next
@@ -1585,7 +1601,7 @@ private fun V3VaultScreen(
 
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { AppDiagnostics.recordTap("Vault", "back"); onBack() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Back") }
+            TextButton(onClick = { AppDiagnostics.recordTap("Vault", "back"); if (vaultUnlocked && editingId != null) discardAction = { draft.clear(); onBack() } else onBack() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Back") }
             Text("Vault Notes", Modifier.weight(1f), color = colors.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             if (vaultUnlocked) TextButton(onClick = { AppDiagnostics.recordTap("Vault", "lock"); onLock() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Lock") }
         }
