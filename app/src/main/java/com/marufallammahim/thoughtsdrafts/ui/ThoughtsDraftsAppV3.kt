@@ -407,10 +407,8 @@ fun ThoughtsDraftsAppV3(
     val currentMonth = remember { YearMonth.now() }
     val currentMonthStart = remember(currentMonth) { currentMonth.atDay(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() }
     val currentMonthEnd = remember(currentMonth) { currentMonth.plusMonths(1).atDay(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() }
-    val currentTransactionsFlow = remember(currentMonthStart, currentMonthEnd) { viewModel.observeTransactions(currentMonthStart, currentMonthEnd) }
     val currentIncomeFlow = remember(currentMonthStart, currentMonthEnd) { viewModel.observeTransactionSum(currentMonthStart, currentMonthEnd, TransactionEntity.TYPE_INCOME) }
     val currentExpenseFlow = remember(currentMonthStart, currentMonthEnd) { viewModel.observeTransactionSum(currentMonthStart, currentMonthEnd, TransactionEntity.TYPE_EXPENSE) }
-    val currentTransactions by currentTransactionsFlow.collectAsStateWithLifecycle(initialValue = emptyList())
     val currentIncome by currentIncomeFlow.collectAsStateWithLifecycle(initialValue = 0L)
     val currentExpense by currentExpenseFlow.collectAsStateWithLifecycle(initialValue = 0L)
     val transactionFlow = remember(monthStart, monthEnd) { viewModel.observeTransactions(monthStart, monthEnd) }
@@ -824,7 +822,9 @@ fun ThoughtsDraftsAppV3(
                             if (calendarOpen) {
                                 CalendarDiaryView(
                                     notes = notes,
-                                    transactions = currentTransactions,
+                                    transactions = transactions,
+                                    month = month,
+                                    onMonthChange = { month = it },
                                     currencySymbol = preferences.currencySymbol,
                                     onOpenNote = { note ->
                                         if (!NoteBatchActions.isPendingDelete(note.id, pendingDeleteId, pendingBatchDeleteIds)) {
