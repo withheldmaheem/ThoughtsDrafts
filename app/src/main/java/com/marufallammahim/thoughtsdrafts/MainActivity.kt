@@ -42,7 +42,6 @@ import kotlinx.coroutines.CancellationException
 import com.marufallammahim.thoughtsdrafts.media.ReminderScheduler
 import com.marufallammahim.thoughtsdrafts.media.StickyNoteWidgetProvider
 import com.marufallammahim.thoughtsdrafts.security.BiometricVaultAuthenticator
-import com.marufallammahim.thoughtsdrafts.security.VaultAutoLockObserver
 import com.marufallammahim.thoughtsdrafts.security.VaultSession
 import com.marufallammahim.thoughtsdrafts.ui.NotesViewModel
 import com.marufallammahim.thoughtsdrafts.ui.ThoughtsDraftsAppV3
@@ -64,7 +63,6 @@ class MainActivity : ComponentActivity() {
     private var reminderNoteId by mutableStateOf<String?>(null)
     private var widgetAction by mutableStateOf<String?>(null)
     private val vaultSession = VaultSession.appSession
-    private val vaultAutoLock = VaultAutoLockObserver(vaultSession)
     private val vaultAuthenticationLauncher = registerForAuthenticationResult(
         object : AuthenticationResultCallback {
             override fun onAuthResult(result: AuthenticationResult) {
@@ -124,12 +122,10 @@ class MainActivity : ComponentActivity() {
         ReminderScheduler.ensureNotificationChannel(this)
         enableEdgeToEdge()
         userPreferences = UserPreferences(applicationContext)
-        ProcessLifecycleOwner.get().lifecycle.addObserver(vaultAutoLock)
         setContent {
             val preferences by userPreferences.preferences.collectAsStateWithLifecycle(initialValue = AppPreferences())
             val vaultUnlocked by vaultSession.unlocked.collectAsStateWithLifecycle()
             val vaultMessage by vaultSession.message.collectAsStateWithLifecycle()
-            LaunchedEffect(preferences.autoLockMinutes) { vaultAutoLock.updateAutoLockMinutes(preferences.autoLockMinutes) }
             var backupMessage by remember { mutableStateOf<String?>(null) }
             var importFormatKey by rememberSaveable { mutableStateOf(BackupFormat.JSON.name) }
             var exportFormatKey by rememberSaveable { mutableStateOf(BackupFormat.JSON.name) }
