@@ -319,7 +319,7 @@ fun NoteReaderEditorScreen(
             category = category,
             projectId = projectOverride,
             pinned = pinnedOverride,
-            archived = false,
+            archived = note?.archived ?: false,
             createdAt = note?.createdAt ?: now,
             updatedAt = now,
             tags = tags.trim(),
