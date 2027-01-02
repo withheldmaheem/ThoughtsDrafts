@@ -516,24 +516,28 @@ fun NoteReaderEditorScreen(
                         modifier = Modifier.fillMaxWidth().clickable { mode = ReaderMode.EDIT; scope.launch { titleFocus.requestFocus() } })
                     Spacer(Modifier.height(6.dp))
                     val metadata = metadataLabel
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(metadata + " • " + bodyCharacterCount.toString() + " chars • " + saveStatus, color = animatedTextColor.copy(alpha = .68f), fontSize = 11.sp)
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(metadata + " • " + bodyCharacterCount.toString() + " chars • " + saveStatus, color = animatedTextColor.copy(alpha = .68f), fontSize = 11.sp, maxLines = 1)
+                        tags.split(',').map { it.trim() }.filter { it.isNotBlank() }.forEach { tag ->
+                            Text(
+                                "#" + tag,
+                                Modifier.clickable { onTagClick(tag) },
+                                color = animatedTextColor.copy(alpha = .72f),
+                                fontSize = 11.sp,
+                                maxLines = 1
+                            )
+                        }
                         AnimatedVisibility(visible = reminderAt != null, enter = fadeIn(tween(160)) + scaleIn(tween(160)), exit = fadeOut(tween(120))) {
                             reminderAt?.let {
-                            Surface(color = if (colors.isAmoled) colors.surface else PaperPalette.WarmIvory, shape = RoundedCornerShape(50)) {
-                                Row(Modifier.padding(horizontal = 7.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Outlined.Alarm, contentDescription = null, tint = colors.ink, modifier = Modifier.size(14.dp).graphicsLayer { rotationZ = reminderRotation.value })
-                                    Text(DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it)), color = colors.ink, fontSize = 11.sp)
-                                }
-                            }
-                            }
-                        }
-                    }
-                    if (tags.isNotBlank()) {
-                        Row(Modifier.padding(top = 10.dp).animateContentSize(MotionSpecs.ContentSpring).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            tags.split(',').map { it.trim() }.filter { it.isNotBlank() }.forEach { tag ->
-                                Surface(modifier = Modifier.clickable { onTagClick(tag) }, color = if (colors.isAmoled) colors.surface else PaperPalette.WarmIvory, shape = RoundedCornerShape(50)) {
-                                    Text("#" + tag, Modifier.padding(horizontal = 8.dp, vertical = 4.dp), color = colors.ink, fontSize = 12.sp)
+                                Surface(color = if (colors.isAmoled) colors.surface else PaperPalette.WarmIvory, shape = RoundedCornerShape(50)) {
+                                    Row(Modifier.padding(horizontal = 7.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Outlined.Alarm, contentDescription = null, tint = colors.ink, modifier = Modifier.size(14.dp).graphicsLayer { rotationZ = reminderRotation.value })
+                                        Text(DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it)), color = colors.ink, fontSize = 11.sp)
+                                    }
                                 }
                             }
                         }
