@@ -27,7 +27,6 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.biometric.AuthenticationResult
 import androidx.biometric.AuthenticationResultCallback
 import androidx.biometric.registerForAuthenticationResult
-import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.marufallammahim.thoughtsdrafts.data.AppPreferences
