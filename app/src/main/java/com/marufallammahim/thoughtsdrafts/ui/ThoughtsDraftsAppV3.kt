@@ -863,6 +863,7 @@ fun ThoughtsDraftsAppV3(
                             },
                             onDelete = ::beginTransactionDelete,
                             quickAddSignal = quickAddSignal,
+                            onQuickAddConsumed = { quickAddSignal = 0 },
                             isLoading = !transactionsLoaded
                         )
                         V3Tab.PROJECT -> Column(Modifier.fillMaxSize()) {
