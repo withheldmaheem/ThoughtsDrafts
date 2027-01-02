@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.marufallammahim.thoughtsdrafts.ui.theme.LocalThoughtsDraftsColors
@@ -67,6 +68,15 @@ import java.util.UUID
 import kotlin.math.PI
 import kotlin.math.pow
 import kotlin.math.sin
+
+internal fun shouldAutoStartRecording(
+    autoStart: Boolean,
+    alreadyConsumed: Boolean,
+    recording: Boolean,
+    starting: Boolean,
+    hasSavedFile: Boolean,
+    isStarting: Boolean
+): Boolean = autoStart && !alreadyConsumed && !recording && !starting && !hasSavedFile && !isStarting
 
 internal fun stopRecordingForLifecycleEvent(controller: VoiceMemoController, event: Lifecycle.Event): Boolean {
     if (event != Lifecycle.Event.ON_STOP) return false
@@ -93,6 +103,7 @@ fun VoiceMemoPanel(
         VoiceMemoController(AndroidVoiceRecorder(context), AndroidVoicePlayback(), durableScope)
     }
     val state by controller.state.collectAsStateWithLifecycle()
+    var autoStartConsumed by rememberSaveable { mutableStateOf(false) }
     DisposableEffect(controller, lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (stopRecordingForLifecycleEvent(controller, event)) {
@@ -172,10 +183,15 @@ fun VoiceMemoPanel(
     }
 
     LaunchedEffect(autoStart) {
-        if (autoStart && !state.recording && !state.starting && state.file == null && !isStarting) {
-            if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                startRecording()
-            }
+        if (!autoStart) {
+            autoStartConsumed = false
+        } else if (shouldAutoStartRecording(
+                autoStart, autoStartConsumed, state.recording, state.starting, state.file != null, isStarting
+            ) && ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        ) {
+            // Persist consumption across Activity recreation so rotation cannot start a second memo.
+            autoStartConsumed = true
+            startRecording()
         }
     }
 
