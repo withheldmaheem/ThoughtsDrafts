@@ -15,6 +15,7 @@ on:
       - verify/batch-b-room-v3
       - fix/v1-stability-and-feature-completion
       - fix/v5-master-stability-editor-ux
+      - audit/full-codebase-remediation
   workflow_dispatch:
 
 permissions:
@@ -48,7 +49,7 @@ jobs:
       - name: Assemble release (after debug KSP)
         run: ./gradlew :app:assembleRelease
       - name: Upload debug APK (main, v4 and audit branch)
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/v4-editor-ux-normalize' || github.ref == 'refs/heads/feat/ui-ux-and-audit-fixes' || github.ref == 'refs/heads/fix/v5-master-stability-editor-ux')
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/v4-editor-ux-normalize' || github.ref == 'refs/heads/feat/ui-ux-and-audit-fixes' || github.ref == 'refs/heads/fix/v5-master-stability-editor-ux' || github.ref == 'refs/heads/audit/full-codebase-remediation')
         uses: actions/upload-artifact@v7
         with:
           name: thoughtsdrafts-debug-apk-${{ github.run_id }}
