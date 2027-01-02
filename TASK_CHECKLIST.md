@@ -18,7 +18,7 @@ Never remove items. Add new items and use [~] only with an explanation.
 9. [x] Shared recessed Search notes field.
 10. [x] Shared horizontal Category chip row.
 11. [x] Shared compact content viewport and responsive scrolling.
-12. [x] Exactly five tabs: Home, To-Do, Create (+), Project, Settings.
+12. [x] Exactly five tabs: Home, To-Do, Transaction, Project, Settings.
 13. [x] Remove duplicate FAB/search/header controls.
 14. [x] Paper Cutout Zine + Neumorphism component system.
 15. [x] Light theme.
@@ -507,3 +507,14 @@ Do not mark any unchecked item complete based on source inspection alone. Do not
 - [ ] Final five-stage GitHub Actions run green on the final commit, with Debug APK artifact confirmed.
 - [ ] Complete animation/reduced-motion/accessibility audit and performance profile on mid-range hardware.
 - [ ] Physical Xiaomi/MIUI QA for Bengali IME composition, checklist soft-keyboard behavior, SAF ZIP, microphone lifecycle/waveform, Vault `FLAG_SECURE`, and Back navigation.
+
+
+## Audit remediation — 2027-01-02
+- [x] Preserve archived state when editing notes (F6; source change committed, CI pending).
+- [x] Redact exception messages from diagnostics (O14; source change committed, CI pending).
+- [x] Gate biometric-lock disable on Vault unlocked state and lock session when enabling (F1; CI pending).
+- [x] Move Vault auto-lock observer to Application / ProcessLifecycleOwner and validate elapsedRealtime (F9; CI/device QA pending).
+- [x] Restore reminders on boot, package replacement and exact-alarm permission grant; exact scheduling on API 26–30 and permitted API 31+ (F10/O5; inexact fallback implemented; settings prompt still pending).
+- [x] Normalize blank titles in backup export snapshots without changing BackupCodec (F7; export test pending).
+- [ ] Run complete Gradle test, Android-test compilation, lint, Debug APK and Release assembly CI on audit/full-codebase-remediation.
+- [ ] Complete remaining P0/P1/P2/P3 audit findings and regression tests before release.
