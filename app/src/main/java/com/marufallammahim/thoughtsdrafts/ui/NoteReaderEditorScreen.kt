@@ -180,8 +180,9 @@ fun NoteReaderEditorScreen(
     var projectId by rememberSaveable(sessionId) { mutableStateOf(note?.projectId ?: initialProjectId) }
     var noteId by rememberSaveable(sessionId) { mutableStateOf(note?.id ?: sessionId) }
     var initialized by rememberSaveable(sessionId) { mutableStateOf(isNewNoteSession) }
-    var historyEntries by rememberSaveable(sessionId) { mutableStateOf(listOf(note?.body ?: initialBody)) }
-    var historyIndex by rememberSaveable(sessionId) { mutableIntStateOf(0) }
+    // Not saveable: 80 body copies can exceed the saved-state size limit.
+    var historyEntries by remember(sessionId) { mutableStateOf(listOf(bodyValue.text)) }
+    var historyIndex by remember(sessionId) { mutableIntStateOf(0) }
     var menuExpanded by remember { mutableStateOf(false) }
     var memoMenuId by remember { mutableStateOf<String?>(null) }
     var pendingMemoDeleteId by remember { mutableStateOf<String?>(null) }
