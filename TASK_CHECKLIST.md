@@ -534,15 +534,15 @@ Do not mark any unchecked item complete based on source inspection alone. Do not
 - [x] O11 restore Material ripple and default focus indication; explicit 2dp focus ring still pending.
 
 ### Still open
-- [ ] O1 move up-to-80-entry editor undo/redo history from rememberSaveable into NotesViewModel, retaining only a lightweight draft ID.
-- [ ] O2 lossless RichNoteDocument-to-Markdown Vault edit serialization and round-trip tests.
-- [ ] O7 Vault plaintext draft memory-only state, immediate clearing on lock, and unsaved Back confirmation.
-- [ ] O8 unified export action with encrypt-toggle behavior and passphrase confirmation.
-- [ ] O9 displayed-month transaction query for Diary; O10 convert Diary sheet to one LazyColumn.
-- [ ] O11 explicit 2dp focus ring on custom controls.
-- [ ] O12 local-date conversion for date-picker UTC-midnight values and legacy-row policy.
-- [ ] O13 save edit ID/form state through rotation and preserve time when changing date.
-- [ ] O15 retain backup passphrase through SAF picker recreation and delete empty output on lost passphrase.
+- [x] O1 move up-to-80-entry editor undo/redo history from rememberSaveable into NotesViewModel, retaining only a lightweight draft ID.
+- [x] O2 lossless RichNoteDocument-to-Markdown Vault edit serialization and round-trip tests.
+- [x] O7 Vault plaintext draft memory-only state, immediate clearing on lock, and unsaved Back confirmation.
+- [/] O8 unified export action with encrypt-toggle behavior and passphrase confirmation (source implemented; latest CI pending).
+- [x] O9 displayed-month transaction query for Diary; O10 convert Diary sheet to one LazyColumn.
+- [/] O11 explicit 2dp focus ring on Settings segmented controls and toggles; remaining custom controls still need coverage.
+- [/] O12 local-date conversion implemented and unit-tested; legacy-row policy remains.
+- [/] O13 reminder time preservation implemented and unit-tested; edit ID/form rotation restoration remains.
+- [/] O15 in-memory ViewModel retention and empty-output cleanup implemented; latest CI pending.
 - [ ] O16 prove BatchBEditorContent unused across source/tests, then remove if safe.
 - [ ] F11 widget ownership/privacy/theme/configuration intent; exact contrast, target size, typography, card sizing, semantics, motion, Projects responsive columns, Advanced diagnostics and To-Do “More” polish.
 - [ ] Add and run regression tests for every completed item; run all CI gates and physical-device QA.

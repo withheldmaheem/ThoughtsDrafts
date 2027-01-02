@@ -1798,6 +1798,13 @@ private fun SettingsCardV3(title: String, content: @Composable ColumnScope.() ->
     }
 }
 
+private fun Modifier.paperFocusRing(color: Color): Modifier = composed {
+    var focused by remember { mutableStateOf(false) }
+    onFocusChanged { focused = it.isFocused }
+        .focusable()
+        .then(if (focused) Modifier.border(2.dp, color, RoundedCornerShape(8.dp)) else Modifier)
+}
+
 @Composable
 private fun SettingLineV3(title: String, options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
     if (options.isEmpty()) return
@@ -1812,7 +1819,7 @@ private fun SettingLineV3(title: String, options: List<Pair<String, String>>, se
             Box(Modifier.offset(x = offset).width(slotWidth).fillMaxHeight().padding(2.dp).background(selectedBg, RoundedCornerShape(8.dp)))
             Row(Modifier.fillMaxSize()) {
                 options.forEach { (value, label) ->
-                    Box(Modifier.weight(1f).fillMaxHeight().paperPress(onClick = { onSelect(value) }), contentAlignment = Alignment.Center) {
+                    Box(Modifier.weight(1f).fillMaxHeight().paperFocusRing(colors.coral).paperPress(onClick = { onSelect(value) }), contentAlignment = Alignment.Center) {
                         Text(label, color = colors.ink, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -1829,7 +1836,7 @@ private fun SettingLineV3(title: String, options: List<Pair<String, String>>, se
 private fun ToggleLineV3(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     val colors = LocalThoughtsDraftsColors.current
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).paperPress(onClick = { onChange(!checked) }),
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).paperFocusRing(colors.coral).paperPress(onClick = { onChange(!checked) }),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(label, Modifier.weight(1f), color = colors.ink)
