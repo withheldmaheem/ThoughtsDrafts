@@ -146,6 +146,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
@@ -458,18 +459,13 @@ fun ThoughtsDraftsAppV3(
 
     fun showUndoSnackbar(onUndo: () -> Unit, onExpire: () -> Unit) {
         activeSnackbarJob = scope.launch {
-            val result = coroutineScope {
-                val pending = async {
-                    snackbarHostState.showSnackbar(
-                        message = "Deleted • Undo",
-                        actionLabel = "Undo",
-                        withDismissAction = true,
-                        duration = SnackbarDuration.Indefinite
-                    )
-                }
-                delay(MotionSpecs.UndoSnackbarMillis)
-                snackbarHostState.currentSnackbarData?.dismiss()
-                pending.await()
+            val result = withTimeoutOrNull(MotionSpecs.UndoSnackbarMillis) {
+                snackbarHostState.showSnackbar(
+                    message = "Deleted • Undo",
+                    actionLabel = "Undo",
+                    withDismissAction = true,
+                    duration = SnackbarDuration.Indefinite
+                )
             }
             if (result == SnackbarResult.ActionPerformed) onUndo() else onExpire()
             pendingNoteDelete = null
@@ -695,7 +691,7 @@ fun ThoughtsDraftsAppV3(
                                 val snapshot = selectedNotes
                                 scope.launch {
                                     viewModel.saveNotesBatch(NoteBatchActions.archive(snapshot))
-                                    val result = coroutineScope { val pending = async { snackbarHostState.showSnackbar("Archived ${snapshot.size} notes", "Undo", true, SnackbarDuration.Indefinite) }; delay(5_000); snackbarHostState.currentSnackbarData?.dismiss(); pending.await() }
+                                    val result = withTimeoutOrNull(5_000) { snackbarHostState.showSnackbar("Archived ${snapshot.size} notes", "Undo", true, SnackbarDuration.Indefinite) }
                                     if (result == SnackbarResult.ActionPerformed) viewModel.saveNotesBatch(snapshot)
                                 }
                                 selectedNoteIds = emptySet()
@@ -705,7 +701,7 @@ fun ThoughtsDraftsAppV3(
                                 pendingBatchDelete = snapshot
                                 selectedNoteIds = emptySet()
                                 scope.launch {
-                                    val result = coroutineScope { val pending = async { snackbarHostState.showSnackbar("Deleted ${snapshot.size} notes", "Undo", true, SnackbarDuration.Indefinite) }; delay(5_000); snackbarHostState.currentSnackbarData?.dismiss(); pending.await() }
+                                    val result = withTimeoutOrNull(5_000) { snackbarHostState.showSnackbar("Deleted ${snapshot.size} notes", "Undo", true, SnackbarDuration.Indefinite) }
                                     if (result != SnackbarResult.ActionPerformed) snapshot.forEach { viewModel.deleteNoteAndWait(it.id) }
                                     pendingBatchDelete = emptyList()
                                 }
@@ -804,7 +800,7 @@ fun ThoughtsDraftsAppV3(
                                 onLongPress = { id -> hapticTick(); selectedNoteIds = selectedNoteIds + id },
                                 onSwipeAction = { note, action ->
                                     if (action == "DELETE") { AppDiagnostics.recordTap("Home", "delete_note"); beginNoteDelete(note) }
-                                    else if (action == "ARCHIVE") { AppDiagnostics.recordTap("Home", "archive_note"); scope.launch { viewModel.saveNotesBatch(listOf(note.copy(archived = true, updatedAt = System.currentTimeMillis()))); val result = coroutineScope { val pending = async { snackbarHostState.showSnackbar("Note archived", "Undo", true, SnackbarDuration.Indefinite) }; delay(5_000); snackbarHostState.currentSnackbarData?.dismiss(); pending.await() }; if (result == SnackbarResult.ActionPerformed) viewModel.saveNotesBatch(listOf(note)) } }
+                                    else if (action == "ARCHIVE") { AppDiagnostics.recordTap("Home", "archive_note"); scope.launch { viewModel.saveNotesBatch(listOf(note.copy(archived = true, updatedAt = System.currentTimeMillis()))); val result = withTimeoutOrNull(5_000) { snackbarHostState.showSnackbar("Note archived", "Undo", true, SnackbarDuration.Indefinite) }; if (result == SnackbarResult.ActionPerformed) viewModel.saveNotesBatch(listOf(note)) } }
                                     else { AppDiagnostics.recordTap("Home", "pin_note"); viewModel.updateNoteFlags(note.id, !note.pinned, false) }
                                 },
                                 onOpen = { note ->
