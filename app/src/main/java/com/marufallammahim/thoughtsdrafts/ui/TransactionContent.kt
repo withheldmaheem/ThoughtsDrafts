@@ -84,6 +84,7 @@ fun TransactionContent(
     onSave: (TransactionEntity) -> Unit,
     onDelete: (String) -> Unit,
     quickAddSignal: Int = 0,
+    onQuickAddConsumed: () -> Unit = {},
     modifier: Modifier = Modifier,
     isLoading: Boolean = false
 ) {
@@ -98,7 +99,13 @@ fun TransactionContent(
         delay(MotionSpecs.ChipMillis.toLong())
         AppDiagnostics.recordAnim("Transactions", "filter_pill", MotionSpecs.ChipMillis.toLong())
     }
-    LaunchedEffect(quickAddSignal) { if (quickAddSignal > 0) { editing = null; sheetOpen = true } }
+    LaunchedEffect(quickAddSignal) {
+        if (quickAddSignal > 0) {
+            editing = null
+            sheetOpen = true
+            onQuickAddConsumed()
+        }
+    }
     val monthLabel = month.atDay(1).format(DateTimeFormatter.ofPattern("MMMM yyyy", java.util.Locale.forLanguageTag(androidx.compose.ui.text.intl.Locale.current.toLanguageTag())))
     val filtered = remember(transactions, filter) {
         when (filter) {
