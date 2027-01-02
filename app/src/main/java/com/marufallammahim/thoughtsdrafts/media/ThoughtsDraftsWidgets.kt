@@ -29,6 +29,8 @@ internal object WidgetRequestCodes {
         return widgetId.coerceAtLeast(0) * 10 + index
     }
     fun stickyPreferenceKey(widgetId: Int): String = "note_$widgetId"
+    fun ownsWidget(widgetId: Int, providerWidgetIds: IntArray): Boolean =
+        widgetId != AppWidgetManager.INVALID_APPWIDGET_ID && providerWidgetIds.contains(widgetId)
 }
 
 class QuickCaptureWidgetProvider : AppWidgetProvider() {
@@ -90,7 +92,16 @@ class StickyNoteWidgetProvider : AppWidgetProvider() {
         }
 
         private suspend fun updateOneNow(context: Context, appWidgetId: Int) {
+            val manager = AppWidgetManager.getInstance(context)
             val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            if (!WidgetRequestCodes.ownsWidget(
+                    appWidgetId,
+                    manager.getAppWidgetIds(ComponentName(context, StickyNoteWidgetProvider::class.java))
+                )
+            ) {
+                preferences.edit().remove(WidgetRequestCodes.stickyPreferenceKey(appWidgetId)).apply()
+                return
+            }
             val noteId = preferences.getString(WidgetRequestCodes.stickyPreferenceKey(appWidgetId), null)
             val hidePreviews = runCatching {
                 UserPreferences(context.applicationContext).preferences.first().hidePreviews
