@@ -68,6 +68,14 @@ import kotlin.math.PI
 import kotlin.math.pow
 import kotlin.math.sin
 
+internal fun stopRecordingForLifecycleEvent(controller: VoiceMemoController, event: Lifecycle.Event): Boolean {
+    if (event != Lifecycle.Event.ON_STOP) return false
+    val current = controller.state.value
+    if (!current.recording && !current.starting) return false
+    controller.stop()
+    return true
+}
+
 @Composable
 fun VoiceMemoPanel(
     autoStart: Boolean = false,
@@ -87,12 +95,8 @@ fun VoiceMemoPanel(
     val state by controller.state.collectAsStateWithLifecycle()
     DisposableEffect(controller, lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) {
-                val current = controller.state.value
-                if (current.recording || current.starting) {
-                    AppDiagnostics.recordAudioMetrics("record_stop_background", permissionState)
-                    controller.stop()
-                }
+            if (stopRecordingForLifecycleEvent(controller, event)) {
+                AppDiagnostics.recordAudioMetrics("record_stop_background", permissionState)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
