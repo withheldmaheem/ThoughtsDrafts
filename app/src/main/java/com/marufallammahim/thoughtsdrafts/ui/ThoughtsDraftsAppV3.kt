@@ -354,8 +354,6 @@ fun ThoughtsDraftsAppV3(
             quickActionsExpanded -> quickActionsExpanded = false
             sortMenuExpanded -> sortMenuExpanded = false
             selectedNoteIds.isNotEmpty() -> selectedNoteIds = emptySet()
-            pendingNoteDelete != null -> pendingNoteDelete = null
-            pendingBatchDelete.isNotEmpty() -> pendingBatchDelete = emptyList()
             calendarOpen -> calendarOpen = false
             openVaultSection -> openVaultSection = false
             selectedProjectId != null -> selectedProjectId = null
